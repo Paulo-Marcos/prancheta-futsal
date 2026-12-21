@@ -4,11 +4,17 @@ import type { Desenho, Posicao } from "@/dominio/jogada/jogada";
 import type { Ponto } from "@/dominio/quadra/medidas";
 import { pontoDoToque } from "./enquadramento";
 import { Quadra } from "./Quadra";
+import { Bloqueio } from "./Setas";
 
 const desenho: Desenho = {
   versao: 1,
   inicio: { pecas: { X1: [10, 10], D: [16, 14], E: [4, 14], GA: [10, 1] }, bola: "D" },
   passos: [{ texto: "D passa para E.", movimentos: { E: { ate: [4, 8] } }, bola: "E" }],
+};
+
+const comBloqueio: Desenho = {
+  ...desenho,
+  passos: [{ texto: "E bloqueia.", movimentos: { E: { ate: [8, 10] } }, bola: "D", bloqueio: "E" }],
 };
 
 async function abrir(
@@ -63,6 +69,13 @@ it("move a peça só por transform, seguindo o tempo da jogada", async () => {
   });
 });
 
+it("afasta a barra do bloqueio quando quem bloqueia é você, para o anel não a tapar", async () => {
+  await render(<Bloqueio desenho={comBloqueio} passo={1} voce="D" />);
+  const daEquipe = distanciaDaBarra();
+  await render(<Bloqueio desenho={comBloqueio} passo={1} voce="E" />);
+  expect(distanciaDaBarra()).toBeGreaterThan(daEquipe);
+});
+
 it("converte o toque em metros da quadra", async () => {
   const aoTocar = jest.fn();
   await abrir({ aoTocar });
@@ -84,6 +97,10 @@ type No = typeof screen.container;
 
 function tracejados(): number {
   return screen.container.queryAll((no) => no.props.strokeDasharray != null).length;
+}
+
+function distanciaDaBarra(): number {
+  return Number(daEspecie(screen.container, "RNSVGRect").at(-1)?.props.x);
 }
 
 /** Do fundo para a frente, o que cada desenho mostra. */
