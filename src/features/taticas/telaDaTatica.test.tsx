@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { act, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { TATICA } from "./taticaDeTeste";
 import { TelaDaTatica } from "./TelaDaTatica";
 import { abrir, apertar, botao, opcao, tocar } from "./telaDeTeste";
@@ -83,6 +83,21 @@ describe("Aprender", () => {
     expect(
       screen.getByRole("img", { name: "Paralela, passo 1 de 2. E conduz." }),
     ).toBeOnTheScreen();
+  });
+});
+
+describe("Aprender e Treinar", () => {
+  const aba = (name: string) => screen.getByRole("tab", { name });
+
+  it.each([
+    ["ArrowRight", "Aprender"],
+    ["ArrowLeft", "Aprender"],
+    [" ", "Treinar"],
+  ])("a tecla %j em %s abre Treinar", async (key, onde) => {
+    await abrir();
+    await fireEvent(aba(onde), "keyDown", { nativeEvent: { key }, preventDefault: jest.fn() });
+    expect(aba("Treinar")).toBeSelected();
+    expect(screen.getByText("Para onde você vai agora?")).toBeOnTheScreen();
   });
 });
 

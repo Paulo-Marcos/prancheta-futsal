@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Coluna } from "@/compartilhado/controles/Coluna";
 import { Icone } from "@/compartilhado/controles/Icone";
 import { Texto } from "@/compartilhado/controles/Texto";
+import { useOpcoesPorTeclado } from "@/compartilhado/controles/useOpcoesPorTeclado";
 import { alturas, cores } from "@/compartilhado/tema/tema";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { Aprender } from "./Aprender";
@@ -45,10 +46,7 @@ export function TelaDaTatica({ tatica }: { tatica: Tatica }) {
               {tatica.nome}
             </Texto>
           </View>
-          <View role="tablist" style={estilos.modos}>
-            <Aba nome="Aprender" ativa={modo === "aprender"} aoTocar={() => setModo("aprender")} />
-            <Aba nome="Treinar" ativa={modo === "treinar"} aoTocar={() => setModo("treinar")} />
-          </View>
+          <Abas modo={modo} aoTrocar={setModo} />
         </View>
         <ScrollView contentContainerStyle={estilos.conteudo}>
           {modo === "treinar" && posicao ? (
@@ -73,20 +71,27 @@ export function TelaDaTatica({ tatica }: { tatica: Tatica }) {
   );
 }
 
-type AbaProps = { nome: string; ativa: boolean; aoTocar: () => void };
+const MODOS: readonly Modo[] = ["aprender", "treinar"];
+const NOME_DO_MODO: Record<Modo, string> = { aprender: "Aprender", treinar: "Treinar" };
 
-function Aba({ nome, ativa, aoTocar }: AbaProps) {
+function Abas({ modo, aoTrocar }: { modo: Modo; aoTrocar: (modo: Modo) => void }) {
+  const opcao = useOpcoesPorTeclado({ valores: MODOS, escolhido: modo, aoEscolher: aoTrocar });
   return (
-    <Pressable
-      role="tab"
-      aria-selected={ativa}
-      onPress={aoTocar}
-      style={[estilos.aba, ativa && estilos.abaAtiva]}
-    >
-      <Texto peso={700} cor={ativa ? cores.marinho : cores.cartao}>
-        {nome}
-      </Texto>
-    </Pressable>
+    <View role="tablist" style={estilos.modos}>
+      {MODOS.map((este, i) => (
+        <Pressable
+          key={este}
+          {...opcao(i)}
+          role="tab"
+          aria-selected={este === modo}
+          style={[estilos.aba, este === modo && estilos.abaAtiva]}
+        >
+          <Texto peso={700} cor={este === modo ? cores.marinho : cores.cartao}>
+            {NOME_DO_MODO[este]}
+          </Texto>
+        </Pressable>
+      ))}
+    </View>
   );
 }
 

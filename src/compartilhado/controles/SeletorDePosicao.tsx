@@ -2,24 +2,26 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { NOME_DA_POSICAO, POSICOES, type Posicao } from "@/dominio/jogada/jogada";
 import { alturas, cores } from "../tema/tema";
 import { Texto } from "./Texto";
+import { useOpcoesPorTeclado } from "./useOpcoesPorTeclado";
 
 type Props = { escolhida: Posicao | null; aoEscolher: (posicao: Posicao) => void };
 
 /** "Eu sou": o amarelo daqui é o mesmo da sua peça na quadra. */
 export function SeletorDePosicao({ escolhida, aoEscolher }: Props) {
+  const opcao = useOpcoesPorTeclado({ valores: POSICOES, escolhido: escolhida, aoEscolher });
   return (
     <View style={estilos.linha}>
       <Texto peso={700}>Eu sou</Texto>
       <View role="radiogroup" aria-label="Eu sou" style={estilos.opcoes}>
-        {POSICOES.map((posicao) => {
+        {POSICOES.map((posicao, i) => {
           const marcada = posicao === escolhida;
           return (
             <Pressable
               key={posicao}
+              {...opcao(i)}
               role="radio"
               aria-checked={marcada}
               aria-label={comMaiuscula(NOME_DA_POSICAO[posicao])}
-              onPress={() => !marcada && aoEscolher(posicao)}
               style={[estilos.posicao, marcada && estilos.marcada]}
             >
               <Texto tamanho={17} peso={800}>
