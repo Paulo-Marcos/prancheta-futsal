@@ -130,14 +130,17 @@ function pontaDaSeta(tamanho: number): string {
   return `M0 0L${-tamanho} ${meia}Q${centimetros(-tamanho * 0.72)} 0 ${-tamanho} ${-meia}Z`;
 }
 
-export const Bloqueio = memo(function Bloqueio({ desenho, passo }: Omit<Props, "voce">) {
+/** Distância da barra ao centro de quem bloqueia. Quem é você tem anel, que taparia a barra. */
+const FOLGA_DA_BARRA = { nossa: 1.1, voce: 1.4 };
+
+export const Bloqueio = memo(function Bloqueio({ desenho, passo, voce }: Props) {
   const barra = barraDoBloqueio(desenho, passo);
   if (!barra) return null;
   const [x, y] = barra.centro;
   return (
     <G transform={`translate(${x} ${y}) rotate(${centimetros(barra.angulo)})`}>
       <Rect
-        x={1.1}
+        x={barra.quem === voce ? FOLGA_DA_BARRA.voce : FOLGA_DA_BARRA.nossa}
         y={-1.15}
         width={0.4}
         height={2.3}

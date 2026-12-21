@@ -58,7 +58,7 @@ function donoDe(peca: Peca, voce: Posicao | null): DonoDoRastro {
 export function barraDoBloqueio(
   desenho: Desenho,
   numero: number,
-): { centro: Ponto; angulo: number } | null {
+): { quem: Posicao; centro: Ponto; angulo: number } | null {
   const quem = desenho.passos[numero - 1]?.bloqueio;
   if (!quem) return null;
   const { pecas } = quadroApos(desenho, numero);
@@ -70,5 +70,5 @@ export function barraDoBloqueio(
     .sort((a, b) => distancia(a, centro) - distancia(b, centro));
   if (!marcador) return null;
   const radianos = Math.atan2(marcador[1] - centro[1], marcador[0] - centro[0]);
-  return { centro, angulo: (radianos * 180) / Math.PI };
+  return { quem, centro, angulo: (radianos * 180) / Math.PI };
 }

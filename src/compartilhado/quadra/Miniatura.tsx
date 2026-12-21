@@ -32,7 +32,7 @@ export function Miniatura({ desenho, passo, canto: [x, y] }: Props) {
       <Chao />
       {pecas.filter(([peca]) => ehAdversario(peca)).map(desenhar)}
       <Setas desenho={desenho} passo={passo} voce={null} />
-      <Bloqueio desenho={desenho} passo={passo} />
+      <Bloqueio desenho={desenho} passo={passo} voce={null} />
       {pecas.filter(([peca]) => !ehAdversario(peca)).map(desenhar)}
       <G transform={`translate(${pontoDaBola(quadro).join(" ")})`}>
         <DesenhoDaBola />

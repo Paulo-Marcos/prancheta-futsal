@@ -58,7 +58,7 @@ export function Quadra(props: Props) {
             {camadas.adversarios.map(peca)}
             <Folha>
               {comSetas && <Setas desenho={desenho} passo={passo} voce={voce} />}
-              <Bloqueio desenho={desenho} passo={passo} />
+              <Bloqueio desenho={desenho} passo={passo} voce={voce} />
               {marca && <PontoCombinado {...marca} />}
             </Folha>
             {camadas.nossas.map(peca)}

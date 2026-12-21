@@ -74,7 +74,7 @@ describe("rastros do passo", () => {
 describe("barra do bloqueio", () => {
   it("fica com quem bloqueia, virada para o marcador mais perto", () => {
     const barra = barraDoBloqueio(desenho, 1)!;
-    expect(barra.centro).toEqual([10, 6]);
+    expect(barra).toMatchObject({ quem: "P", centro: [10, 6] });
     expect(barra.angulo).toBeCloseTo(90);
   });
 
