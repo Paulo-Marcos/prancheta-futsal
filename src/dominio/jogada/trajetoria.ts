@@ -1,6 +1,13 @@
 import { distancia, misturar, type Ponto } from "../quadra/medidas";
 import type { Desenho, Peca } from "./jogada";
-import { movimentosDe, pontoDaBola, quadroApos, quadroDurante, suavizar } from "./quadro";
+import {
+  movimentosDe,
+  pontoDaBola,
+  quadroApos,
+  quadroDurante,
+  suavizar,
+  type Quadro,
+} from "./quadro";
 
 /** Notação de prancheta: corrida contínua, condução ondulada, bola tracejada. */
 export type TipoDeTrajetoria = "corrida" | "conducao" | "passe" | "chute";
@@ -11,7 +18,7 @@ export type Trajetoria = {
   pontos: Ponto[];
 };
 
-const AMOSTRAS = 24;
+export const AMOSTRAS_POR_PASSO = 24;
 
 /** Rastro do passo `numero`: o que cada seta deve contar. */
 export function trajetoriasDoPasso(desenho: Desenho, numero: number): Trajetoria[] {
@@ -28,16 +35,22 @@ export function trajetoriasDoPasso(desenho: Desenho, numero: number): Trajetoria
     trajetorias.push({
       tipo: typeof depois.bola === "string" ? "passe" : "chute",
       peca: "bola",
-      pontos: [pontoDaBola(antes), pontoDaBola(depois)],
+      pontos: [pontoDaBola(antes), chegadaDaBola(depois)],
     });
   }
   return trajetorias;
 }
 
+/** O passe aponta para quem recebe: a bola fica ao lado do pé e a peça taparia a ponta da seta. */
+function chegadaDaBola(quadro: Quadro): Ponto {
+  const recebedor = typeof quadro.bola === "string" ? quadro.pecas[quadro.bola] : undefined;
+  return recebedor ?? pontoDaBola(quadro);
+}
+
 /** Pontos igualmente espaçados no tempo linear, para traçar a curva. */
 function caminhoDaPeca(desenho: Desenho, numero: number, peca: Peca): Ponto[] {
-  return Array.from({ length: AMOSTRAS + 1 }, (_, i) => {
-    const ponto = quadroDurante(desenho, numero, i / AMOSTRAS).pecas[peca];
+  return Array.from({ length: AMOSTRAS_POR_PASSO + 1 }, (_, i) => {
+    const ponto = quadroDurante(desenho, numero, i / AMOSTRAS_POR_PASSO).pecas[peca];
     if (!ponto) throw new Error(`${peca} não está em quadra.`);
     return ponto;
   });
@@ -50,7 +63,10 @@ export type Animacao = { instantes: number[]; x: number[]; y: number[] };
  * então o cálculo da jogada não roda a cada quadro da animação.
  */
 export function animacaoDoPasso(desenho: Desenho, numero: number, peca: Peca | "bola"): Animacao {
-  const instantes = Array.from({ length: AMOSTRAS + 1 }, (_, i) => i / AMOSTRAS);
+  const instantes = Array.from(
+    { length: AMOSTRAS_POR_PASSO + 1 },
+    (_, i) => i / AMOSTRAS_POR_PASSO,
+  );
   const pontos = instantes.map((t) => {
     const quadro = quadroDurante(desenho, numero, suavizar(t));
     const ponto = peca === "bola" ? quadro.bola : quadro.pecas[peca];
@@ -60,6 +76,21 @@ export function animacaoDoPasso(desenho: Desenho, numero: number, peca: Peca | "
   return { instantes, x: pontos.map((p) => p[0]), y: pontos.map((p) => p[1]) };
 }
 
+/**
+ * A jogada toda numa linha do tempo só: a amostra `n * AMOSTRAS_POR_PASSO` é o fim do passo `n`.
+ * Assim a tela troca de passo sem recalcular nem piscar.
+ */
+export function animacaoDaJogada(desenho: Desenho, peca: Peca | "bola"): Pick<Animacao, "x" | "y"> {
+  const { pecas, bola } = desenho.inicio;
+  const inicio = peca === "bola" ? pontoDaBola({ pecas, bola }) : pecas[peca];
+  if (!inicio) throw new Error(`${peca} não está em quadra.`);
+  const passos = desenho.passos.map((_, i) => animacaoDoPasso(desenho, i + 1, peca));
+  return {
+    x: [inicio[0], ...passos.flatMap((passo) => passo.x.slice(1))],
+    y: [inicio[1], ...passos.flatMap((passo) => passo.y.slice(1))],
+  };
+}
+
 /** Encurta as pontas para a seta nascer e morrer na borda da peça. */
 export function aparar(pontos: Ponto[], noInicio: number, noFim: number): Ponto[] {
   const total = comprimento(pontos);
@@ -67,22 +98,24 @@ export function aparar(pontos: Ponto[], noInicio: number, noFim: number): Ponto[
   return trecho(pontos, noInicio, total - noFim);
 }
 
-/** Senoide sobre o caminho. As pontas ficam retas para a seta apontar certo. */
+/** Distância em que a onda cresce na saída e some na chegada, para a seta apontar certo. */
+const TRANSICAO_DA_ONDA = 0.7;
+
+/** Senoide sobre o caminho todo, com as pontas suaves e no lugar. */
 export function ondular(pontos: Ponto[], amplitude: number, onda: number): Ponto[] {
   const total = comprimento(pontos);
-  const ondas = Math.floor((total * 0.8) / onda);
-  if (ondas < 1) return pontos;
-  const fimDaOnda = ondas * onda;
-  const inicioDaOnda = (total - fimDaOnda) / 2;
-  const amostras = ondas * 12;
-  const ondulados = Array.from({ length: amostras + 1 }, (_, i): Ponto => {
-    const s = (i / amostras) * fimDaOnda;
-    const [x, y] = pontoEm(pontos, inicioDaOnda + s);
-    const [dx, dy] = direcaoEm(pontos, inicioDaOnda + s);
-    const desvio = Math.sin((s / onda) * 2 * Math.PI) * amplitude;
+  const ondas = Math.max(2, Math.round(total / onda));
+  const amostras = ondas * 14;
+  const meio = Array.from({ length: amostras - 1 }, (_, i): Ponto => {
+    const fracao = (i + 1) / amostras;
+    const s = fracao * total;
+    const [x, y] = pontoEm(pontos, s);
+    const [dx, dy] = direcaoEm(pontos, s, 0.5);
+    const suavidade = Math.min(1, s / TRANSICAO_DA_ONDA, (total - s) / TRANSICAO_DA_ONDA);
+    const desvio = Math.sin(fracao * ondas * 2 * Math.PI) * amplitude * suavidade;
     return [x - dy * desvio, y + dx * desvio];
   });
-  return [pontoEm(pontos, 0), ...ondulados, pontoEm(pontos, total)];
+  return [pontoEm(pontos, 0), ...meio, pontoEm(pontos, total)];
 }
 
 /** Direção unitária na chegada, para girar a ponta da seta. */
@@ -108,8 +141,7 @@ function pontoEm(pontos: Ponto[], alvo: number): Ponto {
   return pontos[pontos.length - 1]!;
 }
 
-function direcaoEm(pontos: Ponto[], alvo: number): Ponto {
-  const passo = 0.15;
+function direcaoEm(pontos: Ponto[], alvo: number, passo = 0.15): Ponto {
   const a = pontoEm(pontos, Math.max(0, alvo - passo));
   const b = pontoEm(pontos, Math.min(comprimento(pontos), alvo + passo));
   const tamanho = distancia(a, b) || 1;
