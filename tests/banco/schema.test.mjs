@@ -60,3 +60,51 @@ testar("ninguém pode truncar nem criar gatilho nas tabelas", async (c) => {
   );
   assert.deepEqual(demais, []);
 });
+
+// Lista exata: conceder uma coluna a mais reprova aqui. As que ligam a linha à equipe ou à
+// tática ficam fora de UPDATE, senão a linha iria para onde a pessoa não pode escrever.
+const COLUNAS_GRAVAVEIS = {
+  audio: { insert: ["tatica_id", "caminho", "duracao_segundos"], update: [] },
+  convite: { insert: [], update: ["revogado_em"] },
+  equipe: { insert: [], update: ["nome"] },
+  estudo: { insert: ["tatica_id", "pessoa_id", "equipe_id"], update: [] },
+  item_treino: {
+    insert: ["treino_id", "equipe_id", "ordem", "minutos", "tatica_id", "atividade"],
+    update: ["ordem", "minutos", "tatica_id", "atividade"],
+  },
+  membro: { insert: [], update: ["posicao"] },
+  perfil: { insert: [], update: [] },
+  tatica: {
+    insert: ["equipe_id", "nome", "tipo", "sistema", "texto"],
+    update: ["nome", "tipo", "sistema", "texto", "arquivada_em"],
+  },
+  treino: {
+    insert: ["equipe_id", "inicio", "duracao_minutos", "local", "objetivo"],
+    update: ["inicio", "duracao_minutos", "local", "objetivo"],
+  },
+  variante: {
+    insert: ["tatica_id", "nome", "quando_usar", "ordem", "desenho"],
+    update: ["nome", "quando_usar", "ordem", "desenho"],
+  },
+  video: { insert: ["tatica_id", "url"], update: ["url"] },
+};
+
+testar("o app grava exatamente as colunas previstas", async (c) => {
+  const concedidas = await c.admin(
+    `select c.relname as tabela,
+            coalesce(array_agg(a.attname::text order by a.attnum)
+              filter (where has_column_privilege('authenticated', c.oid, a.attnum, 'insert')),
+              '{}') as insert,
+            coalesce(array_agg(a.attname::text order by a.attnum)
+              filter (where has_column_privilege('authenticated', c.oid, a.attnum, 'update')),
+              '{}') as update
+     from pg_class c join pg_attribute a on a.attrelid = c.oid
+     where c.relnamespace = 'prancheta'::regnamespace and c.relkind = 'r'
+       and a.attnum > 0 and not a.attisdropped
+     group by c.relname`,
+  );
+  assert.deepEqual(
+    Object.fromEntries(concedidas.map(({ tabela, ...colunas }) => [tabela, colunas])),
+    COLUNAS_GRAVAVEIS,
+  );
+});

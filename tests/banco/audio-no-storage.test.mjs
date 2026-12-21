@@ -7,10 +7,13 @@ const { testar, testarPorAtor } = prepararBanco();
 const ENVIAR = "insert into storage.objects (bucket_id, name) values ('prancheta-audio', $1)";
 const enviar = (pessoa, equipe) => pessoa.pedir(ENVIAR, [`${equipe}/voz.m4a`]);
 
-testar("o bucket é privado e só aceita áudio", async (c) => {
-  const buckets = await c.admin("select id, public, allowed_mime_types from storage.buckets");
+testar("o bucket é privado, só aceita áudio e até 10 MB", async (c) => {
+  const buckets = await c.admin(
+    `select id, public, file_size_limit::int as limite, allowed_mime_types as tipos
+     from storage.buckets`,
+  );
   assert.deepEqual(buckets, [
-    { id: "prancheta-audio", public: false, allowed_mime_types: ["audio/*"] },
+    { id: "prancheta-audio", public: false, limite: 10 * 1024 * 1024, tipos: ["audio/*"] },
   ]);
 });
 
@@ -44,4 +47,18 @@ testar("áudio gravado não se renomeia para outra equipe", async (c) => {
   await exigirRecusa(
     c.editor.pedir("update storage.objects set name = $1", [`${c.verde.id}/voz.m4a`]),
   );
+});
+
+testar("o mesmo caminho em outro bucket não se ouve nem se apaga", async (c) => {
+  await enviar(c.editor, c.azul.id);
+  await c.admin("insert into storage.buckets (id, name) values ('outro', 'outro')");
+  await c.admin("insert into storage.objects (bucket_id, name) values ('outro', $1)", [
+    `${c.azul.id}/voz.m4a`,
+  ]);
+  const { linhas } = await c.dono.pedir("select bucket_id from storage.objects");
+  assert.deepEqual(linhas, [{ bucket_id: "prancheta-audio" }]);
+  await c.dono.pedir("delete from storage.objects");
+  assert.deepEqual(await c.admin("select bucket_id from storage.objects"), [
+    { bucket_id: "outro" },
+  ]);
 });
