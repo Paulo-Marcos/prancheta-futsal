@@ -1,15 +1,14 @@
-import { Link } from "expo-router";
-import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Coluna } from "@/compartilhado/controles/Coluna";
-import { Icone } from "@/compartilhado/controles/Icone";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { useOpcoesPorTeclado } from "@/compartilhado/controles/useOpcoesPorTeclado";
+import type { Area } from "@/compartilhado/quadra/enquadramento";
 import { alturas, cores } from "@/compartilhado/tema/tema";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { Aprender } from "./Aprender";
+import { Topo } from "./Topo";
 import { Treinar } from "./Treinar";
 import { usePosicaoEscolhida } from "./usePosicaoEscolhida";
 
@@ -19,42 +18,35 @@ type Modo = "aprender" | "treinar";
 export function TelaDaTatica({ tatica }: { tatica: Tatica }) {
   const margens = useSafeAreaInsets();
   const [modo, setModo] = useState<Modo>("aprender");
+  const [passoARever, setPassoARever] = useState(0);
   const [varianteId, setVarianteId] = useState(tatica.variantes[0].id);
   const [posicao, escolherPosicao] = usePosicaoEscolhida();
+  const [area, setArea] = useState<Area | null>(null);
   const variante = tatica.variantes.find(({ id }) => id === varianteId) ?? tatica.variantes[0];
+  const treinando = modo === "treinar" && posicao !== null;
+
+  function abrir(novo: Modo, passo = 0) {
+    setPassoARever(passo);
+    setModo(novo);
+  }
+
+  const medir = ({ nativeEvent: { layout } }: LayoutChangeEvent) =>
+    setArea({ largura: layout.width, altura: layout.height });
 
   return (
     <View style={estilos.tela}>
-      <StatusBar style="light" />
       <Coluna style={{ backgroundColor: cores.cartao, paddingBottom: margens.bottom }}>
-        <View style={[estilos.topo, { paddingTop: margens.top }]}>
-          <View style={estilos.titulo}>
-            <Link href="/" dismissTo asChild>
-              <Pressable aria-label="Voltar para Táticas" style={estilos.voltar}>
-                <Icone nome="volta" cor={cores.cartao} />
-              </Pressable>
-            </Link>
-            <Texto
-              role="heading"
-              aria-level={1}
-              tamanho={18}
-              peso={700}
-              cor={cores.cartao}
-              numberOfLines={1}
-              style={estilos.nome}
-            >
-              {tatica.nome}
-            </Texto>
-          </View>
-          <Abas modo={modo} aoTrocar={setModo} />
-        </View>
-        <ScrollView contentContainerStyle={estilos.conteudo}>
-          {modo === "treinar" && posicao ? (
+        <Topo titulo={tatica.nome} apoio={treinando ? variante.nome : undefined}>
+          <Abas modo={modo} aoTrocar={(novo) => abrir(novo)} />
+        </Topo>
+        <ScrollView contentContainerStyle={estilos.conteudo} onLayout={medir} testID="conteudo">
+          {treinando ? (
             <Treinar
               variante={variante}
               posicao={posicao}
               aoEscolherPosicao={escolherPosicao}
-              aoRever={() => setModo("aprender")}
+              aoRever={(passo) => abrir("aprender", passo)}
+              area={area}
             />
           ) : (
             <Aprender
@@ -63,6 +55,8 @@ export function TelaDaTatica({ tatica }: { tatica: Tatica }) {
               aoEscolherVariante={setVarianteId}
               posicao={posicao}
               aoEscolherPosicao={escolherPosicao}
+              passoInicial={passoARever}
+              area={area}
             />
           )}
         </ScrollView>
@@ -97,21 +91,6 @@ function Abas({ modo, aoTrocar }: { modo: Modo; aoTrocar: (modo: Modo) => void }
 
 const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.fundo },
-  topo: { backgroundColor: cores.marinho },
-  titulo: {
-    height: 60,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 8,
-  },
-  voltar: {
-    width: alturas.toque,
-    height: alturas.toque,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  nome: { flex: 1 },
   modos: { flexDirection: "row", gap: 6, paddingHorizontal: 16, paddingBottom: 12 },
   aba: {
     flex: 1,

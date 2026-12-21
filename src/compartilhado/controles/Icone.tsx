@@ -8,6 +8,9 @@ const TRACOS = {
   certo: "M5 12.5l4.5 4.5L19 7.5",
   errado: "M7 7l10 10M17 7L7 17",
   compartilhar: "M12 15V4M8 7.5L12 3.5l4 4M5 12v8h14v-8",
+  quadra: "M4 4h16v16H4zM8 4a4 4 0 0 0 8 0",
+  baixar: "M12 4v11M8 11.5l4 4 4-4M5 19.5h14",
+  fechar: "M6 6l12 12M18 6L6 18",
   pontos: "M12 5.5v.01M12 12v.01M12 18.5v.01",
 } as const;
 export type NomeDeIcone = keyof typeof TRACOS;

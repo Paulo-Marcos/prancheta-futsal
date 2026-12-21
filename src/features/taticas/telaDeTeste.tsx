@@ -34,6 +34,13 @@ export async function irParaTreinar() {
   await medirQuadra();
 }
 
+/** Mede a parte rolável da tela, que decide se a quadra encolhe. */
+export async function medirConteudo(width: number, height: number) {
+  await fireEvent(screen.getByTestId("conteudo"), "layout", {
+    nativeEvent: { layout: { x: 0, y: 0, width, height } },
+  });
+}
+
 /** 22,4 m de quadra em 224 px: 10 px por metro. */
 export async function medirQuadra() {
   await fireEvent(screen.getByTestId("quadra"), "layout", {

@@ -1,16 +1,15 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
-import Svg from "react-native-svg";
 import { ehAdversario, type Desenho, type Peca, type Posicao } from "@/dominio/jogada/jogada";
 import { animacaoDaJogada } from "@/dominio/jogada/trajetoria";
-import type { Ponto } from "@/dominio/quadra/medidas";
-import { AreaDeToque } from "./AreaDeToque";
+import { AreaDeToque, type Toque } from "./AreaDeToque";
 import { Chao } from "./Chao";
 import { coresDaQuadra } from "./cores";
 import { DesenhoDaBola } from "./DesenhoDaBola";
 import { DesenhoDaPeca } from "./DesenhoDaPeca";
-import { METADE_DE_ATAQUE, viewBoxDe } from "./enquadramento";
+import { METADE_DE_ATAQUE, PROPORCAO } from "./enquadramento";
+import { Folha } from "./Folha";
 import { PontoCombinado, ToqueDoAtleta, type Marca } from "./MarcaDoToque";
 import { PecaAnimada } from "./PecaAnimada";
 import { Bloqueio, Setas } from "./Setas";
@@ -26,7 +25,10 @@ type Props = {
   rotulo: string;
   comSetas?: boolean;
   marca?: Marca | null;
-  aoTocar?: (ponto: Ponto) => void;
+  /** Em tela baixa a quadra encolhe até aqui, e o entorno preenche os lados. */
+  alturaMaxima?: number;
+  /** Presente quando a quadra espera uma resposta. */
+  toque?: Toque;
 };
 
 /**
@@ -34,7 +36,17 @@ type Props = {
  * para a bola nunca sumir e a seta nunca cobrir uma letra.
  */
 export function Quadra(props: Props) {
-  const { desenho, passo, tempo, voce, rotulo, comSetas = true, marca, aoTocar } = props;
+  const {
+    desenho,
+    passo,
+    tempo,
+    voce,
+    rotulo,
+    comSetas = true,
+    marca,
+    alturaMaxima,
+    toque,
+  } = props;
   const [largura, setLargura] = useState(0);
   const pixelsPorMetro = largura / METADE_DE_ATAQUE.largura;
 
@@ -47,39 +59,40 @@ export function Quadra(props: Props) {
   const medir = (evento: LayoutChangeEvent) => setLargura(evento.nativeEvent.layout.width);
 
   return (
-    <View style={estilos.quadra} onLayout={medir} testID="quadra">
-      <View accessible role="img" aria-label={rotulo} style={estilos.tudo}>
-        <Folha>
-          <Chao />
-        </Folha>
-        {largura > 0 && (
-          <>
-            {camadas.adversarios.map(peca)}
-            <Folha>
-              {comSetas && <Setas desenho={desenho} passo={passo} voce={voce} />}
-              <Bloqueio desenho={desenho} passo={passo} voce={voce} />
-              {marca && <PontoCombinado {...marca} />}
-            </Folha>
-            {camadas.nossas.map(peca)}
-            {peca(camadas.bola)}
-            {marca && (
+    <View style={estilos.entorno}>
+      <View
+        style={[
+          estilos.quadra,
+          alturaMaxima !== undefined && { maxWidth: alturaMaxima * PROPORCAO },
+        ]}
+        onLayout={medir}
+        testID="quadra"
+      >
+        <View accessible role="img" aria-label={rotulo} style={estilos.tudo}>
+          <Folha>
+            <Chao />
+          </Folha>
+          {largura > 0 && (
+            <>
+              {camadas.adversarios.map(peca)}
               <Folha>
-                <ToqueDoAtleta {...marca} />
+                {comSetas && <Setas desenho={desenho} passo={passo} voce={voce} />}
+                <Bloqueio desenho={desenho} passo={passo} voce={voce} />
+                {marca && <PontoCombinado {...marca} />}
               </Folha>
-            )}
-          </>
-        )}
+              {camadas.nossas.map(peca)}
+              {peca(camadas.bola)}
+              {marca && (
+                <Folha>
+                  <ToqueDoAtleta {...marca} />
+                </Folha>
+              )}
+            </>
+          )}
+        </View>
+        {toque && <AreaDeToque larguraEmPixels={largura} {...toque} />}
       </View>
-      {aoTocar && <AreaDeToque larguraEmPixels={largura} aoTocar={aoTocar} />}
     </View>
-  );
-}
-
-function Folha({ children }: { children: ReactNode }) {
-  return (
-    <Svg style={estilos.tudo} width="100%" height="100%" viewBox={viewBoxDe(METADE_DE_ATAQUE)}>
-      {children}
-    </Svg>
   );
 }
 
@@ -96,11 +109,7 @@ function camadasDe(desenho: Desenho) {
 }
 
 const estilos = StyleSheet.create({
-  quadra: {
-    width: "100%",
-    aspectRatio: METADE_DE_ATAQUE.largura / METADE_DE_ATAQUE.altura,
-    overflow: "hidden",
-    backgroundColor: coresDaQuadra.entorno,
-  },
+  entorno: { alignItems: "center", backgroundColor: coresDaQuadra.entorno },
+  quadra: { width: "100%", aspectRatio: PROPORCAO, overflow: "hidden" },
   tudo: { ...StyleSheet.absoluteFill },
 });

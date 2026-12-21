@@ -12,9 +12,9 @@ export const DURACAO_DO_PASSO = 1400;
 export const PAUSA_ENTRE_PASSOS = 700;
 
 /** Controla em que passo a jogada está e a leva, animada, de um passo ao outro. */
-export function useReproducao(total: number) {
-  const tempo = useSharedValue(0);
-  const [passo, setPasso] = useState(0);
+export function useReproducao(total: number, passoInicial = 0) {
+  const tempo = useSharedValue(passoInicial);
+  const [passo, setPasso] = useState(passoInicial);
   const espera = useRef<ReturnType<typeof setTimeout>>(undefined);
   const semMovimento = useReducedMotion();
 

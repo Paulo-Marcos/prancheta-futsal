@@ -1,10 +1,14 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { screen } from "@testing-library/react-native";
+import { fireEvent, screen } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import {
   abrir,
   abrirTreino,
   apertar,
+  botao,
   irParaTreinar,
+  medirConteudo,
+  medirQuadra,
   opcao,
   respirar,
   responder,
@@ -37,7 +41,7 @@ describe("Treinar", () => {
   it("avisa quando o toque foi longe", async () => {
     await abrirTreino();
     await responder(9, 10);
-    expect(screen.getByText("Longe, a 5,0 m do combinado")).toBeOnTheScreen();
+    expect(screen.getByText("A 5 m do combinado")).toBeOnTheScreen();
   });
 
   it("aceita ficar parado como resposta", async () => {
@@ -89,6 +93,7 @@ describe("Treinar", () => {
     await responder(4, 10);
     await seguir();
     await apertar(opcao("Pivô"));
+    await respirar();
     expect(screen.getByRole("img", { name: "Passo 0 de 2" })).toBeOnTheScreen();
     await responder(10, 5);
     expect(screen.getByText("Certo, você fica parado")).toBeOnTheScreen();
@@ -156,6 +161,7 @@ describe("Treinar", () => {
     await responder(4, 10);
     await tocar("Ver resultado");
     await tocar("Treinar de novo");
+    expect(screen.getByText("Você sabe a sua parte.")).toBeOnTheScreen();
     expect(screen.getByText("Você acertou 2 de 2")).toBeOnTheScreen();
     await respirar();
     await tocar("Treinar de novo");
@@ -168,6 +174,102 @@ describe("Treinar", () => {
     await seguir();
     await apertar(opcao("Ala esquerda"));
     expect(screen.getByRole("img", { name: "Passo 1 de 2" })).toBeOnTheScreen();
+  });
+
+  it("mostra a variante treinada embaixo do nome da tática, só em Treinar", async () => {
+    await abrir();
+    expect(screen.getAllByText("Chuta")).toHaveLength(1);
+    await irParaTreinar();
+    expect(screen.getAllByText("Chuta")).toHaveLength(1);
+    expect(screen.queryByRole("radio", { name: "Chuta" })).not.toBeOnTheScreen();
+  });
+
+  it("aceita Fico parado, certo ou não, sem marca sobre a peça", async () => {
+    await abrirTreino();
+    await tocar("Fico parado");
+    expect(screen.getByText("A 4 m do combinado")).toBeOnTheScreen();
+    expect(marcasDeToque()).toBe(0);
+    await respirar();
+    await seguir();
+    await tocar("Fico parado");
+    expect(screen.getByText("Certo, você fica parado")).toBeOnTheScreen();
+  });
+
+  it("explica quando o certo era ficar parado", async () => {
+    await abrirTreino();
+    await responder(4, 10);
+    await seguir();
+    await responder(10, 10);
+    expect(screen.getByText("Era para ficar parado")).toBeOnTheScreen();
+    expect(marcasDeToque()).toBe(1);
+  });
+
+  it("treina pelo teclado, com a instrução da mira", async () => {
+    await abrirTreino();
+    const mira = screen.getByRole("slider", { name: "Mira" });
+    await fireEvent(mira, "focus");
+    expect(screen.getByText("Mova a mira com as setas e confirme com Enter.")).toBeOnTheScreen();
+    const teclar = (key: string) =>
+      fireEvent(mira, "keyDown", { nativeEvent: { key }, preventDefault: jest.fn() });
+    for (let i = 0; i < 6; i++) await teclar("ArrowUp");
+    await teclar("Enter");
+    expect(screen.getByText("Certo, a 1 m do combinado")).toBeOnTheScreen();
+  });
+
+  describe("resultado", () => {
+    async function terminar() {
+      await abrirTreino();
+      await responder(9, 10);
+      await seguir();
+      await responder(4, 10);
+      await tocar("Ver resultado");
+    }
+
+    it("mostra um cartão por passo e diz qual rever", async () => {
+      await terminar();
+      expect(screen.getByText("Toque no passo 1 para rever.")).toBeOnTheScreen();
+      expect(botao("Passo 1: longe. Rever")).toBeOnTheScreen();
+      expect(botao("Passo 2: certo. Rever")).toBeOnTheScreen();
+    });
+
+    it("leva do cartão ao passo em Aprender, e volta ao início pela aba", async () => {
+      await terminar();
+      await respirar();
+      await tocar("Passo 1: longe. Rever");
+      expect(screen.getByText("Passo 1 de 2")).toBeOnTheScreen();
+      expect(screen.getByText("E conduz.")).toBeOnTheScreen();
+      await medirQuadra();
+      expect(pecaE()).toHaveAnimatedStyle(emMetros(4, 10));
+      await irParaTreinar();
+      await apertar(screen.getByRole("tab", { name: "Aprender" }));
+      expect(screen.getByText("Posição inicial")).toBeOnTheScreen();
+    });
+
+    it("não muda de passo quando o toque no cartão sai duplo", async () => {
+      await terminar();
+      await tocar("Passo 1: longe. Rever");
+      expect(screen.getByText("Você acertou 1 de 2")).toBeOnTheScreen();
+      await respirar();
+      await tocar("Passo 1: longe. Rever");
+      await tocar("Próximo passo");
+      expect(screen.getByText("Passo 1 de 2")).toBeOnTheScreen();
+      await respirar();
+      await tocar("Próximo passo");
+      expect(screen.getByText("Passo 2 de 2")).toBeOnTheScreen();
+    });
+  });
+
+  it("encolhe a quadra em celular baixo, e mais um pouco para o resultado caber", async () => {
+    await abrirTreino();
+    await medirConteudo(360, 524);
+    const larguraMaxima = () =>
+      Math.round(StyleSheet.flatten(screen.getByTestId("quadra").props.style).maxWidth);
+    expect(larguraMaxima()).toBe(296);
+    await responder(4, 10);
+    await seguir();
+    await responder(4, 10);
+    await seguir("Ver resultado");
+    expect(larguraMaxima()).toBe(247);
   });
 
   it("não conta como resposta quando o dedo arrasta", async () => {
@@ -188,6 +290,10 @@ describe("Treinar", () => {
 });
 
 const setas = () => screen.container.queryAll((no) => no.type === "RNSVGLinearGradient").length;
+
+/** O disco amarelo de meio metro que marca onde a pessoa tocou. */
+const marcasDeToque = () =>
+  screen.container.queryAll((no) => no.type === "RNSVGCircle" && no.props.r === 0.5).length;
 
 /** Todo traço que a tela desenha agora, setas e marcas incluídas. */
 const caminhos = (): string[] =>

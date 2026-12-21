@@ -1,8 +1,9 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import { TATICA } from "./taticaDeTeste";
 import { TelaDaTatica } from "./TelaDaTatica";
-import { abrir, apertar, botao, opcao, tocar } from "./telaDeTeste";
+import { abrir, apertar, botao, medirConteudo, opcao, tocar } from "./telaDeTeste";
 import { DURACAO_DO_PASSO, PAUSA_ENTRE_PASSOS } from "./useReproducao";
 
 jest.mock("expo-router", () => ({ Link: ({ children }: { children: unknown }) => children }));
@@ -75,6 +76,13 @@ describe("Aprender", () => {
     await render(<TelaDaTatica tatica={{ ...TATICA, variantes: [TATICA.variantes[0]] }} />);
     expect(screen.queryByRole("radio", { name: "Chuta" })).not.toBeOnTheScreen();
     expect(screen.getByText("Use quando o gol está aberto.")).toBeOnTheScreen();
+  });
+
+  it("encolhe a quadra em celular baixo, para os botões ficarem à vista", async () => {
+    await abrir();
+    await medirConteudo(360, 524);
+    const { maxWidth } = StyleSheet.flatten(screen.getByTestId("quadra").props.style);
+    expect(Math.round(maxWidth)).toBe(296);
   });
 
   it("descreve o passo no rótulo da quadra", async () => {

@@ -10,6 +10,7 @@ export const cores = {
   azul: "#1656C4",
   azulClaro: "#E3ECFB",
   marinho: "#0D2C63",
+  suaveNoMarinho: "#D5E1F7",
   /** Só para "você": sua peça, sua corrida, seu toque. */
   voce: "#FFC928",
   erro: "#B3261E",

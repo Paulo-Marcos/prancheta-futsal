@@ -1,20 +1,27 @@
-import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
+import { useRef, type ComponentRef } from "react";
+import { Pressable, StyleSheet, type StyleProp, type View, type ViewStyle } from "react-native";
 import { alturas, cores, raios } from "../tema/tema";
 import { Icone, type NomeDeIcone } from "./Icone";
 import { Texto } from "./Texto";
+import { useFocoAoAbrir } from "./useFocoAoAbrir";
 
 type Props = {
   children: string;
   aoTocar: () => void;
   /** Uma ação principal por tela. */
   tipo?: "principal" | "secundario";
+  /** Nasce em foco, para quem vem pelo teclado. */
+  comFoco?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
-export function Botao({ children, aoTocar, tipo = "principal", style }: Props) {
+export function Botao({ children, aoTocar, tipo = "principal", comFoco = false, style }: Props) {
+  const botao = useRef<ComponentRef<typeof View>>(null);
+  useFocoAoAbrir(botao, comFoco);
   const secundario = tipo === "secundario";
   return (
     <Pressable
+      ref={botao}
       role="button"
       onPress={aoTocar}
       style={({ pressed }) => [
