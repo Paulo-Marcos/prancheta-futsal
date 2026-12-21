@@ -12,7 +12,13 @@ seria negado. Quem pode o quê: [especificação](../docs/especificacao.md).
 
 ## Ao ligar num projeto do Supabase
 
-Em _Project Settings → API_, inclua `prancheta` em _Exposed schemas_. Sem isso a API não o enxerga.
+1. Em _Project Settings → API_, inclua `prancheta` em _Exposed schemas_. Sem isso a API não o
+   enxerga.
+2. Em _Authentication_, deixe só o Google: desligue o cadastro por e-mail e o login anônimo. Com
+   qualquer um deles ligado, cria-se conta à vontade, sem passar pelo Google.
+
+**Antes de dividir o projeto com outro app, reveja `excluir_conta()`.** Ela apaga o login em
+`auth.users`, que é um só por projeto: a conta sumiria dos dois apps.
 
 ## O que o app chama
 
@@ -27,6 +33,10 @@ Leitura e escrita comuns vão direto nas tabelas. O que mexe em papel passa por 
 | `transferir_posse(p_equipe, p_novo_dono)`                         | nada              |
 | `excluir_conta()`                                                 | nada              |
 
+- Convite vale no máximo 30 dias e 50 usos. O prazo conta pelo relógio do banco: para oferecer "30
+  dias", envie alguns minutos a menos.
+- Rebaixar alguém ou transferir a posse revoga os links de editor da equipe; remover alguém revoga
+  todos. Avise na tela que será preciso criar outros. Quem sai por conta própria não revoga nada.
 - Em `convite`, peça as colunas pelo nome: `select *` é recusado por causa de `token_hash`.
 - Atualizar ou apagar o que não se pode **não dá erro**: volta com zero linhas. Confira o retorno.
 - Áudio: envie o arquivo para o bucket `prancheta-audio` em `<equipe>/<arquivo>` e depois grave a
@@ -37,12 +47,13 @@ Leitura e escrita comuns vão direto nas tabelas. O que mexe em papel passa por 
 
 Chegam no campo `message`.
 
-| Código                  | Quando                                                                 |
-| ----------------------- | ---------------------------------------------------------------------- |
-| `convite_invalido`      | O token não existe                                                     |
-| `convite_revogado`      | Alguém da equipe cancelou o link                                       |
-| `convite_vencido`       | Passou da validade, ou foi criado com validade no passado              |
-| `convite_esgotado`      | Todos os usos foram gastos                                             |
-| `transfira_a_posse`     | O dono tentou sair, se rebaixar, apagar a conta ou dar o papel de dono |
-| `pessoa_fora_da_equipe` | A pessoa não é membro                                                  |
-| `sem_permissao`         | O papel não permite                                                    |
+| Código                    | Quando                                                                 |
+| ------------------------- | ---------------------------------------------------------------------- |
+| `convite_invalido`        | O token não existe                                                     |
+| `convite_revogado`        | Alguém da equipe cancelou o link                                       |
+| `convite_vencido`         | Passou da validade, ou foi criado com validade no passado              |
+| `convite_acima_do_limite` | Foi criado com validade ou usos acima do teto                          |
+| `convite_esgotado`        | Todos os usos foram gastos                                             |
+| `transfira_a_posse`       | O dono tentou sair, se rebaixar, apagar a conta ou dar o papel de dono |
+| `pessoa_fora_da_equipe`   | A pessoa não é membro                                                  |
+| `sem_permissao`           | O papel não permite                                                    |

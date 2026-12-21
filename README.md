@@ -17,7 +17,7 @@ Google, vê a jogada passo a passo e testa se sabe para onde ir.
 
 ## Desenvolvimento
 
-Requer Node 22 ou mais novo.
+Requer Node 22.18 ou mais novo: um teste importa TypeScript direto.
 
 ```bash
 npm install
