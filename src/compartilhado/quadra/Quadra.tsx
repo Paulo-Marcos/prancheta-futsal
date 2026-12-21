@@ -1,15 +1,16 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from "react-native";
+import { StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 import Svg from "react-native-svg";
 import { ehAdversario, type Desenho, type Peca, type Posicao } from "@/dominio/jogada/jogada";
 import { animacaoDaJogada } from "@/dominio/jogada/trajetoria";
 import type { Ponto } from "@/dominio/quadra/medidas";
+import { AreaDeToque } from "./AreaDeToque";
 import { Chao } from "./Chao";
 import { coresDaQuadra } from "./cores";
 import { DesenhoDaBola } from "./DesenhoDaBola";
 import { DesenhoDaPeca } from "./DesenhoDaPeca";
-import { METADE_DE_ATAQUE, pontoDoToque, viewBoxDe } from "./enquadramento";
+import { METADE_DE_ATAQUE, viewBoxDe } from "./enquadramento";
 import { PontoCombinado, ToqueDoAtleta, type Marca } from "./MarcaDoToque";
 import { PecaAnimada } from "./PecaAnimada";
 import { Bloqueio, Setas } from "./Setas";
@@ -44,8 +45,6 @@ export function Quadra(props: Props) {
     </PecaAnimada>
   );
   const medir = (evento: LayoutChangeEvent) => setLargura(evento.nativeEvent.layout.width);
-  const tocar = ({ nativeEvent }: GestureResponderEvent) =>
-    aoTocar?.(pontoDoToque({ x: nativeEvent.locationX, y: nativeEvent.locationY }, largura));
 
   return (
     <View style={estilos.quadra} onLayout={medir} testID="quadra">
@@ -71,14 +70,7 @@ export function Quadra(props: Props) {
           </>
         )}
       </View>
-      {aoTocar && (
-        <View
-          style={estilos.tudo}
-          testID="area-de-toque"
-          onStartShouldSetResponder={() => true}
-          onResponderRelease={tocar}
-        />
-      )}
+      {aoTocar && <AreaDeToque larguraEmPixels={largura} aoTocar={aoTocar} />}
     </View>
   );
 }

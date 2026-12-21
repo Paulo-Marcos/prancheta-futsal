@@ -113,7 +113,7 @@ export function Treinar({ variante, posicao, aoEscolherPosicao, aoRever }: Props
         ) : (
           <>
             <View aria-live="polite">
-              <Texto role="heading" tamanho={24} peso={800} style={estilos.titulo}>
+              <Texto role="heading" aria-level={2} tamanho={24} peso={800} style={estilos.titulo}>
                 {acabou ? `Você acertou ${acertos} de ${total}` : "Para onde você vai agora?"}
               </Texto>
               <Texto tamanho={16} cor={cores.suave} style={estilos.apoio}>

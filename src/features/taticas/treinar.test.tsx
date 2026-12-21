@@ -10,6 +10,7 @@ import {
   responder,
   seguir,
   tocar,
+  tocarNaQuadra,
   verAnimacao,
 } from "./telaDeTeste";
 
@@ -167,6 +168,22 @@ describe("Treinar", () => {
     await seguir();
     await apertar(opcao("Ala esquerda"));
     expect(screen.getByRole("img", { name: "Passo 1 de 2" })).toBeOnTheScreen();
+  });
+
+  it("não conta como resposta quando o dedo arrasta", async () => {
+    await abrirTreino();
+    await tocarNaQuadra(4, 10, 40);
+    expect(screen.getByText("Para onde você vai agora?")).toBeOnTheScreen();
+    await tocarNaQuadra(4, 10, 3);
+    expect(screen.getByText("E conduz.")).toBeOnTheScreen();
+  });
+
+  it("põe a pergunta no segundo nível de título, abaixo do nome da tática", async () => {
+    await abrirTreino();
+    expect(screen.getByRole("heading", { name: "Para onde você vai agora?" })).toHaveProp(
+      "aria-level",
+      2,
+    );
   });
 });
 

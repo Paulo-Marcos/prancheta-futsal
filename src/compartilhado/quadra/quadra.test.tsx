@@ -79,9 +79,10 @@ it("afasta a barra do bloqueio quando quem bloqueia é você, para o anel não a
 it("converte o toque em metros da quadra", async () => {
   const aoTocar = jest.fn();
   await abrir({ aoTocar });
-  await fireEvent(screen.getByTestId("area-de-toque"), "responderRelease", {
-    nativeEvent: { locationX: 62, locationY: 160 },
-  });
+  const area = screen.getByTestId("area-de-toque");
+  const toque = { nativeEvent: { locationX: 62, locationY: 160, pageX: 62, pageY: 160 } };
+  await fireEvent(area, "responderGrant", toque);
+  await fireEvent(area, "responderRelease", toque);
   const [x, y] = aoTocar.mock.calls[0][0];
   expect(x).toBeCloseTo(5);
   expect(y).toBeCloseTo(14);
