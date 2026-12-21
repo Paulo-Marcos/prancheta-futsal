@@ -1,0 +1,128 @@
+import { distancia, misturar, type Ponto } from "../quadra/medidas";
+import type { Desenho, Peca } from "./jogada";
+import { movimentosDe, pontoDaBola, quadroApos, quadroDurante, suavizar } from "./quadro";
+
+/** Notação de prancheta: corrida contínua, condução ondulada, bola tracejada. */
+export type TipoDeTrajetoria = "corrida" | "conducao" | "passe" | "chute";
+
+export type Trajetoria = {
+  tipo: TipoDeTrajetoria;
+  peca: Peca | "bola";
+  pontos: Ponto[];
+};
+
+const AMOSTRAS = 24;
+
+/** Rastro do passo `numero`: o que cada seta deve contar. */
+export function trajetoriasDoPasso(desenho: Desenho, numero: number): Trajetoria[] {
+  const passo = desenho.passos[numero - 1];
+  if (!passo) return [];
+  const antes = quadroApos(desenho, numero - 1);
+  const depois = quadroApos(desenho, numero);
+  const trajetorias: Trajetoria[] = movimentosDe(passo.movimentos).map(([peca]) => ({
+    tipo: antes.bola === peca && depois.bola === peca ? "conducao" : "corrida",
+    peca,
+    pontos: caminhoDaPeca(desenho, numero, peca),
+  }));
+  if (antes.bola !== depois.bola) {
+    trajetorias.push({
+      tipo: typeof depois.bola === "string" ? "passe" : "chute",
+      peca: "bola",
+      pontos: [pontoDaBola(antes), pontoDaBola(depois)],
+    });
+  }
+  return trajetorias;
+}
+
+/** Pontos igualmente espaçados no tempo linear, para traçar a curva. */
+function caminhoDaPeca(desenho: Desenho, numero: number, peca: Peca): Ponto[] {
+  return Array.from({ length: AMOSTRAS + 1 }, (_, i) => {
+    const ponto = quadroDurante(desenho, numero, i / AMOSTRAS).pecas[peca];
+    if (!ponto) throw new Error(`${peca} não está em quadra.`);
+    return ponto;
+  });
+}
+
+export type Animacao = { instantes: number[]; x: number[]; y: number[] };
+
+/**
+ * Posições já suavizadas ao longo do passo. A tela só interpola entre elas,
+ * então o cálculo da jogada não roda a cada quadro da animação.
+ */
+export function animacaoDoPasso(desenho: Desenho, numero: number, peca: Peca | "bola"): Animacao {
+  const instantes = Array.from({ length: AMOSTRAS + 1 }, (_, i) => i / AMOSTRAS);
+  const pontos = instantes.map((t) => {
+    const quadro = quadroDurante(desenho, numero, suavizar(t));
+    const ponto = peca === "bola" ? quadro.bola : quadro.pecas[peca];
+    if (!ponto) throw new Error(`${peca} não está em quadra.`);
+    return ponto;
+  });
+  return { instantes, x: pontos.map((p) => p[0]), y: pontos.map((p) => p[1]) };
+}
+
+/** Encurta as pontas para a seta nascer e morrer na borda da peça. */
+export function aparar(pontos: Ponto[], noInicio: number, noFim: number): Ponto[] {
+  const total = comprimento(pontos);
+  if (total <= noInicio + noFim) return [];
+  return trecho(pontos, noInicio, total - noFim);
+}
+
+/** Senoide sobre o caminho. As pontas ficam retas para a seta apontar certo. */
+export function ondular(pontos: Ponto[], amplitude: number, onda: number): Ponto[] {
+  const total = comprimento(pontos);
+  const ondas = Math.floor((total * 0.8) / onda);
+  if (ondas < 1) return pontos;
+  const fimDaOnda = ondas * onda;
+  const inicioDaOnda = (total - fimDaOnda) / 2;
+  const amostras = ondas * 12;
+  const ondulados = Array.from({ length: amostras + 1 }, (_, i): Ponto => {
+    const s = (i / amostras) * fimDaOnda;
+    const [x, y] = pontoEm(pontos, inicioDaOnda + s);
+    const [dx, dy] = direcaoEm(pontos, inicioDaOnda + s);
+    const desvio = Math.sin((s / onda) * 2 * Math.PI) * amplitude;
+    return [x - dy * desvio, y + dx * desvio];
+  });
+  return [pontoEm(pontos, 0), ...ondulados, pontoEm(pontos, total)];
+}
+
+/** Direção unitária na chegada, para girar a ponta da seta. */
+export function direcaoFinal(pontos: Ponto[]): Ponto {
+  return direcaoEm(pontos, comprimento(pontos));
+}
+
+export function comprimento(pontos: Ponto[]): number {
+  let soma = 0;
+  for (let i = 1; i < pontos.length; i++) soma += distancia(pontos[i - 1]!, pontos[i]!);
+  return soma;
+}
+
+function pontoEm(pontos: Ponto[], alvo: number): Ponto {
+  let andado = 0;
+  for (let i = 1; i < pontos.length; i++) {
+    const a = pontos[i - 1]!;
+    const b = pontos[i]!;
+    const lado = distancia(a, b);
+    if (lado > 0 && andado + lado >= alvo) return misturar(a, b, (alvo - andado) / lado);
+    andado += lado;
+  }
+  return pontos[pontos.length - 1]!;
+}
+
+function direcaoEm(pontos: Ponto[], alvo: number): Ponto {
+  const passo = 0.15;
+  const a = pontoEm(pontos, Math.max(0, alvo - passo));
+  const b = pontoEm(pontos, Math.min(comprimento(pontos), alvo + passo));
+  const tamanho = distancia(a, b) || 1;
+  return [(b[0] - a[0]) / tamanho, (b[1] - a[1]) / tamanho];
+}
+
+function trecho(pontos: Ponto[], de: number, ate: number): Ponto[] {
+  const dentro: Ponto[] = [pontoEm(pontos, de)];
+  let andado = 0;
+  for (let i = 1; i < pontos.length; i++) {
+    andado += distancia(pontos[i - 1]!, pontos[i]!);
+    if (andado > de && andado < ate) dentro.push(pontos[i]!);
+  }
+  dentro.push(pontoEm(pontos, ate));
+  return dentro;
+}

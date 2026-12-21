@@ -1,0 +1,57 @@
+import type { Ponto } from "../quadra/medidas";
+
+/** Versão do formato gravado. Mudou o formato, sobe o número e migra na leitura. */
+export const VERSAO_DO_DESENHO = 1;
+
+export const POSICOES = ["F", "D", "E", "P"] as const;
+export type Posicao = (typeof POSICOES)[number];
+
+export const NOME_DA_POSICAO: Record<Posicao, string> = {
+  F: "fixo",
+  D: "ala direita",
+  E: "ala esquerda",
+  P: "pivô",
+};
+
+/** Nossos atletas, o nosso goleiro, os marcadores e o goleiro adversário. */
+export const PECAS = [...POSICOES, "G", "X1", "X2", "X3", "X4", "GA"] as const;
+export type Peca = (typeof PECAS)[number];
+
+/** A bola está com uma peça ou solta num ponto (chute, lançamento). */
+export type Bola = Peca | Ponto;
+
+export type Movimento = {
+  ate: Ponto;
+  /** Ponto de controle da curva: por onde a corrida passa. */
+  via?: Ponto;
+};
+
+export type Passo = {
+  texto: string;
+  movimentos: Partial<Record<Peca, Movimento>>;
+  bola: Bola;
+  /** Quem está parado bloqueando a passagem de um marcador. */
+  bloqueio?: Posicao;
+};
+
+export type Desenho = {
+  versao: typeof VERSAO_DO_DESENHO;
+  inicio: { pecas: Partial<Record<Peca, Ponto>>; bola: Bola };
+  passos: Passo[];
+};
+
+export type Variante = {
+  id: string;
+  nome: string;
+  /** O que a defesa faz para esta variante ser a escolha certa. */
+  quandoUsar: string;
+  desenho: Desenho;
+};
+
+export function ehAdversario(peca: Peca): boolean {
+  return peca === "GA" || peca.startsWith("X");
+}
+
+export function ehPosicao(peca: string): peca is Posicao {
+  return (POSICOES as readonly string[]).includes(peca);
+}

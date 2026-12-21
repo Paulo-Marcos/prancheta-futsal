@@ -1,0 +1,71 @@
+import { misturar, type Ponto } from "../quadra/medidas";
+import type { Bola, Desenho, Movimento, Peca } from "./jogada";
+
+/** Onde cada peça está num instante da jogada. */
+export type Quadro = {
+  pecas: Partial<Record<Peca, Ponto>>;
+  bola: Bola;
+};
+
+/** A bola aparece ao lado do pé de quem a conduz, não em cima da peça. */
+const FOLGA_DA_BOLA: Ponto = [0.8, -0.7];
+
+/** Posições depois de concluídos os primeiros `passos` passos. */
+export function quadroApos(desenho: Desenho, passos: number): Quadro {
+  const pecas = { ...desenho.inicio.pecas };
+  let bola = desenho.inicio.bola;
+  for (const passo of desenho.passos.slice(0, passos)) {
+    for (const [peca, movimento] of movimentosDe(passo.movimentos)) {
+      pecas[peca] = movimento.ate;
+    }
+    bola = passo.bola;
+  }
+  return { pecas, bola };
+}
+
+export function movimentosDe(movimentos: Partial<Record<Peca, Movimento>>): [Peca, Movimento][] {
+  return Object.entries(movimentos) as [Peca, Movimento][];
+}
+
+export function pontoDaBola(quadro: Quadro): Ponto {
+  if (typeof quadro.bola !== "string") return quadro.bola;
+  const dono = quadro.pecas[quadro.bola];
+  if (!dono) throw new Error(`A bola está com ${quadro.bola}, que não está em quadra.`);
+  return [dono[0] + FOLGA_DA_BOLA[0], dono[1] + FOLGA_DA_BOLA[1]];
+}
+
+function aoLongoDa(origem: Ponto, { via, ate }: Movimento, t: number): Ponto {
+  if (!via) return misturar(origem, ate, t);
+  return misturar(misturar(origem, via, t), misturar(via, ate, t), t);
+}
+
+/** Acelera na saída e freia na chegada, como uma corrida. */
+export function suavizar(t: number): number {
+  return t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
+}
+
+/**
+ * Quadro no meio do passo `numero` (1 é o primeiro), com `t` de 0 a 1.
+ * A bola segue quem conduz; se troca de dono, viaja em linha reta.
+ */
+export function quadroDurante(
+  desenho: Desenho,
+  numero: number,
+  t: number,
+): { pecas: Quadro["pecas"]; bola: Ponto } {
+  const antes = quadroApos(desenho, numero - 1);
+  const depois = quadroApos(desenho, numero);
+  const passo = desenho.passos[numero - 1];
+  if (!passo) return { pecas: depois.pecas, bola: pontoDaBola(depois) };
+
+  const pecas = { ...antes.pecas };
+  for (const [peca, movimento] of movimentosDe(passo.movimentos)) {
+    const origem = antes.pecas[peca];
+    if (origem) pecas[peca] = aoLongoDa(origem, movimento, t);
+  }
+  const conduzida = typeof antes.bola === "string" && antes.bola === depois.bola;
+  const bola = conduzida
+    ? pontoDaBola({ pecas, bola: antes.bola })
+    : misturar(pontoDaBola(antes), pontoDaBola(depois), t);
+  return { pecas, bola };
+}
