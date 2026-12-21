@@ -3,17 +3,21 @@ import { StyleSheet, View } from "react-native";
 import { Aviso } from "@/compartilhado/controles/Aviso";
 import { Coluna } from "@/compartilhado/controles/Coluna";
 import { cores } from "@/compartilhado/tema/tema";
+import { Topo } from "./Topo";
 
 export function TelaNaoEncontrada() {
   return (
     <View style={estilos.tela}>
-      <Coluna style={estilos.coluna}>
-        <Aviso
-          icone="busca"
-          titulo="Esta página não existe"
-          texto="O link pode estar incompleto. As táticas da equipe continuam no lugar."
-          acao={{ nome: "Ver táticas", aoTocar: () => router.replace("/") }}
-        />
+      <Coluna>
+        <Topo titulo="Tática" />
+        <View style={estilos.conteudo}>
+          <Aviso
+            icone="quadra"
+            titulo="Esta tática não está aqui"
+            texto="Ela pode ter sido arquivada, ou o link veio incompleto."
+            acao={{ nome: "Ver as táticas", aoTocar: () => router.replace("/") }}
+          />
+        </View>
       </Coluna>
     </View>
   );
@@ -21,5 +25,5 @@ export function TelaNaoEncontrada() {
 
 const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.fundo },
-  coluna: { padding: 20, justifyContent: "center" },
+  conteudo: { padding: 20 },
 });

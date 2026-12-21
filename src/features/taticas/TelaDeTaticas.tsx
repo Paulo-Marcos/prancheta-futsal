@@ -1,5 +1,5 @@
 import { StatusBar } from "expo-status-bar";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Aviso } from "@/compartilhado/controles/Aviso";
@@ -9,6 +9,7 @@ import { Icone } from "@/compartilhado/controles/Icone";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { alturas, cores, fontes, raios } from "@/compartilhado/tema/tema";
 import { filtrarTaticas, TIPOS_DE_TATICA, type Filtro, type Tatica } from "@/dominio/tatica/tatica";
+import { explicarBuscaVazia } from "./buscaVazia";
 import { CartaoDeTatica } from "./CartaoDeTatica";
 
 const SEM_FILTRO: Filtro = { busca: "", tipo: null };
@@ -17,12 +18,19 @@ const TIPOS = [
   ...TIPOS_DE_TATICA.map((tipo) => ({ valor: tipo, nome: tipo })),
 ];
 
-type Props = { equipe: string; taticas: readonly Tatica[] };
+type Props = {
+  equipe: string;
+  taticas: readonly Tatica[];
+  /** Abre a lista enquanto ninguém está procurando. */
+  convite?: ReactNode;
+};
 
-export function TelaDeTaticas({ equipe, taticas }: Props) {
+export function TelaDeTaticas({ equipe, taticas, convite }: Props) {
   const margens = useSafeAreaInsets();
   const [filtro, setFiltro] = useState(SEM_FILTRO);
   const achadas = filtrarTaticas(taticas, filtro);
+  const vazia = achadas.length === 0 ? explicarBuscaVazia(filtro) : null;
+  const procurando = filtro.busca !== "" || filtro.tipo !== null;
 
   return (
     <View style={estilos.tela}>
@@ -70,17 +78,24 @@ export function TelaDeTaticas({ equipe, taticas }: Props) {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[estilos.lista, { paddingBottom: 16 + margens.bottom }]}
         >
+          {!procurando && convite}
           {achadas.map((tatica) => (
             <CartaoDeTatica key={tatica.id} tatica={tatica} />
           ))}
-          {achadas.length === 0 && (
-            <Aviso
-              icone="busca"
-              titulo="Nenhuma tática encontrada"
-              texto="Confira o nome ou procure em todos os tipos."
-              acao={{ nome: "Limpar busca", aoTocar: () => setFiltro(SEM_FILTRO) }}
-            />
-          )}
+          <View aria-live="polite">
+            {vazia && (
+              <Aviso
+                icone="busca"
+                titulo={vazia.titulo}
+                texto={vazia.texto}
+                acao={{
+                  nome: vazia.saida,
+                  aoTocar: () => setFiltro(vazia.filtro),
+                  tipo: "secundario",
+                }}
+              />
+            )}
+          </View>
         </ScrollView>
       </Coluna>
     </View>
@@ -106,7 +121,8 @@ const estilos = StyleSheet.create({
     fontSize: 16,
     color: cores.tinta,
   },
-  tipos: { marginHorizontal: -20, flexGrow: 0 },
-  fimDosTipos: { paddingHorizontal: 20 },
+  // A folga vertical dá lugar ao anel de foco, que a rolagem cortaria.
+  tipos: { marginHorizontal: -20, marginVertical: -6, flexGrow: 0 },
+  fimDosTipos: { paddingHorizontal: 20, paddingVertical: 6 },
   lista: { paddingHorizontal: 20, paddingTop: 16, gap: 12 },
 });
