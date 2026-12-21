@@ -19,7 +19,7 @@ export function SeletorDePosicao({ escolhida, aoEscolher }: Props) {
               role="radio"
               aria-checked={marcada}
               aria-label={comMaiuscula(NOME_DA_POSICAO[posicao])}
-              onPress={() => aoEscolher(posicao)}
+              onPress={() => !marcada && aoEscolher(posicao)}
               style={[estilos.posicao, marcada && estilos.marcada]}
             >
               <Texto tamanho={17} peso={800}>

@@ -6,6 +6,7 @@ import {
   apertar,
   irParaTreinar,
   opcao,
+  respirar,
   responder,
   seguir,
   tocar,
@@ -135,6 +136,37 @@ describe("Treinar", () => {
       .filter((no) => no.props.matrix?.slice(4).join() === "4,10");
     expect(combinado).toHaveLength(1);
     expect(caminhos().some((d) => /^M9 (10|9\.9+\d*)L4 10$/.test(d))).toBe(true);
+  });
+
+  it("não troca de posição quando o toque em Continuar sai duplo", async () => {
+    await abrirTreino();
+    await responder(4, 10);
+    await tocar("Continuar");
+    await apertar(opcao("Pivô"));
+    expect(opcao("Ala esquerda")).toBeChecked();
+    expect(screen.getByRole("img", { name: "Passo 1 de 2" })).toBeOnTheScreen();
+    expect(await AsyncStorage.getItem("prancheta:posicao")).toBeNull();
+  });
+
+  it("não recomeça quando o toque em Ver resultado sai duplo", async () => {
+    await abrirTreino();
+    await responder(4, 10);
+    await seguir();
+    await responder(4, 10);
+    await tocar("Ver resultado");
+    await tocar("Treinar de novo");
+    expect(screen.getByText("Você acertou 2 de 2")).toBeOnTheScreen();
+    await respirar();
+    await tocar("Treinar de novo");
+    expect(screen.getByText("Para onde você vai agora?")).toBeOnTheScreen();
+  });
+
+  it("segue de onde estava quando a pessoa toca na posição que já é a dela", async () => {
+    await abrirTreino();
+    await responder(4, 10);
+    await seguir();
+    await apertar(opcao("Ala esquerda"));
+    expect(screen.getByRole("img", { name: "Passo 1 de 2" })).toBeOnTheScreen();
   });
 });
 

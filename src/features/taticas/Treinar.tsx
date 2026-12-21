@@ -19,6 +19,7 @@ import { conferirToque, type Resposta } from "@/dominio/jogada/treinarPosicao";
 import type { Ponto } from "@/dominio/quadra/medidas";
 import { fraseDaResposta } from "./fraseDaResposta";
 import { Painel } from "./Painel";
+import { useEcoDoToque } from "./useEcoDoToque";
 import { useReproducao } from "./useReproducao";
 
 type Props = {
@@ -38,6 +39,7 @@ export function Treinar({ variante, posicao, aoEscolherPosicao, aoRever }: Props
   const [tentativa, setTentativa] = useState<Tentativa | null>(null);
   const [acertos, setAcertos] = useState(0);
   const { passo, tempo, irPara, mostrarPasso } = useReproducao(total);
+  const { marcarMudanca, ehEco } = useEcoDoToque();
   const vendo = passo > feitos;
   const acabou = feitos === total;
 
@@ -45,12 +47,15 @@ export function Treinar({ variante, posicao, aoEscolherPosicao, aoRever }: Props
     const resposta = conferirToque(desenho, feitos, posicao, toque);
     setTentativa({ toque, resposta });
     if (resposta.acertou) setAcertos(acertos + 1);
+    marcarMudanca();
   }
 
   function continuar() {
+    if (ehEco()) return;
     setTentativa(null);
     setFeitos(feitos + 1);
     irPara(feitos + 1);
+    marcarMudanca();
   }
 
   function recomecar() {
@@ -58,6 +63,13 @@ export function Treinar({ variante, posicao, aoEscolherPosicao, aoRever }: Props
     setFeitos(0);
     setAcertos(0);
     irPara(0);
+    marcarMudanca();
+  }
+
+  function trocarDePosicao(nova: Posicao) {
+    if (ehEco()) return;
+    recomecar();
+    aoEscolherPosicao(nova);
   }
 
   const marca = tentativa && marcaDe(desenho, feitos + 1, posicao, tentativa);
@@ -88,7 +100,7 @@ export function Treinar({ variante, posicao, aoEscolherPosicao, aoRever }: Props
             <View style={estilos.botoes}>
               <Botao
                 tipo="secundario"
-                aoTocar={() => mostrarPasso(feitos + 1)}
+                aoTocar={() => !ehEco() && mostrarPasso(feitos + 1)}
                 style={estilos.botao}
               >
                 Ver o movimento
@@ -111,19 +123,13 @@ export function Treinar({ variante, posicao, aoEscolherPosicao, aoRever }: Props
               </Texto>
             </View>
             <View style={estilos.rodape}>
-              <SeletorDePosicao
-                escolhida={posicao}
-                aoEscolher={(nova) => {
-                  recomecar();
-                  aoEscolherPosicao(nova);
-                }}
-              />
+              <SeletorDePosicao escolhida={posicao} aoEscolher={trocarDePosicao} />
               {acabou && (
                 <View style={estilos.fila}>
                   <Botao tipo="secundario" aoTocar={aoRever} style={estilos.botao}>
                     Rever os passos
                   </Botao>
-                  <Botao aoTocar={recomecar} style={estilos.botao}>
+                  <Botao aoTocar={() => !ehEco() && recomecar()} style={estilos.botao}>
                     Treinar de novo
                   </Botao>
                 </View>
