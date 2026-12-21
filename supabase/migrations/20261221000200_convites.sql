@@ -39,6 +39,12 @@ declare
   -- Dois UUIDs v4: 244 bits do gerador seguro do Postgres, sem depender de extensão.
   v_token text := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
 begin
+  -- Trava a própria linha: quem está sendo removido ou rebaixado agora não deixa para
+  -- trás um link novo, que a revogação feita nesse outro pedido não veria.
+  perform from prancheta.membro
+  where equipe_id = p_equipe and pessoa_id = prancheta.pessoa_atual()
+  for share;
+
   if not prancheta.pode_convidar(p_equipe, p_papel) then
     raise exception 'sem_permissao' using errcode = '42501';
   end if;
@@ -94,6 +100,34 @@ begin
 end
 $$;
 
+-- Perder papel vale também contra os links: sem isto, quem foi rebaixado sairia e
+-- voltaria como editor pelo link antigo, e quem foi removido entraria de novo.
+--   * Rebaixado, inclusive ao transferir a posse: caem os links de editor da equipe.
+--   * Removido por outra pessoa: caem todos.
+--   * Saiu por conta própria: nada muda.
+create function prancheta.revogar_convites() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if tg_op = 'DELETE' and old.pessoa_id is not distinct from prancheta.pessoa_atual() then
+    return null;
+  end if;
+
+  update prancheta.convite set revogado_em = now()
+  where equipe_id = old.equipe_id
+    and revogado_em is null
+    and (tg_op = 'DELETE' or papel = 'editor');
+  return null;
+end
+$$;
+
+create trigger remover_revoga_convites after delete on prancheta.membro
+for each row execute function prancheta.revogar_convites();
+
+-- O tipo papel está em ordem de poder, do maior para o menor: "maior" é rebaixamento.
+create trigger rebaixar_revoga_convites after update on prancheta.membro
+for each row when (new.papel > old.papel) execute function prancheta.revogar_convites();
+
 alter table prancheta.convite enable row level security;
 
 create policy "dono e editor veem os convites" on prancheta.convite
@@ -114,6 +148,7 @@ on prancheta.convite to authenticated;
 
 revoke execute on function
   prancheta.resumir_token(text),
+  prancheta.revogar_convites(),
   prancheta.pode_convidar(uuid, prancheta.papel),
   prancheta.criar_convite(uuid, prancheta.papel, timestamptz, integer),
   prancheta.aceitar_convite(text)

@@ -11,6 +11,7 @@
 create schema prancheta;
 grant usage on schema prancheta to authenticated;
 
+-- Do maior para o menor poder: a migração de convites compara nesta ordem.
 create type prancheta.papel as enum ('dono', 'editor', 'atleta');
 create type prancheta.posicao as enum ('F', 'D', 'E', 'P', 'G');
 
@@ -97,9 +98,9 @@ for each row execute function prancheta.criar_perfil();
 -- Toda equipe tem dono
 -- ---------------------------------------------------------------------------
 
--- Vale para qualquer caminho: sair, ser removido, mudar de papel ou apagar a conta,
--- inclusive pelo painel do Supabase. "security definer" porque quem acabou de sair
--- já não enxerga a equipe.
+-- Vale para sair, ser removido, mudar de papel e apagar a conta, inclusive pelo painel do
+-- Supabase. Não segura um administrador que adie as restrições de propósito.
+-- "security definer" porque quem acabou de sair já não enxerga a equipe.
 create function prancheta.exigir_dono() returns trigger
 language plpgsql security definer set search_path = ''
 as $$

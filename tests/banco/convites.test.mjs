@@ -142,7 +142,7 @@ testar("convite esgotado não entra", async (c) => {
   assert.equal(await usosDoConvite(c), 2);
 });
 
-testar("abrir o link de novo não gasta uso nem muda o papel", async (c) => {
+testar("quem já é membro reabre o link sem gastar uso nem mudar de papel", async (c) => {
   const token = await convidar(c, c.dono, "editor", { usos: 1 });
   for (const membro of [c.dono, c.atleta]) {
     assert.equal((await aceitar(membro, token)).linhas[0].equipe, c.azul.id);
@@ -150,4 +150,87 @@ testar("abrir o link de novo não gasta uso nem muda o papel", async (c) => {
   assert.equal(await papelDe(c, c.dono), "dono");
   assert.equal(await papelDe(c, c.atleta), "atleta", "link de editor não promove quem já é atleta");
   assert.equal(await usosDoConvite(c), 0);
+});
+
+// --- perder o papel e tentar voltar pelo link ------------------------------
+
+const sair = (c, pessoa) => remover(c, pessoa, pessoa);
+
+async function remover(c, quem, alvo) {
+  const { afetadas } = await quem.pedir(
+    "delete from prancheta.membro where equipe_id = $1 and pessoa_id = $2",
+    [c.azul.id, alvo.id],
+  );
+  assert.equal(afetadas, 1);
+}
+
+const vivos = async (c, equipe = c.azul) =>
+  (
+    await c.admin(
+      `select papel from prancheta.convite
+       where equipe_id = $1 and revogado_em is null order by papel`,
+      [equipe.id],
+    )
+  ).map((linha) => linha.papel);
+
+testar("editor rebaixado não sai e volta como editor pelo link antigo", async (c) => {
+  const token = await convidar(c, c.dono, "editor");
+  const pessoa = await cadastrar(c, "Rebaixada");
+  await aceitar(pessoa, token);
+  await c.dono.pedir("select prancheta.mudar_papel($1, $2, 'atleta')", [c.azul.id, pessoa.id]);
+
+  assert.equal((await aceitar(pessoa, token)).linhas[0].equipe, c.azul.id);
+  assert.equal(await papelDe(c, pessoa), "atleta");
+  await sair(c, pessoa);
+  await exigirErro(aceitar(pessoa, token), "convite_revogado");
+  assert.equal(await papelDe(c, pessoa), undefined);
+});
+
+testar("ex-dono removido não volta pelos links que criou", async (c) => {
+  const links = [await convidar(c, c.dono, "editor"), await convidar(c, c.dono, "atleta")];
+  await c.dono.pedir("select prancheta.transferir_posse($1, $2)", [c.azul.id, c.colega.id]);
+  await remover(c, c.colega, c.dono);
+  for (const token of links) {
+    await exigirErro(aceitar(c.dono, token), "convite_revogado");
+  }
+  assert.equal(await papelDe(c, c.dono), undefined);
+});
+
+testar("rebaixar e transferir revogam os links de editor, e só eles", async (c) => {
+  const perdas = {
+    rebaixar: ["select prancheta.mudar_papel($1, $2, 'atleta')", c.editor],
+    transferir: ["select prancheta.transferir_posse($1, $2)", c.colega],
+  };
+  for (const [caso, [sql, alvo]] of Object.entries(perdas)) {
+    await c.admin("savepoint caso");
+    await convidar(c, c.dono, "editor");
+    await convidar(c, c.dono, "atleta");
+    await c.dono.pedir(sql, [c.azul.id, alvo.id]);
+    assert.deepEqual(await vivos(c), ["atleta"], caso);
+    await c.admin("rollback to caso");
+  }
+});
+
+testar("remover alguém revoga todos os links da equipe, e nenhum da outra", async (c) => {
+  await convidar(c, c.dono, "editor");
+  const token = await convidar(c, c.dono, "atleta");
+  await c.verde.dono.pedir(
+    "select prancheta.criar_convite($1, 'atleta', now() + interval '1 day', 5)",
+    [c.verde.id],
+  );
+  await remover(c, c.dono, c.atleta);
+  assert.deepEqual(await vivos(c), []);
+  assert.deepEqual(await vivos(c, c.verde), ["atleta"]);
+  await exigirErro(aceitar(c.atleta, token), "convite_revogado");
+});
+
+testar("sair por vontade própria ou promover alguém não revoga nada", async (c) => {
+  const token = await convidar(c, c.dono, "editor");
+  await convidar(c, c.dono, "atleta");
+  await sair(c, c.editor);
+  await c.colega.pedir("select prancheta.excluir_conta()");
+  await c.dono.pedir("select prancheta.mudar_papel($1, $2, 'editor')", [c.azul.id, c.atleta.id]);
+  assert.deepEqual(await vivos(c), ["editor", "atleta"]);
+  await aceitar(c.editor, token);
+  assert.equal(await papelDe(c, c.editor), "editor");
 });
