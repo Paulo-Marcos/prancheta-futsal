@@ -42,3 +42,12 @@ nenhum alvo de toque abaixo de 44 px.
 ![Táticas, Aprender e Treinar](design/taticas-e-treinar.png)
 ![Editor, treinos e equipe](design/editor-treinos-equipe.png)
 ![Convite e instalação](design/convite-e-instalar.png)
+
+## No app
+
+O que já virou código, capturado da versão web. As duas primeiras põem o desenho ao lado do app.
+
+![Quadra: desenho e app](design/app/comparacao-quadra.png)
+![Telas: desenho e app](design/app/comparacao-telas.png)
+
+As demais estão em [design/app](design/app/).
