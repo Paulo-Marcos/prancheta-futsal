@@ -98,7 +98,7 @@ const estilos = StyleSheet.create({
     borderRadius: raios.cartao,
     backgroundColor: cores.cartao,
   },
-  roteiro: { marginBottom: 12 },
+  roteiro: { lineHeight: 20, marginBottom: 12 },
   passo: {
     flexDirection: "row",
     alignItems: "center",
