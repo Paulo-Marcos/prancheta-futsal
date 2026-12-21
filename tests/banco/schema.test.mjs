@@ -41,7 +41,7 @@ testar("função interna não se chama pela API", async (c) => {
   );
   assert.deepEqual(
     internas.map((f) => f.proname),
-    ["criar_perfil", "exigir_dono"],
+    ["criar_perfil", "exigir_dono", "resumir_token"],
   );
 });
 
