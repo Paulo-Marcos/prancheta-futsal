@@ -1,1 +1,25 @@
-# prancheta-futsal
+# Prancheta
+
+[![CI](https://github.com/Paulo-Marcos/prancheta-futsal/actions/workflows/ci.yml/badge.svg)](https://github.com/Paulo-Marcos/prancheta-futsal/actions/workflows/ci.yml)
+
+Repositório visual de táticas de futsal para a equipe inteira aprender junta. O técnico desenha a
+jogada na quadra, cria variantes e marca no calendário quando vai treinar; o atleta entra com o
+Google, vê a jogada passo a passo e testa se sabe para onde ir.
+
+**Situação:** em construção. O núcleo da jogada está pronto e testado; as telas estão em desenho.
+
+## Documentação
+
+- [Especificação](docs/especificacao.md): o que a primeira entrega faz e o que fica para depois.
+- [Decisões de arquitetura](docs/adr/): por que Expo, Supabase e desenho em JSON.
+- [Execução](docs/execucao.md): como o trabalho é dividido entre controlador e executores.
+- [AGENTS.md](AGENTS.md): regras para quem escreve código aqui, pessoa ou agente.
+
+## Desenvolvimento
+
+Requer Node 22 ou mais novo.
+
+```bash
+npm install
+npm run portao   # tipos, lint, formatação e testes: o mesmo que o CI roda
+```
