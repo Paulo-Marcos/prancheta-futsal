@@ -1,5 +1,7 @@
 import { ehAdversario, type Desenho, type Peca } from "@/dominio/jogada/jogada";
 import { quadroApos } from "@/dominio/jogada/quadro";
+import { rastrosDoPasso } from "@/dominio/jogada/rastro";
+import { comprimento } from "@/dominio/jogada/trajetoria";
 import { problemasDoDesenho } from "@/dominio/jogada/validarDesenho";
 import { distancia, type Ponto } from "@/dominio/quadra/medidas";
 import { TATICAS_DE_EXEMPLO } from "./taticas";
@@ -20,6 +22,14 @@ describe.each(variantes)("$nome", ({ desenho, quandoUsar }) => {
 
   it("deixa cada peça nossa legível ao fim de todo passo", () => {
     expect(encostos(desenho)).toEqual([]);
+  });
+
+  it("deixa espaço para a seta de todo passe e chute", () => {
+    const caminhos = desenho.passos.flatMap((_, i) =>
+      rastrosDoPasso(desenho, i + 1, "E").filter((rastro) => rastro.peca === "bola"),
+    );
+    expect(caminhos.length).toBeGreaterThan(0);
+    for (const { pontos } of caminhos) expect(comprimento(pontos)).toBeGreaterThan(1.4);
   });
 
   it("diz quando usar e explica cada passo", () => {

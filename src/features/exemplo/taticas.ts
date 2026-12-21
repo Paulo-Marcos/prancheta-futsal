@@ -86,6 +86,12 @@ const corridaPelaLinha = passo(
   "P",
 );
 
+/** Segue a linha e só então entra: assim a corrida e a cobrança chegam por lados diferentes. */
+const ENTRADA_DE_E: Rota = [
+  [18.2, 4.9],
+  [14.9, 4.4],
+];
+
 const inicioDoOito = passo(
   "F passa para D e começa a correr por trás dele.",
   { F: [14, 17.6], X1: [11.4, 12.3], X2: [15, 11.6] },
@@ -171,7 +177,7 @@ const lateral: Tatica = {
         corridaPelaLinha,
         passo(
           "D cobra no espaço, à frente de E. Nunca no pé.",
-          { E: [14.9, 4.4], X1: [13.2, 6], GA: [11, 1.2] },
+          { E: ENTRADA_DE_E, X1: [13.2, 6], GA: [11, 1.2] },
           "E",
         ),
         passo("E finaliza cruzado.", { GA: [11.8, 0.3] }, [9, -0.6]),
@@ -186,7 +192,7 @@ const lateral: Tatica = {
         corridaPelaLinha,
         passo(
           "D cobra no espaço. O goleiro sai em E.",
-          { E: [14.9, 4.4], X1: [13.2, 6], GA: [13, 2.4] },
+          { E: ENTRADA_DE_E, X1: [13.2, 6], GA: [13, 2.4] },
           "E",
         ),
         passo(
@@ -279,15 +285,15 @@ const oito: Tatica = {
         ),
         passo(
           "F corre pela linha e recebe no espaço, atrás do marcador.",
-          { F: [17.4, 7], X2: [14.2, 9.4], P: [8.4, 3.6] },
+          { F: [17.4, 7], X2: [14.2, 9.4], P: [6.2, 5.2] },
           "F",
         ),
         passo(
           "F cruza rasteiro e P chega no segundo pau.",
-          { P: [8, 2], X4: [9.8, 4.4], GA: [11.4, 1] },
+          { P: [7.4, 2.8], X4: [10.6, 6], GA: [11.4, 1] },
           "P",
         ),
-        passo("P finaliza.", {}, [9.2, -0.6]),
+        passo("P finaliza.", {}, [9.4, -0.6]),
       ]),
     },
   ],
