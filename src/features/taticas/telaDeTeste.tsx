@@ -1,0 +1,68 @@
+import { act, fireEvent, render, screen, userEvent } from "@testing-library/react-native";
+import { DURACAO_DO_PASSO } from "./useReproducao";
+import { TATICA } from "./taticaDeTeste";
+import { TelaDaTatica } from "./TelaDaTatica";
+
+/** Ajudantes de quem testa a tela inteira, como a pessoa a usa. Pedem relógio falso. */
+const pessoa = () => userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+
+export const botao = (name: string) => screen.getByRole("button", { name });
+export const opcao = (name: string) => screen.getByRole("radio", { name });
+export const apertar = (alvo: Parameters<ReturnType<typeof pessoa>["press"]>[0]) =>
+  pessoa().press(alvo);
+export const tocar = (name: string) => apertar(botao(name));
+
+export async function esperar(ms: number) {
+  await act(() => jest.advanceTimersByTime(ms));
+}
+/** Uma pessoa não toca duas vezes em menos disto sem querer. */
+export const respirar = () => esperar(500);
+export const verAnimacao = () => esperar(DURACAO_DO_PASSO + 100);
+
+export async function abrir(tatica = TATICA) {
+  await render(<TelaDaTatica tatica={tatica} />);
+  await medirQuadra();
+}
+
+export async function abrirTreino() {
+  await abrir();
+  await irParaTreinar();
+}
+
+export async function irParaTreinar() {
+  await apertar(screen.getByRole("tab", { name: "Treinar" }));
+  await medirQuadra();
+}
+
+/** 22,4 m de quadra em 224 px: 10 px por metro. */
+export async function medirQuadra() {
+  await fireEvent(screen.getByTestId("quadra"), "layout", {
+    nativeEvent: { layout: { x: 0, y: 0, width: 224, height: 236 } },
+  });
+}
+
+/** Toca na quadra, em metros. O dedo pode sair do lugar antes de soltar. */
+export async function tocarNaQuadra(x: number, y: number, arrasto = 0) {
+  const area = screen.getByTestId("area-de-toque");
+  const [locationX, locationY] = [(x + 1.2) * 10, (y + 2) * 10];
+  const evento = (desvio: number) => ({
+    nativeEvent: {
+      locationX,
+      locationY: locationY + desvio,
+      pageX: locationX,
+      pageY: locationY + desvio,
+    },
+  });
+  await fireEvent(area, "responderGrant", evento(0));
+  await fireEvent(area, "responderRelease", evento(arrasto));
+}
+
+/** Responde e espera, como quem lê o resultado antes de seguir. */
+export async function responder(x: number, y: number) {
+  await tocarNaQuadra(x, y);
+  await respirar();
+}
+export async function seguir(nome = "Continuar") {
+  await tocar(nome);
+  await respirar();
+}

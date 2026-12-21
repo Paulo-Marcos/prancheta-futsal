@@ -37,7 +37,7 @@ export function Treinar({ variante, posicao, aoEscolherPosicao, aoRever }: Props
   const [feitos, setFeitos] = useState(0);
   const [tentativa, setTentativa] = useState<Tentativa | null>(null);
   const [acertos, setAcertos] = useState(0);
-  const { passo, tempo, irPara, avancar } = useReproducao(total);
+  const { passo, tempo, irPara, mostrarPasso } = useReproducao(total);
   const vendo = passo > feitos;
   const acabou = feitos === total;
 
@@ -45,11 +45,6 @@ export function Treinar({ variante, posicao, aoEscolherPosicao, aoRever }: Props
     const resposta = conferirToque(desenho, feitos, posicao, toque);
     setTentativa({ toque, resposta });
     if (resposta.acertou) setAcertos(acertos + 1);
-  }
-
-  function verOMovimento() {
-    if (vendo) irPara(feitos);
-    avancar();
   }
 
   function continuar() {
@@ -91,7 +86,11 @@ export function Treinar({ variante, posicao, aoEscolherPosicao, aoRever }: Props
               </Texto>
             </View>
             <View style={estilos.botoes}>
-              <Botao tipo="secundario" aoTocar={verOMovimento} style={estilos.botao}>
+              <Botao
+                tipo="secundario"
+                aoTocar={() => mostrarPasso(feitos + 1)}
+                style={estilos.botao}
+              >
                 Ver o movimento
               </Botao>
               <Botao aoTocar={continuar} style={estilos.botao}>

@@ -41,10 +41,14 @@ export function useReproducao(total: number) {
     );
   }
 
+  /** Mostra o movimento do passo pedido, não importa em qual a jogada está. */
+  function mostrarPasso(alvo: number) {
+    if (semMovimento) irPara(alvo);
+    else animarAte(alvo);
+  }
+
   function avancar() {
-    if (passo >= total) return;
-    if (semMovimento) irPara(passo + 1);
-    else animarAte(passo + 1);
+    if (passo < total) mostrarPasso(passo + 1);
   }
 
   function reproduzirTudo() {
@@ -58,5 +62,5 @@ export function useReproducao(total: number) {
     seguir(1);
   }
 
-  return { passo, tempo, irPara, avancar, reproduzirTudo };
+  return { passo, tempo, irPara, mostrarPasso, avancar, reproduzirTudo };
 }
