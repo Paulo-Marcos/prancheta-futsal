@@ -52,12 +52,13 @@ create table prancheta.video (
 );
 create index video_por_tatica on prancheta.video (tatica_id);
 
--- Lê a equipe do caminho "<equipe>/<arquivo>". Nulo quando não segue o formato.
+-- Lê a equipe do caminho "<equipe>/<arquivo>". Nulo quando não segue o formato;
+-- o arquivo começa por letra ou número, para "." e ".." não passarem.
 create function prancheta.equipe_do_audio(p_caminho text) returns uuid
 language sql immutable set search_path = ''
 as $$
   select case
-    when p_caminho ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/[A-Za-z0-9._-]+$'
+    when p_caminho ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/[A-Za-z0-9][A-Za-z0-9._-]*$'
     then split_part(p_caminho, '/', 1)::uuid
   end
 $$;

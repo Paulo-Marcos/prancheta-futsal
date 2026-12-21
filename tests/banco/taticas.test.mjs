@@ -194,7 +194,14 @@ testar("o áudio não aponta para o arquivo de outra equipe", async (c) => {
       [tatica, caminho],
     );
   await exigirRecusa(inserir(`${c.verde.id}/voz.m4a`));
-  for (const torto of ["voz.m4a", `${c.azul.id}/../${c.verde.id}/voz.m4a`, `${c.azul.id}/`]) {
+  for (const torto of [
+    "voz.m4a",
+    `${c.azul.id}/../${c.verde.id}/voz.m4a`,
+    `${c.azul.id}/`,
+    `${c.azul.id}/.`,
+    `${c.azul.id}/..`,
+    `${c.azul.id}/.oculto`,
+  ]) {
     await exigirRecusa(inserir(torto));
   }
 });

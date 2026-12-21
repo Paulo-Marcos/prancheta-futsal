@@ -27,7 +27,8 @@ testarPorAtor("apagar áudio", ["dono", "editor"], async (c) => {
 });
 
 testar("nome fora do formato ou outro bucket não passa", async (c) => {
-  for (const nome of ["voz.m4a", "x/voz.m4a", `/${c.azul.id}/voz.m4a`, `${c.azul.id}/a/b.m4a`]) {
+  const { id } = c.azul;
+  for (const nome of ["voz.m4a", "x/voz.m4a", `/${id}/voz.m4a`, `${id}/a/b.m4a`, `${id}/..`]) {
     await exigirRecusa(c.dono.pedir(ENVIAR, [nome]));
   }
   await c.admin("insert into storage.buckets (id, name) values ('outro', 'outro')");
