@@ -17,6 +17,10 @@ it("ensina no iPhone e troca para o Android", async () => {
   expect(screen.queryByText("Toque em Compartilhar")).not.toBeOnTheScreen();
 });
 
+it("chama de tática, como o resto do app", () => {
+  expect(screen.getByText("As táticas da sua equipe na tela inicial do celular")).toBeOnTheScreen();
+});
+
 it("deixa seguir no navegador", async () => {
   await user.press(screen.getByRole("button", { name: "Usar no navegador mesmo" }));
   expect(mockIr).toHaveBeenCalledWith("/");

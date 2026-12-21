@@ -34,7 +34,7 @@ export function TelaDeInstalar() {
                 Prancheta
               </Texto>
               <Texto tamanho={16} cor={cores.suave} style={estilos.promessa}>
-                As jogadas da sua equipe na tela inicial do celular
+                As táticas da sua equipe na tela inicial do celular
               </Texto>
             </View>
           </View>
