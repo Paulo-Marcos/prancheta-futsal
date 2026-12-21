@@ -36,6 +36,9 @@ create function prancheta.criar_convite(
 language plpgsql security definer set search_path = ''
 as $$
 declare
+  -- Teto do convite: único lugar a mudar. Só esta função cria convite.
+  c_validade_maxima constant interval := '30 days';
+  c_usos_maximos constant integer := 50;
   -- Dois UUIDs v4: 244 bits do gerador seguro do Postgres, sem depender de extensão.
   v_token text := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
 begin
@@ -50,6 +53,9 @@ begin
   end if;
   if p_expira_em <= now() then
     raise exception 'convite_vencido' using errcode = 'P0001';
+  end if;
+  if p_expira_em > now() + c_validade_maxima or p_maximo_de_usos > c_usos_maximos then
+    raise exception 'convite_acima_do_limite' using errcode = 'P0001';
   end if;
 
   insert into prancheta.convite (equipe_id, token_hash, papel, expira_em, maximo_de_usos)

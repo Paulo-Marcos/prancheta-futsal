@@ -70,6 +70,13 @@ testar("convite nasce com validade futura e pelo menos um uso", async (c) => {
   await exigirErro(convidar(c, c.dono, "atleta", { usos: 0 }), "maximo_de_usos");
 });
 
+testar("convite vale no máximo 30 dias e 50 usos", async (c) => {
+  await convidar(c, c.dono, "atleta", { validade: "30 days", usos: 50 });
+  for (const demais of [{ validade: "30 days 1 minute" }, { validade: "infinity" }, { usos: 51 }]) {
+    await exigirErro(convidar(c, c.dono, "atleta", demais), "convite_acima_do_limite");
+  }
+});
+
 // --- token -----------------------------------------------------------------
 
 testar("o banco guarda só o resumo do token, e nem o dono o lê", async (c) => {
