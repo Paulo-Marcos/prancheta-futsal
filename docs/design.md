@@ -218,17 +218,20 @@ calendário começa vazio.
 
 Só aparece com o banco ligado ([ADR 0008](adr/0008-entrar-com-o-google.md)). Na tela, quem é dono da equipe é o **Técnico**.
 
-| Tela             | Endereço            | Desenho                                                      |
-| ---------------- | ------------------- | ------------------------------------------------------------ |
-| Entrar           | `/equipe`           | EqEntrar                                                     |
-| Criar a primeira | `/equipe`           | EqCriar                                                      |
-| Quem está aqui   | `/equipe`           | EqMembros, EqTrocar, EqPessoa                                |
-| Convidar         | `/equipe`           | EqConvidar, EqConvitePronto                                  |
-| Sua conta        | `/equipe`           | EqConta, EqExcluirConta                                      |
-| Convite recebido | `/convite#<código>` | EqConvite, EqConviteDentro, EqConviteNaoVale, EqConviteCheia |
+| Tela             | Endereço            | Desenho                                                        |
+| ---------------- | ------------------- | -------------------------------------------------------------- |
+| Entrar           | `/equipe`           | EqEntrar, EqEntreDeNovo                                        |
+| Criar a primeira | `/equipe`           | EqCriar                                                        |
+| Quem está aqui   | `/equipe`           | EqMembros, EqSemPosicao, EqPessoa, EqRemover, EqPosse, EqFalha |
+| Suas equipes     | `/equipe`           | EqSuasEquipes, EqNome, EqExcluirEquipe                         |
+| Convidar         | `/equipe`           | EqConvidar, EqConvitePronto                                    |
+| Sua conta        | `/equipe`           | EqConta, EqSairSozinho, EqSairDono, EqExcluirConta             |
+| Convite recebido | `/convite#<código>` | EqConvite, EqConviteDentro, EqConviteNaoVale, EqConviteCheia   |
 
 - O que o papel da pessoa não permite não aparece. Para quem é atleta, as linhas de "Quem está aqui" não abrem.
-- Posição e papel valem no toque, sem "Salvar". Remover, passar a posse, sair da equipe e excluir a conta perguntam antes.
+- Posição e papel valem no toque, sem "Salvar". Remover, passar a posse, sair da equipe, excluir a equipe e excluir a conta perguntam antes.
+- Excluir a equipe diz quantas táticas, treinos e pessoas perde, contadas no banco; sem a contagem, fala sem números. Com mais gente, pede o nome da equipe escrito (acento e maiúscula não contam).
+- Quem é técnico com mais gente na equipe não sai nem exclui a conta: vai à lista, com a dica de quem tocar para passar a posse.
 - O link inteiro não aparece na tela, só o começo do código. Depois de fechada a folha ele não volta: cria-se outro.
 - Só a lista de pessoas rola, por dentro do cartão.
 
