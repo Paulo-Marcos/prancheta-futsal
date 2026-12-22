@@ -7,6 +7,7 @@ import { Texto } from "@/compartilhado/controles/Texto";
 import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
 import { usePeloTeclado } from "@/compartilhado/controles/usePeloTeclado";
 import type { Marca } from "@/compartilhado/quadra/MarcaDoToque";
+import type { MedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { Quadra } from "@/compartilhado/quadra/Quadra";
 import { alturas, cores } from "@/compartilhado/tema/tema";
 import { NOME_DA_POSICAO, type Desenho, type Posicao } from "@/dominio/jogada/jogada";
@@ -21,6 +22,7 @@ import { LUGAR_DO_TEXTO, TextoDoPasso } from "./TextoDoPasso";
 import { useReproducao } from "./useReproducao";
 
 type Props = PropsDasOpcoes & {
+  medida: MedidaDaQuadra;
   posicao: Posicao;
   /** Quem veio pelo teclado segue da mira na quadra. */
   comFoco: boolean;
@@ -31,7 +33,7 @@ type Props = PropsDasOpcoes & {
 type Tentativa = { toque: Ponto; semToque: boolean; resposta: Resposta };
 
 /** O atleta diz para onde vai antes de ver: lembrar fixa mais do que assistir. */
-export function Treinar({ comFoco, aoRever, ...opcoes }: Props) {
+export function Treinar({ medida, comFoco, aoRever, ...opcoes }: Props) {
   const { posicao } = opcoes;
   const { desenho } = opcoes.variante;
   const total = desenho.passos.length;
@@ -105,6 +107,7 @@ export function Treinar({ comFoco, aoRever, ...opcoes }: Props) {
   return (
     <View style={estilos.tela} {...ouvir}>
       <Quadra
+        medida={medida}
         desenho={desenho}
         passo={passo}
         tempo={tempo}

@@ -13,6 +13,7 @@ import {
   esperar,
   irParaTreinar,
   lugarDaPecaE,
+  larguraDaQuadra,
   medirQuadra,
   opcao,
   pecaE,
@@ -283,7 +284,6 @@ describe("Treinar", () => {
     await respirar();
     await seguir("Ver resultado");
     await tocar("Treinar de novo");
-    await medirQuadra();
     // As peças voltam dois passos, e a quadra espera por elas.
     await verAnimacao();
     await responder(9, 10);
@@ -402,7 +402,6 @@ describe("Treinar", () => {
       await tocar("Passo 1: longe. Rever");
       expect(screen.getByText("Passo 1 de 2")).toBeOnTheScreen();
       expect(screen.getByText("E conduz.")).toBeOnTheScreen();
-      await medirQuadra();
       expect(pecaE()).toHaveAnimatedStyle(emMetros(4, 10));
       await irParaTreinar();
       await tocar("Aprender");
@@ -445,11 +444,8 @@ describe("Treinar", () => {
 
   it("encolhe a quadra em celular baixo e segue medindo o toque", async () => {
     await abrirTreino();
-    await fireEvent(screen.getByTestId("entorno"), "layout", {
-      nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 307 } },
-    });
-    const { maxWidth } = StyleSheet.flatten(screen.getByTestId("quadra").props.style);
-    expect(Math.round(maxWidth)).toBe(291);
+    await medirQuadra(360, 307);
+    expect(larguraDaQuadra()).toBe(291);
     await responder(5.6, 10);
     expect(screen.getByText("Certo, a 1,6 m do combinado")).toBeOnTheScreen();
   });

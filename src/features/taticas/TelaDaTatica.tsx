@@ -5,6 +5,7 @@ import { Coluna } from "@/compartilhado/controles/Coluna";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { Topo } from "@/compartilhado/controles/Topo";
 import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
+import { useMedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { alturas, cores } from "@/compartilhado/tema/tema";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { Aprender } from "./Aprender";
@@ -30,6 +31,7 @@ export function TelaDaTatica({ tatica, editavel = false }: Props) {
   const [entrada, setEntrada] = useState<Entrada>({ modo: "aprender", passo: 0, comFoco: false });
   const [varianteId, setVarianteId] = useState(tatica.variantes[0].id);
   const [posicao, escolherPosicao] = usePosicaoEscolhida();
+  const medida = useMedidaDaQuadra();
   const variante = tatica.variantes.find(({ id }) => id === varianteId) ?? tatica.variantes[0];
   const { modo, passo, comFoco } = entrada;
 
@@ -57,6 +59,7 @@ export function TelaDaTatica({ tatica, editavel = false }: Props) {
           {modo === "treinar" && posicao !== null ? (
             <Treinar
               {...opcoes}
+              medida={medida}
               posicao={posicao}
               comFoco={comFoco}
               aoRever={(rever, peloTeclado) => abrir("aprender", rever, peloTeclado)}
@@ -64,6 +67,7 @@ export function TelaDaTatica({ tatica, editavel = false }: Props) {
           ) : (
             <Aprender
               {...opcoes}
+              medida={medida}
               posicao={posicao}
               passoInicial={passo}
               comFoco={comFoco}

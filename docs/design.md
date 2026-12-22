@@ -51,7 +51,8 @@ lados. O piso é de 180 px, em `src/compartilhado/quadra/MolduraDaQuadra.tsx`: s
 deitado, é a tela que rola. A lista de táticas rola, porque é conteúdo, e o cabeçalho dela fica.
 
 - **A quadra não muda de tamanho** entre passos, pergunta, resposta e resultado: o lugar do texto tem altura
-  fixa (95 px, título e três linhas), e os cartões do resultado tomam o lugar das barras.
+  fixa (95 px, título e três linhas), e os cartões do resultado tomam o lugar das barras. Entre Aprender e
+  Treinar também não: a medida é da tela, e a quadra só aparece depois dela, já no tamanho certo.
 - **Texto comprido** rola sozinho nesse lugar, em letra menor. Os botões não saem de onde estão.
 - **Cada etapa tem a sua dica**: "Quando usar" no início; depois, "Passo 2 de 4" e o que você faz, com o ponto
   amarelo. A frase vem do desenho, em `src/dominio/jogada/acaoDaPosicao.ts`.

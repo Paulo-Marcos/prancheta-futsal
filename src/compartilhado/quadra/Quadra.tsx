@@ -9,11 +9,12 @@ import { DesenhoDaBola } from "./DesenhoDaBola";
 import { DesenhoDaPeca } from "./DesenhoDaPeca";
 import { Folha } from "./Folha";
 import { PontoCombinado, ToqueDoAtleta, type Marca } from "./MarcaDoToque";
-import { MolduraDaQuadra } from "./MolduraDaQuadra";
+import { MolduraDaQuadra, type MedidaDaQuadra } from "./MolduraDaQuadra";
 import { PecaAnimada } from "./PecaAnimada";
 import { Bloqueio, Setas } from "./Setas";
 
 type Props = {
+  medida: MedidaDaQuadra;
   desenho: Desenho;
   /** Passo cujas setas e bloqueio aparecem. Zero é a posição inicial. */
   passo: number;
@@ -33,7 +34,8 @@ type Props = {
  * para a bola nunca sumir e a seta nunca cobrir uma letra.
  */
 export function Quadra(props: Props) {
-  const { desenho, passo, tempo, voce, rotulo, comSetas = true, marca, toque } = props;
+  const { medida, desenho, passo, tempo, voce, rotulo, comSetas = true, marca, toque } = props;
+  const { largura } = medida;
   const camadas = useMemo(() => camadasDe(desenho), [desenho]);
   const desenharEm = (pixelsPorMetro: number) => {
     const peca = ({ id, amostras }: Camada) => (
@@ -61,8 +63,8 @@ export function Quadra(props: Props) {
   };
 
   return (
-    <MolduraDaQuadra>
-      {({ largura, pixelsPorMetro }) => (
+    <MolduraDaQuadra medida={medida}>
+      {(pixelsPorMetro) => (
         <>
           <View accessible role="img" aria-label={rotulo} style={StyleSheet.absoluteFill}>
             <Folha>

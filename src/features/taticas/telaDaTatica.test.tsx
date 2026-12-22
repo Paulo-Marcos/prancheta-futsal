@@ -11,8 +11,11 @@ import {
   emFoco,
   escolher,
   esperar,
+  larguraDaQuadra,
   lugarDaPecaE,
+  medirQuadra,
   opcao,
+  pecaE,
   respirar,
   teclar,
   tocar,
@@ -262,4 +265,20 @@ describe("Opções", () => {
     expect(opcao("Pivô")).toBeChecked();
     expect(opcao("Ala esquerda")).not.toBeChecked();
   });
+});
+
+it("a quadra troca de modo já no tamanho certo, sem esperar outra medida", async () => {
+  await abrir();
+  await medirQuadra(360, 307);
+  for (const [troca, passo] of [
+    ["Treinar", "Para onde você vai?"],
+    ["Aprender", "Quando usar"],
+  ] as const) {
+    await tocar(troca);
+    expect(screen.getByText(passo)).toBeOnTheScreen();
+    expect(larguraDaQuadra()).toBe(291);
+    // As peças vêm junto com o chão.
+    expect(pecaE()).toBeDefined();
+    await respirar();
+  }
 });

@@ -6,6 +6,7 @@ import { Botao, BotaoDeIcone } from "@/compartilhado/controles/Botao";
 import { Painel } from "@/compartilhado/controles/Painel";
 import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
 import { usePeloTeclado } from "@/compartilhado/controles/usePeloTeclado";
+import type { MedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { Quadra } from "@/compartilhado/quadra/Quadra";
 import { descreverAcao } from "@/dominio/jogada/acaoDaPosicao";
 import { Opcoes, type PropsDasOpcoes } from "./Opcoes";
@@ -14,6 +15,7 @@ import { DicaDaEtapa } from "./TextoDoPasso";
 import { useReproducao } from "./useReproducao";
 
 type Props = PropsDasOpcoes & {
+  medida: MedidaDaQuadra;
   /** Zero é a posição inicial. Quem vem rever um passo do treino abre nele. */
   passoInicial: number;
   /** Quem veio pelo teclado segue do botão principal. */
@@ -23,7 +25,7 @@ type Props = PropsDasOpcoes & {
 };
 
 /** Abre pausada, na posição inicial: quem estuda decide quando a jogada anda. */
-export function Aprender({ passoInicial, comFoco, aoTreinar, ...opcoes }: Props) {
+export function Aprender({ medida, passoInicial, comFoco, aoTreinar, ...opcoes }: Props) {
   const { tatica, variante, posicao, editavel } = opcoes;
   const principal = useRef<ComponentRef<typeof View>>(null);
   const { desenho } = variante;
@@ -65,6 +67,7 @@ export function Aprender({ passoInicial, comFoco, aoTreinar, ...opcoes }: Props)
   return (
     <View style={estilos.tela} {...ouvir}>
       <Quadra
+        medida={medida}
         desenho={desenho}
         passo={passo}
         tempo={tempo}

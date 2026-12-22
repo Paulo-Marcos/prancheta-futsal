@@ -1,35 +1,38 @@
 import { useState, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { coresDaQuadra } from "./cores";
 import { METADE_DE_ATAQUE, PROPORCAO } from "./enquadramento";
 
 /** Mais baixa do que isto, a quadra não serve: aí, e só aí, quem rola é a tela. */
 const PISO_DA_QUADRA = 180;
 
+export type MedidaDaQuadra = ReturnType<typeof useMedidaDaQuadra>;
+
+/**
+ * A largura da maior quadra que cabe no entorno, em pixels, ou zero antes de medir. Fica com a tela,
+ * e não com a quadra: quem troca uma quadra por outra não a vê nascer de novo em outro tamanho.
+ */
+export function useMedidaDaQuadra() {
+  const [largura, setLargura] = useState(0);
+  const medir = ({ nativeEvent: { layout } }: LayoutChangeEvent) =>
+    setLargura(Math.min(layout.width, layout.height * PROPORCAO));
+  return { largura, medir };
+}
+
 type Props = {
-  /** Recebe a largura medida, em pixels. Zero antes da primeira medida. */
-  children: (medida: { largura: number; pixelsPorMetro: number }) => ReactNode;
+  medida: MedidaDaQuadra;
+  children: (pixelsPorMetro: number) => ReactNode;
 };
 
 /**
- * Ocupa a altura que o painel deixa e põe nela a maior quadra que couber, na proporção certa. O
- * entorno preenche o que sobra.
+ * Ocupa a altura que o painel deixa, com a quadra no meio. O chão e as peças saem da mesma medida:
+ * nenhum quadro mostra um num tamanho e as outras em outro.
  */
-export function MolduraDaQuadra({ children }: Props) {
-  const [altura, setAltura] = useState<number | null>(null);
-  const [largura, setLargura] = useState(0);
+export function MolduraDaQuadra({ medida: { largura, medir }, children }: Props) {
   return (
-    <View
-      testID="entorno"
-      style={estilos.entorno}
-      onLayout={({ nativeEvent }) => setAltura(nativeEvent.layout.height)}
-    >
-      <View
-        style={[estilos.quadra, altura !== null && { maxWidth: altura * PROPORCAO }]}
-        onLayout={({ nativeEvent }) => setLargura(nativeEvent.layout.width)}
-        testID="quadra"
-      >
-        {children({ largura, pixelsPorMetro: largura / METADE_DE_ATAQUE.largura })}
+    <View testID="entorno" style={estilos.entorno} onLayout={medir}>
+      <View testID="quadra" style={[estilos.quadra, { width: largura }]}>
+        {children(largura / METADE_DE_ATAQUE.largura)}
       </View>
     </View>
   );
@@ -46,5 +49,5 @@ const estilos = StyleSheet.create({
     overflow: "hidden",
     backgroundColor: coresDaQuadra.entorno,
   },
-  quadra: { width: "100%", aspectRatio: PROPORCAO, overflow: "hidden" },
+  quadra: { aspectRatio: PROPORCAO, overflow: "hidden" },
 });

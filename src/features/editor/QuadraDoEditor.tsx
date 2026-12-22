@@ -8,7 +8,7 @@ import { coresDaQuadra as cor } from "@/compartilhado/quadra/cores";
 import { DesenhoDaBola } from "@/compartilhado/quadra/DesenhoDaBola";
 import { DesenhoDaPeca } from "@/compartilhado/quadra/DesenhoDaPeca";
 import { Folha } from "@/compartilhado/quadra/Folha";
-import { MolduraDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
+import { MolduraDaQuadra, useMedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { Bloqueio, Setas } from "@/compartilhado/quadra/Setas";
 import { alturas } from "@/compartilhado/tema/tema";
 import { alcaDaCurva } from "@/dominio/jogada/edicao";
@@ -54,6 +54,8 @@ type Lugar = [Peca, Ponto];
 export function QuadraDoEditor(props: Props) {
   const { desenho, passo, modo, escolhida, peloTeclado } = props;
   const { aoTocar, aoMover, aoCurvar, aoDarABola, aoTerminarCurva } = props;
+  const medida = useMedidaDaQuadra();
+  const { largura } = medida;
   const arrasto: Arrasto = useSharedValue<EmArrasto | null>(null);
   // Muda junto com o desenho. Apagar o arrasto à parte faria a peça piscar no lugar antigo.
   const [vez, passarAVez] = useReducer((n: number) => n + 1, 0);
@@ -143,8 +145,8 @@ export function QuadraDoEditor(props: Props) {
   }
 
   return (
-    <MolduraDaQuadra>
-      {({ largura, pixelsPorMetro }) => {
+    <MolduraDaQuadra medida={medida}>
+      {(pixelsPorMetro) => {
         const raio = Math.max(RAIO_DA_PECA, alturas.toque / 2 / pixelsPorMetro);
         return (
           <>
