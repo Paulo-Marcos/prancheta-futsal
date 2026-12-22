@@ -38,6 +38,13 @@ it("sem nenhuma arquivada não põe nada, e com o aparelho fechado não quebra a
   expect(abrirPagina(null)).toEqual([]);
 });
 
+it("um id com aspas, chave ou marcação continua dentro do texto do seletor", () => {
+  const id = 'x"]{}body{display:none}</style><script>alert(1)</script>\\"a[href="';
+  const [estilo] = abrirPagina({ [`prancheta:arquivada:${id}`]: "1" });
+  const semTextos = estilo!.textContent.replace(/"(?:\\.|[^"\\])*"/g, "TEXTO");
+  expect(semTextos).toBe("a[href$=TEXTO]{display:none!important}");
+});
+
 it("no app nativo não há página para mexer", () => {
   expect(() => mostrarOsCartoes()).not.toThrow();
 });

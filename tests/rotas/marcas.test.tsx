@@ -193,6 +193,18 @@ describe("arquivar", () => {
     expect(lista.queryByText("Diagonal")).toBeNull();
   });
 
+  it("também não se escolhe para um treino novo", async () => {
+    await AsyncStorage.setItem("prancheta:arquivada:diagonal", "1");
+    await abrir("/treinos/novo");
+    await fireEvent.changeText(await screen.findByLabelText("Foco do treino"), "Defesa");
+    await fireEvent.changeText(screen.getByLabelText("Local"), "Quadra 2");
+    await tocar("Montar o roteiro");
+    await tocar("Colocar tática");
+    const lista = within(await screen.findByTestId("lista-de-taticas"));
+    expect(lista.getByText("Saída nossa")).toBeOnTheScreen();
+    expect(lista.queryByText("Diagonal")).toBeNull();
+  });
+
   it("não diz que arquivou se não gravou", async () => {
     await abrirAFolha("/tatica/minha");
     jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error("bloqueado"));
@@ -333,6 +345,15 @@ describe("apagar para sempre", () => {
     expect(await guardado("prancheta:arquivada:minha")).toBeNull();
     expect(screen.getByText("Arquivar tática?")).toBeOnTheScreen();
   });
+});
+
+it("desenhar na quadra não é interrompido pela outra aba que apaga a tática", async () => {
+  await abrir("/tatica/minha/editar");
+  expect(await screen.findByRole("button", { name: "Concluir" })).toBeOnTheScreen();
+  await AsyncStorage.removeItem("prancheta:tatica:minha");
+  await voltarDaOutraAba();
+  expect(screen.getByRole("button", { name: "Concluir" })).toBeOnTheScreen();
+  expect(screen.queryByText("Esta tática não está aqui")).toBeNull();
 });
 
 it("editar em uma aba não é interrompido pelo que muda em outra", async () => {
