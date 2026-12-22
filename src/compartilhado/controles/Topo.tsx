@@ -7,11 +7,13 @@ import { alturas, cores, raios } from "../tema/tema";
 import { Icone } from "./Icone";
 import { Texto } from "./Texto";
 
+export type Volta = { para: Href; nome: string };
+
 type Props = {
   titulo: string;
   apoio?: string;
   /** Para onde a seta leva. Sem isto, para a lista. */
-  volta?: { para: Href; nome: string };
+  volta?: Volta;
   /** Presente quando o título abre uma escolha, como a de variante. */
   trocar?: { rotulo: string; aoTocar: () => void };
   /** Botão no canto direito. */

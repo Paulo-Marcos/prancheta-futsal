@@ -21,6 +21,16 @@ const TRACOS = {
   lixeira: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
   copiar: "M8 8h12v12H8zM16 8V4H4v12h4",
   linhas: "M4 7h16M4 12h16M4 17h10",
+  lapis: "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3",
+  avanca: "M9 5l7 7-7 7",
+  menos: "M5 12h14",
+  subir: "M12 19V5M6 11l6-6 6 6",
+  descer: "M12 5v14M6 13l6 6 6-6",
+  alca: "M5 9h14M5 15h14",
+  calendario: "M4 6h16v14H4zM4 10.5h16M8.5 3.5V8M15.5 3.5V8",
+  relogio: "M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM12 7.5V12l3 2",
+  lugar:
+    "M12 21c4.5-5 7-8.3 7-11.5a7 7 0 0 0-14 0C5 12.7 7.5 16 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
   alerta: "M12 4l9 16H3zM12 10v4M12 17v.01",
 } as const;
 export type NomeDeIcone = keyof typeof TRACOS;

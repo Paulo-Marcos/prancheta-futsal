@@ -86,13 +86,17 @@ type LinhaProps = {
   apoio?: string;
   aoTocar: () => void;
   perigo?: boolean;
+  /** Fica no lugar, sem ação: tirá-la poria outra debaixo do dedo. */
+  desativada?: boolean;
 };
 
-export function LinhaDaGaveta({ icone, nome, apoio, aoTocar, perigo = false }: LinhaProps) {
-  const cor = perigo ? cores.erro : cores.tinta;
+export function LinhaDaGaveta(props: LinhaProps) {
+  const { icone, nome, apoio, aoTocar, perigo = false, desativada = false } = props;
+  const cor = desativada ? cores.contorno : perigo ? cores.erro : cores.tinta;
   return (
     <Pressable
       role="button"
+      disabled={desativada}
       onPress={aoTocar}
       style={({ pressed }) => [estilos.linha, pressed && estilos.pressionada]}
     >
