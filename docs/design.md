@@ -40,13 +40,28 @@ nenhum alvo de toque abaixo de 44 px.
 
 Quem usa teclado vê um anel de 3 px, afastado 2 px: `tinta` no claro, branco no topo e na quadra. Nunca
 amarelo, que na quadra quer dizer você. Na quadra e no convite para instalar o anel fica por dentro, porque
-a borda deles encosta no claro. As setas trocam de aba, filtro, variante e posição, e movem a mira em Treinar.
+a borda deles encosta no claro. As setas trocam de filtro, variante e posição, e movem a mira em Treinar. O
+painel lateral prende o foco e, ao fechar, o devolve a quem o abriu.
 
-## Celular pequeno
+## Sem rolagem
 
-A quadra encolhe para os botões principais caberem sem rolar, e o marinho preenche os lados. A altura dela é
-a menor entre largura × proporção e o que sobra da janela depois do topo, das abas e do painel essencial, com
-piso de 260 px. A conta mora em `src/compartilhado/quadra/enquadramento.ts`.
+A tática, o editor, Criar e Detalhes cabem na altura visível (`100dvh`), a partir de 360 × 560. O painel tem
+a altura do que mostra, e a quadra fica com o resto; quando falta altura ela encolhe, e o marinho preenche os
+lados. O piso é de 180 px, em `src/compartilhado/quadra/MolduraDaQuadra.tsx`: só abaixo dele, como no celular
+deitado, é a tela que rola. A lista de táticas rola, porque é conteúdo, e o cabeçalho dela fica.
+
+- **A quadra não muda de tamanho** entre passos, pergunta, resposta e resultado: o lugar do texto tem altura
+  fixa (95 px, título e três linhas), e os cartões do resultado tomam o lugar das barras.
+- **Texto comprido** rola sozinho nesse lugar, em letra menor. Os botões não saem de onde estão.
+- **Cada etapa tem a sua dica**: "Quando usar" no início; depois, "Passo 2 de 4" e o que você faz, com o ponto
+  amarelo. A frase vem do desenho, em `src/dominio/jogada/acaoDaPosicao.ts`.
+
+## Painel lateral
+
+As escolhas ficam num painel de 316 px que entra pela direita: "Opções" na tática e "Mostrar" na lista. O que
+se escolhe vale na hora, com o painel aberto. O toque na aba é o caminho principal, porque no Android o gesto
+da borda é o voltar do sistema; puxar também abre, e arrastar para a direita fecha. Fecha ainda no ✕, no fundo
+e no Esc. Só transform e opacidade se movem, e nada se move para quem pede menos movimento.
 
 ## Editor
 
@@ -60,7 +75,7 @@ se redesenham quando ela é solta.
 | Copiar tática      | `/criar/copiar`                     | EditorCopiar                                                                 |
 | Quadra de uma nova | `/criar/quadra`                     | EditorInicio, EditorSemPeca, Editor, EditorBola, EditorTeclado, EditorPasso  |
 | Editar e detalhes  | `/tatica/<id>/editar`, `…/detalhes` | EditorVariante, EditorVariantes, EditorSair, EditorNaoSalvou, EditorDetalhes |
-| Opções da tática   | no topo de `/tatica/<id>`           | TaticaOpcoes; só na tática criada pela pessoa                                |
+| Ações de editar    | no painel Opções de `/tatica/<id>`  | CurtoOpcoes; na de exemplo, só "Editar uma cópia"                            |
 
 Uma tática sem passos segue TaticaSemPassos. A que está guardada e não abre vira uma faixa na lista
 (TaticasAviso), sem ser apagada; a faixa diz quando ela veio de uma versão mais nova do app.
@@ -76,12 +91,14 @@ que faltarem, e o filtro da lista mostra só os tipos que têm tática.
 
 ## Capturas
 
+Onde as telas da tática e da lista diferem, vale a primeira imagem: as outras são anteriores ao painel lateral.
+
+![Sem rolagem: tática, treino, lista e painel lateral](design/sem-rolagem.webp)
 ![Quadra, peças e bola](design/quadra-e-pecas.png)
 ![Setas, controles e estados](design/setas-controles-estados.png)
 ![Táticas, Aprender e Treinar](design/taticas-e-treinar.png)
 ![Treinar: longe, pelo teclado e resultado](design/treinar-longe-teclado-resultado.png)
 ![Busca sem resultado, tática não encontrada e convite para instalar](design/avisos-e-convite-de-instalar.png)
-![Celular pequeno](design/celular-pequeno.png)
 ![Editor, treinos e equipe](design/editor-treinos-equipe.png)
 ![Convite e instalação](design/convite-e-instalar.png)
 
@@ -89,16 +106,17 @@ que faltarem, e o filtro da lista mostra só os tipos que têm tática.
 
 O que já virou código, capturado da versão web, ao lado do desenho.
 
-![Treinar: desenho e app](design/app/comparacao-treinar.webp)
-![Avisos: desenho e app](design/app/comparacao-avisos.webp)
-![Celular pequeno: desenho e app](design/app/comparacao-celular-pequeno.webp)
+![Aprender e Opções: desenho e app](design/app/comparacao-tatica.webp)
+![Treinar e 360 × 560: desenho e app](design/app/comparacao-treinar.webp)
+![Lista e filtro: desenho e app](design/app/comparacao-lista.webp)
+![Telas em 360 × 560](design/app/telas-pequenas.webp)
+![Sem passos, avisos e Detalhes](design/app/estados.webp)
+![Tática não encontrada: desenho e app](design/app/comparacao-avisos.webp)
 ![Criar e escolher o tipo: desenho e app](design/app/comparacao-editor-criar.webp)
 ![Novo tipo e copiar: desenho e app](design/app/comparacao-editor-tipo-e-copia.webp)
 ![Editor na quadra: desenho e app](design/app/comparacao-editor-quadra.webp)
 ![Folhas do editor: desenho e app](design/app/comparacao-editor-folhas.webp)
 ![Sem peça, teclado e falha ao salvar: desenho e app](design/app/comparacao-editor-estados.webp)
-![Variantes, sem passos e aviso na lista: desenho e app](design/app/comparacao-editor-variantes-e-avisos.webp)
-![Opções, detalhes e lista: desenho e app](design/app/comparacao-editor-tatica.webp)
-![Editor em 360 × 640](design/app/editor-pequeno.webp)
+![Variantes no editor: desenho e app](design/app/comparacao-editor-variantes.webp)
 
 As demais estão em [design/app](design/app/).
