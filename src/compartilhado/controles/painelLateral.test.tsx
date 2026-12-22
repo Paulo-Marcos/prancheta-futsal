@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, userEvent } from "@testing-library/react-native";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { getAnimatedStyle } from "react-native-reanimated";
 import { largar, puxar } from "./arrastoDeTeste";
 import { PainelLateral } from "./PainelLateral";
@@ -87,6 +87,16 @@ it("fecha arrastando o painel para a direita, e acompanha o dedo", async () => {
   await largar(folha());
   await esperar();
   expect(conteudo()).toBeNull();
+});
+
+it("não deixa o arrasto escolher a opção de onde ele saiu", async () => {
+  const toque = () =>
+    StyleSheet.flatten(screen.getByTestId("opcoes-do-painel").props.style).pointerEvents;
+  await abrir();
+  await puxar(folha(), 30);
+  expect(toque()).toBe("none");
+  await largar(folha());
+  expect(toque()).toBe("auto");
 });
 
 it("continua aberto quando o arrasto de fechar foi curto", async () => {

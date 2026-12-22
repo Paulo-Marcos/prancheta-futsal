@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
+import { Platform, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cores, LARGURA_DA_COLUNA } from "../tema/tema";
@@ -9,6 +9,12 @@ import { LARGURA_DO_PAINEL, type usePainelLateral } from "./usePainelLateral";
 
 /** Deixa o navegador rolar na vertical e entrega ao app o arrasto na horizontal. */
 export const PUXAVEL = { touchAction: "pan-y", userSelect: "none" } as ViewStyle;
+
+/**
+ * O foco entra no painel enquanto ele ainda está fora da tela. Com `hidden`, o navegador rolaria a
+ * coluna para mostrar quem o recebeu, e o painel apareceria de uma vez, sem acompanhar o dedo.
+ */
+const CORTE = Platform.select({ web: { overflow: "clip" }, default: { overflow: "hidden" } });
 
 type Props = {
   titulo: string;
@@ -20,14 +26,14 @@ type Props = {
 /** Escolhas que entram pela direita, por cima da tela. */
 export function PainelLateral({ titulo, painel, children }: Props) {
   const margens = useSafeAreaInsets();
-  const { aberto, falta, fechar, arrastos } = painel;
+  const { aberto, arrastando, falta, fechar, arrastos } = painel;
   const sombra = useAnimatedStyle(() => ({ opacity: 1 - falta.get() / LARGURA_DO_PAINEL }));
   const folha = useAnimatedStyle(() => ({ transform: [{ translateX: falta.get() }] }));
 
   if (!aberto) return null;
   return (
     <Cobertura titulo={titulo} aoFechar={fechar} sombra={sombra} testID="fora-do-painel">
-      <View style={estilos.coluna}>
+      <View style={[estilos.coluna, CORTE as ViewStyle]}>
         <Animated.View
           {...arrastos.painel}
           testID="painel-lateral"
@@ -40,8 +46,10 @@ export function PainelLateral({ titulo, painel, children }: Props) {
             </Texto>
             <BotaoDeFechar aoFechar={fechar} />
           </View>
+          {/* Com o mouse, o clique do fim do arrasto escolheria a opção de onde ele saiu. */}
           <ScrollView
-            style={PUXAVEL}
+            testID="opcoes-do-painel"
+            style={[PUXAVEL, { pointerEvents: arrastando ? "none" : "auto" }]}
             contentContainerStyle={[estilos.conteudo, { paddingBottom: 20 + margens.bottom }]}
             bounces={false}
           >
@@ -60,7 +68,6 @@ const estilos = StyleSheet.create({
     maxWidth: LARGURA_DA_COLUNA,
     alignSelf: "center",
     alignItems: "flex-end",
-    overflow: "hidden",
     pointerEvents: "box-none",
   },
   folha: {

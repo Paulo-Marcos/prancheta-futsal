@@ -18,6 +18,7 @@ const DURACAO = 220;
  */
 export function usePainelLateral() {
   const [aberto, setAberto] = useState(false);
+  const [arrastando, setArrastando] = useState(false);
   /** Quanto falta para o painel estar todo na tela, em pixels. */
   const falta = useSharedValue(LARGURA_DO_PAINEL);
 
@@ -52,6 +53,7 @@ export function usePainelLateral() {
     const comeca = ({ dx, dy }: PanResponderGestureState) =>
       dx * sentido > FOLGA_DO_DEDO && Math.abs(dx) > Math.abs(dy);
     const soltar = ({ dx, vx }: PanResponderGestureState) => {
+      setArrastando(false);
       const foi = dx * sentido > PUXADA || vx * sentido > IMPULSO;
       if (foi === sentido < 0) abrir();
       else fechar();
@@ -59,7 +61,10 @@ export function usePainelLateral() {
     return PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, gesto) => comeca(gesto),
       onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: () => setAberto(true),
+      onPanResponderGrant: () => {
+        setAberto(true);
+        setArrastando(true);
+      },
       onPanResponderMove: (_, { dx }) =>
         falta.set(Math.min(Math.max(saida + dx, 0), LARGURA_DO_PAINEL)),
       onPanResponderRelease: (_, gesto) => soltar(gesto),
@@ -68,5 +73,5 @@ export function usePainelLateral() {
   }
 
   const [arrastos] = useState(() => ({ puxador: criarArrasto(-1), painel: criarArrasto(1) }));
-  return { aberto, falta, abrir, fechar, sumir, arrastos };
+  return { aberto, arrastando, falta, abrir, fechar, sumir, arrastos };
 }
