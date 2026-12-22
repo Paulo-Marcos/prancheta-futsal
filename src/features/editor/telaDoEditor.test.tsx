@@ -259,6 +259,18 @@ describe("curvar e bloquear", () => {
     expect(chave("Bloquear")).not.toBeChecked();
   });
 
+  it("guarda o passo que só tem bloqueio quando a pessoa sai dele", async () => {
+    await abrirEditor(comMarcadores);
+    await tocar("Passo 2");
+    await tocar("Próximo passo");
+    await bloquearComD();
+    await tocar("Passo 1");
+    expect(botao("Passo 3")).toBeOnTheScreen();
+    expect(screen.queryByText("O passo 3 estava vazio e não foi gravado.")).toBeNull();
+    await tocar("Passo 3");
+    expect(chave("Bloquear")).toBeOnTheScreen();
+  });
+
   it("não bloqueia com marcador, nem sem ninguém para bloquear", async () => {
     await abrirEditor(comMarcadores);
     await tocar("Passo 1");
