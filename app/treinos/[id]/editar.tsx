@@ -1,0 +1,42 @@
+import { router, useLocalSearchParams } from "expo-router";
+import Head from "expo-router/head";
+import { EditorDeTreino } from "@/features/calendario/EditorDeTreino";
+import { TreinoGuardado } from "@/features/calendario/TreinoGuardado";
+import { useRelogio } from "@/features/calendario/useRelogio";
+import { useTreinosGuardados } from "@/features/calendario/useTreinosGuardados";
+import { useTaticasGuardadas } from "@/features/editor/useTaticasGuardadas";
+import { juntarTaticas } from "@/features/exemplo/juntarTaticas";
+import { treinosNoAparelho } from "@/infraestrutura/aparelho/treinos";
+
+export default function RotaDeEditarTreino() {
+  const { id, etapa } = useLocalSearchParams<{ id: string; etapa?: string }>();
+  const { leitura, tentarDeNovo } = useTreinosGuardados();
+  const taticas = juntarTaticas(useTaticasGuardadas().leitura);
+  const agora = useRelogio();
+  return (
+    <TreinoGuardado
+      id={id}
+      leitura={taticas === null || agora === null ? "lendo" : leitura}
+      aoTentar={tentarDeNovo}
+    >
+      {(treino, treinos) => (
+        <>
+          <Head>
+            <title>{`Editar ${treino.foco} | Prancheta`}</title>
+          </Head>
+          <EditorDeTreino
+            treino={treino}
+            novo={false}
+            etapaInicial={etapa === "roteiro" ? "roteiro" : "dados"}
+            hoje={agora!.dia}
+            treinos={treinos}
+            taticas={taticas!}
+            volta={{ para: `/treinos/${id}`, nome: "Voltar para o treino" }}
+            aoSalvar={treinosNoAparelho.guardar}
+            aoConcluir={() => router.dismissTo(`/treinos/${id}`)}
+          />
+        </>
+      )}
+    </TreinoGuardado>
+  );
+}
