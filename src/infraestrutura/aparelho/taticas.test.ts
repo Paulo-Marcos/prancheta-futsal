@@ -10,12 +10,13 @@ beforeEach(() => AsyncStorage.clear());
 afterEach(() => jest.restoreAllMocks());
 
 it("devolve as guardadas, da mais nova para a mais antiga", async () => {
-  expect(await taticasNoAparelho.ler()).toEqual({ taticas: [], danificadas: [] });
+  expect(await taticasNoAparelho.ler()).toEqual({ taticas: [], danificadas: [], tipos: [] });
   expect(await taticasNoAparelho.guardar(tatica("m1"))).toBe(true);
   expect(await taticasNoAparelho.guardar(tatica("m2"))).toBe(true);
   expect(await taticasNoAparelho.ler()).toEqual({
     taticas: [tatica("m2"), tatica("m1")],
     danificadas: [],
+    tipos: [],
   });
 });
 
@@ -41,7 +42,7 @@ it.each([
 });
 
 it("avisa que não guardou quando o aparelho recusa ou está cheio", async () => {
-  jest.spyOn(AsyncStorage, "setItem").mockRejectedValue(new Error("QuotaExceededError"));
+  jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error("QuotaExceededError"));
   expect(await taticasNoAparelho.guardar(tatica("m1"))).toBe(false);
 });
 
@@ -51,8 +52,28 @@ it("não guarda o que não conseguiria ler depois", async () => {
 });
 
 it("falha, em vez de dizer que não há táticas, quando o aparelho não deixa ler", async () => {
-  jest.spyOn(AsyncStorage, "getAllKeys").mockRejectedValue(new Error("bloqueado"));
+  jest.mocked(AsyncStorage.getAllKeys).mockRejectedValueOnce(new Error("bloqueado"));
   await expect(taticasNoAparelho.ler()).rejects.toThrow("bloqueado");
+});
+
+it("guarda cada tipo criado sem mexer nos outros, e ignora o que não é tipo", async () => {
+  expect(await taticasNoAparelho.guardarTipo("Contra-ataque")).toBe(true);
+  expect(await taticasNoAparelho.guardarTipo("Quadrante")).toBe(true);
+  expect(await taticasNoAparelho.guardarTipo(" ")).toBe(false);
+  await AsyncStorage.setItem("prancheta:tipo:ruim", "a".repeat(41));
+  const { tipos, danificadas } = await taticasNoAparelho.ler();
+  expect([...tipos].sort()).toEqual(["Contra-ataque", "Quadrante"]);
+  expect(danificadas).toEqual([]);
+});
+
+it("pede ao navegador para não apagar as táticas sozinho", async () => {
+  const persist = jest.fn().mockResolvedValue(true);
+  Object.defineProperty(navigator, "storage", { configurable: true, value: { persist } });
+  await taticasNoAparelho.guardar(tatica("m1"));
+  expect(persist).toHaveBeenCalledTimes(1);
+  persist.mockRejectedValue(new Error("recusado"));
+  expect(await taticasNoAparelho.guardar(tatica("m1"))).toBe(true);
+  Reflect.deleteProperty(navigator, "storage");
 });
 
 it("sorteia ids diferentes, que servem de endereço e ordenam por criação", () => {

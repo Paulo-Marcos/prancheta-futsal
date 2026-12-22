@@ -1,13 +1,14 @@
 import { lerDesenho } from "../jogada/validarDesenho";
-import { TIPOS_DE_TATICA, type Tatica } from "./tatica";
+import type { Tatica } from "./tatica";
+import { limparTipo, TAMANHO_DO_TIPO } from "./tipos";
 
 /** Lê uma tática de fora ou falha dizendo por quê. Todo desenho dela passa por `lerDesenho`. */
 export function lerTatica(valor: unknown): Tatica {
   if (!ehObjeto(valor)) throw new Error("A tática não é um objeto.");
   const { id, nome, tipo, sistema, texto, capa, variantes } = valor;
   if (!temTexto(id) || !temTexto(nome)) throw new Error("A tática precisa de id e nome.");
-  if (!(TIPOS_DE_TATICA as readonly unknown[]).includes(tipo)) {
-    throw new Error(`Tipo de tática desconhecido: ${String(tipo)}.`);
+  if (!ehTipo(tipo)) {
+    throw new Error(`O tipo é um texto de 1 a ${TAMANHO_DO_TIPO} letras, sem espaço sobrando.`);
   }
   if (!ehTextoOpcional(sistema) || !ehTextoOpcional(texto)) {
     throw new Error("Sistema e orientação são texto.");
@@ -39,6 +40,11 @@ function ehCapa(valor: unknown): valor is Tatica["capa"] {
 
 function ehObjeto(valor: unknown): valor is Record<string, unknown> {
   return typeof valor === "object" && valor !== null && !Array.isArray(valor);
+}
+
+/** Tipo que o app não conhece vale: a lista é aberta. */
+export function ehTipo(valor: unknown): valor is string {
+  return temTexto(valor) && valor === limparTipo(valor) && valor.length <= TAMANHO_DO_TIPO;
 }
 
 function temTexto(valor: unknown): valor is string {

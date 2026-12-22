@@ -108,10 +108,18 @@ describe("ler tática de fora", () => {
     variantes: [{ ...nova.variantes[0], ...mudanca }],
   });
 
+  it("aceita um tipo que a pessoa criou", () => {
+    const propria = { ...nova, tipo: "Contra-ataque" };
+    expect(lerTatica(propria)).toBe(propria);
+  });
+
   it.each<[string, unknown, string]>([
     ["nada", null, "não é um objeto"],
     ["sem nome", { ...nova, nome: " " }, "id e nome"],
-    ["tipo que não existe", { ...nova, tipo: "Dança" }, "Tipo de tática desconhecido"],
+    ["sem tipo", { ...nova, tipo: undefined }, "O tipo é um texto"],
+    ["tipo em branco", { ...nova, tipo: " " }, "O tipo é um texto"],
+    ["tipo com espaço sobrando", { ...nova, tipo: "Contra  ataque" }, "O tipo é um texto"],
+    ["tipo comprido", { ...nova, tipo: "a".repeat(41) }, "O tipo é um texto"],
     ["texto que não é texto", { ...nova, texto: 3 }, "são texto"],
     ["sem capa", { ...nova, capa: { passo: 1 } }, "capa"],
     ["sem variante", { ...nova, variantes: [] }, "pelo menos uma variante"],

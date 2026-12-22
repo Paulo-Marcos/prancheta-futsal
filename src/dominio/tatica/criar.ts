@@ -2,9 +2,9 @@ import { derivarAte, passoVazio, semPassosVazios } from "../jogada/edicao";
 import { alternarMarcadores, desenharFormacao, type Formacao } from "../jogada/formacoes";
 import type { Desenho, Variante } from "../jogada/jogada";
 import { escolherCapa } from "./capa";
-import { SISTEMAS, type Tatica, type TipoDeTatica } from "./tatica";
+import { SISTEMAS, type Tatica } from "./tatica";
 
-type Nova = { id: string; nome: string; tipo: TipoDeTatica; formacao: Formacao };
+type Nova = { id: string; nome: string; tipo: string; formacao: Formacao };
 
 export function criarTatica({ id, nome, tipo, formacao }: Nova): Tatica {
   const desenho = alternarMarcadores(desenharFormacao(formacao));

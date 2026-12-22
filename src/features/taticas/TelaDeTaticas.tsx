@@ -8,24 +8,24 @@ import { Coluna } from "@/compartilhado/controles/Coluna";
 import { Icone } from "@/compartilhado/controles/Icone";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { alturas, cores, fontes, raios } from "@/compartilhado/tema/tema";
-import { filtrarTaticas, TIPOS_DE_TATICA, type Filtro, type Tatica } from "@/dominio/tatica/tatica";
+import { filtrarTaticas, type Filtro, type Tatica } from "@/dominio/tatica/tatica";
+import { TIPOS_DE_REFERENCIA } from "@/dominio/tatica/tipos";
 import { explicarBuscaVazia } from "./buscaVazia";
 import { CartaoDeTatica } from "./CartaoDeTatica";
 
 const SEM_FILTRO: Filtro = { busca: "", tipo: null };
-const TIPOS = [
-  { valor: null, nome: "Todas" },
-  ...TIPOS_DE_TATICA.map((tipo) => ({ valor: tipo, nome: tipo })),
-];
 
 type Props = {
   equipe: string;
   taticas: readonly Tatica[];
+  /** Os do filtro. */
+  tipos?: readonly string[];
   /** Abre a lista enquanto ninguém está procurando. */
   convite?: ReactNode;
 };
 
-export function TelaDeTaticas({ equipe, taticas, convite }: Props) {
+export function TelaDeTaticas(props: Props) {
+  const { equipe, taticas, tipos = TIPOS_DE_REFERENCIA, convite } = props;
   const margens = useSafeAreaInsets();
   const [filtro, setFiltro] = useState(SEM_FILTRO);
   const achadas = filtrarTaticas(taticas, filtro);
@@ -37,12 +37,14 @@ export function TelaDeTaticas({ equipe, taticas, convite }: Props) {
       <StatusBar style="dark" />
       <Coluna style={{ paddingTop: margens.top }}>
         <View style={estilos.topo}>
-          <Texto tamanho={14} peso={600} cor={cores.suave} style={estilos.equipe}>
-            {equipe}
-          </Texto>
-          <Texto role="heading" aria-level={1} tamanho={30} peso={800} style={estilos.titulo}>
-            Táticas
-          </Texto>
+          <View style={estilos.nomes}>
+            <Texto tamanho={14} peso={600} cor={cores.suave} style={estilos.equipe}>
+              {equipe}
+            </Texto>
+            <Texto role="heading" aria-level={1} tamanho={30} peso={800} style={estilos.titulo}>
+              Táticas
+            </Texto>
+          </View>
         </View>
         <View style={estilos.filtros}>
           <View>
@@ -68,7 +70,10 @@ export function TelaDeTaticas({ equipe, taticas, convite }: Props) {
           >
             <Chips
               rotulo="Tipo de tática"
-              opcoes={TIPOS}
+              opcoes={[
+                { valor: null, nome: "Todas" },
+                ...tipos.map((tipo) => ({ valor: tipo, nome: tipo })),
+              ]}
               escolhida={filtro.tipo}
               aoEscolher={(tipo) => setFiltro({ ...filtro, tipo })}
             />
@@ -104,7 +109,16 @@ export function TelaDeTaticas({ equipe, taticas, convite }: Props) {
 
 const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.fundo },
-  topo: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 12 },
+  topo: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 12,
+  },
+  nomes: { flex: 1 },
   equipe: { lineHeight: 24 },
   titulo: { lineHeight: 33, letterSpacing: -0.6 },
   filtros: { paddingHorizontal: 20, gap: 12 },

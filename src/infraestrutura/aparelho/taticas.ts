@@ -1,16 +1,21 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { lerTatica } from "@/dominio/tatica/lerTatica";
+import { ehTipo, lerTatica } from "@/dominio/tatica/lerTatica";
 import type { Tatica } from "@/dominio/tatica/tatica";
+import { chaveDoTipo } from "@/dominio/tatica/tipos";
 import { guardar } from "./memoria";
 
 /** Uma chave por tática: uma danificada não leva as outras junto. */
 const PREFIXO = "prancheta:tatica:";
+/** Também um por chave: criar um tipo nunca regrava os outros. */
+const PREFIXO_DO_TIPO = "prancheta:tipo:";
 
 export type Guardadas = {
   /** Da mais nova para a mais antiga. */
   taticas: Tatica[];
   /** As que estão no aparelho mas não passam na conferência. Ficam lá, sem ser apagadas. */
   danificadas: string[];
+  /** Os tipos que a pessoa criou, usados ou não. */
+  tipos: string[];
 };
 
 /** O que a tela precisa de quem guarda táticas. O banco entra no lugar do aparelho por aqui. */
@@ -19,11 +24,14 @@ export type RepositorioDeTaticas = {
   ler: () => Promise<Guardadas>;
   /** Diz se guardou. */
   guardar: (tatica: Tatica) => Promise<boolean>;
+  /** Diz se guardou. */
+  guardarTipo: (tipo: string) => Promise<boolean>;
 };
 
 export const taticasNoAparelho: RepositorioDeTaticas = {
   async ler() {
-    const chaves = (await AsyncStorage.getAllKeys()).filter((chave) => chave.startsWith(PREFIXO));
+    const todas = await AsyncStorage.getAllKeys();
+    const chaves = todas.filter((chave) => chave.startsWith(PREFIXO));
     // O id começa pela hora em que nasceu: a ordem das chaves é a de criação.
     const guardadas = await AsyncStorage.multiGet([...chaves].sort().reverse());
     const taticas: Tatica[] = [];
@@ -34,15 +42,31 @@ export const taticasNoAparelho: RepositorioDeTaticas = {
       if (tatica) taticas.push(tatica);
       else danificadas.push(id);
     }
-    return { taticas, danificadas };
+    const tipos = (
+      await AsyncStorage.multiGet(todas.filter((chave) => chave.startsWith(PREFIXO_DO_TIPO)))
+    ).flatMap(([, tipo]) => (ehTipo(tipo) ? [tipo] : []));
+    return { taticas, danificadas, tipos };
   },
 
   async guardar(tatica) {
     const valor = JSON.stringify(tatica);
     // O que não se consegue ler de volta não conta como guardado.
-    return conferir(valor, tatica.id) !== null && (await guardar(PREFIXO + tatica.id, valor));
+    if (conferir(valor, tatica.id) === null) return false;
+    const guardou = await guardar(PREFIXO + tatica.id, valor);
+    if (guardou) pedirPermanencia();
+    return guardou;
+  },
+
+  async guardarTipo(tipo) {
+    return ehTipo(tipo) && guardar(PREFIXO_DO_TIPO + chaveDoTipo(tipo), tipo);
   },
 };
+
+/** Sem este pedido, o navegador pode apagar as táticas quando o aparelho fica sem espaço. */
+function pedirPermanencia() {
+  if (typeof navigator === "undefined") return;
+  void navigator.storage?.persist?.().catch(() => false);
+}
 
 /** Id para uma tática nova, único mesmo com duas criadas no mesmo instante em aparelhos diferentes. */
 export function sortearId(): string {
