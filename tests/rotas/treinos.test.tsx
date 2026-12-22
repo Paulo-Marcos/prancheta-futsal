@@ -89,8 +89,8 @@ describe("do treino para a tática e de volta", () => {
   });
 
   it.each([
-    [/^Editar na quadra/, "/editar", "Voltar para a tática"],
-    [/^Editar detalhes/, "/detalhes", "Voltar para a tática"],
+    ["Editar", "/editar", "Voltar para a tática"],
+    ["Detalhes", "/detalhes", "Voltar para a tática"],
   ])("%s mantém a variante e o treino no endereço, na ida e na volta", async (acao, tela, seta) => {
     await abrir("/tatica/minha?variante=variante-1&treino=t1");
     await tocar(/^Opções/);

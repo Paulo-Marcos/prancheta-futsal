@@ -2,12 +2,15 @@ import { router, type Href } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { LinhaDaGaveta } from "@/compartilhado/controles/Gaveta";
-import { Icone } from "@/compartilhado/controles/Icone";
+import { Icone, type NomeDeIcone } from "@/compartilhado/controles/Icone";
 import { PainelLateral, PUXAVEL } from "@/compartilhado/controles/PainelLateral";
 import { Letra, SeletorDePosicao } from "@/compartilhado/controles/SeletorDePosicao";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { useOpcoesPorTeclado } from "@/compartilhado/controles/useOpcoesPorTeclado";
-import type { usePainelLateral } from "@/compartilhado/controles/usePainelLateral";
+import {
+  LARGURA_DO_PAINEL,
+  type usePainelLateral,
+} from "@/compartilhado/controles/usePainelLateral";
 import { cores } from "@/compartilhado/tema/tema";
 import { NOME_DA_POSICAO, type Posicao, type Variante } from "@/dominio/jogada/jogada";
 import type { Tatica } from "@/dominio/tatica/tatica";
@@ -36,6 +39,7 @@ type Props = PropsDasOpcoes & {
 
 const LARGURA_DA_ABA = 72;
 const RESPIRO = { painel: 20, texto: 8 };
+const ENTRE_ACOES = 8;
 /** Quanto a aba tira da largura do texto ao lado dela. */
 export const ESPACO_DA_ABA = LARGURA_DA_ABA - RESPIRO.painel + RESPIRO.texto;
 
@@ -68,7 +72,7 @@ export function Opcoes({ aoSair, ...props }: Props) {
           </Texto>
         </Pressable>
       </View>
-      <PainelLateral titulo="Opções" painel={painel}>
+      <PainelLateral titulo="Opções" painel={painel} espaco={14}>
         <Secao titulo="Eu sou">
           <SeletorDePosicao escolhida={posicao} aoEscolher={aoEscolherPosicao} />
         </Secao>
@@ -117,39 +121,50 @@ function Acoes(props: AcoesProps) {
   }
   return (
     <View style={estilos.acoes}>
-      <LinhaDaGaveta
-        icone="compartilhar"
-        nome="Compartilhar"
-        apoio="Manda a tática por link"
-        aoTocar={sairPara(aoCompartilhar)}
-      />
-      {editavel ? (
-        <>
-          <LinhaDaGaveta
-            icone="curva"
-            nome="Editar na quadra"
-            apoio="Passos e variantes"
-            aoTocar={irPara(enderecarTatica(tatica.id, origem, "/editar"))}
+      <View testID="acoes-da-tatica" style={estilos.grade}>
+        <Acao icone="compartilhar" nome="Compartilhar" aoTocar={sairPara(aoCompartilhar)} />
+        {editavel ? (
+          <>
+            <Acao
+              icone="curva"
+              nome="Editar"
+              aoTocar={irPara(enderecarTatica(tatica.id, origem, "/editar"))}
+            />
+            <Acao
+              icone="linhas"
+              nome="Detalhes"
+              aoTocar={irPara(enderecarTatica(tatica.id, origem, "/detalhes"))}
+            />
+          </>
+        ) : (
+          <Acao
+            icone="lapis"
+            nome="Editar cópia"
+            aoTocar={irPara({
+              pathname: "/criar/quadra",
+              params: { copiar: tatica.id, variante: origem?.variante },
+            })}
           />
-          <LinhaDaGaveta
-            icone="linhas"
-            nome="Editar detalhes"
-            apoio="Nome, tipo, sistema e orientação"
-            aoTocar={irPara(enderecarTatica(tatica.id, origem, "/detalhes"))}
-          />
-        </>
-      ) : (
-        <LinhaDaGaveta
-          icone="lapis"
-          nome="Editar uma cópia"
-          apoio="A original continua igual"
-          aoTocar={irPara({
-            pathname: "/criar/quadra",
-            params: { copiar: tatica.id, variante: origem?.variante },
-          })}
-        />
-      )}
+        )}
+      </View>
     </View>
+  );
+}
+
+type AcaoProps = { icone: NomeDeIcone; nome: string; aoTocar: () => void };
+
+function Acao({ icone, nome, aoTocar }: AcaoProps) {
+  return (
+    <Pressable
+      role="button"
+      onPress={aoTocar}
+      style={({ pressed }) => [estilos.acao, pressed && estilos.pressionada]}
+    >
+      <Icone nome={icone} cor={cores.azul} tamanho={20} />
+      <Texto tamanho={14} peso={700} cor={cores.azul} numberOfLines={1}>
+        {nome}
+      </Texto>
+    </Pressable>
   );
 }
 
@@ -191,7 +206,7 @@ function EscolhaDeVariante({ variantes, escolhida, aoEscolher }: EscolhaProps) {
             {nome}
           </Texto>
           {quandoUsar !== "" && (
-            <Texto tamanho={14} cor={cores.suave}>
+            <Texto tamanho={14} cor={cores.suave} style={estilos.quandoUsar}>
               {quandoUsar}
             </Texto>
           )}
@@ -219,7 +234,7 @@ const estilos = StyleSheet.create({
   secao: { gap: 8 },
   variante: {
     minHeight: 64,
-    paddingVertical: 8,
+    paddingVertical: 7,
     paddingHorizontal: 12,
     borderRadius: 14,
     borderWidth: 2,
@@ -228,5 +243,27 @@ const estilos = StyleSheet.create({
     justifyContent: "center",
   },
   marcada: { borderColor: cores.azul, backgroundColor: cores.azulClaro },
-  acoes: { marginTop: "auto", paddingTop: 6, borderTopWidth: 1, borderTopColor: cores.linha },
+  quandoUsar: { lineHeight: 18.9 },
+  acoes: {
+    marginTop: "auto",
+    paddingTop: 8,
+    gap: ENTRE_ACOES,
+    borderTopWidth: 1,
+    borderTopColor: cores.linha,
+  },
+  grade: { flexDirection: "row", flexWrap: "wrap", gap: ENTRE_ACOES },
+  // Duas por linha, e a que sobra fica do mesmo tamanho.
+  acao: {
+    width: (LARGURA_DO_PAINEL - 2 * RESPIRO.painel - ENTRE_ACOES) / 2,
+    minHeight: 48,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: cores.linha,
+    backgroundColor: cores.cartao,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  pressionada: { opacity: 0.6 },
 });
