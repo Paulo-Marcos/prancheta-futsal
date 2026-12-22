@@ -137,18 +137,22 @@ export function Aprender({ medida, folga, passoInicial, comFoco, aoTreinar, ...o
               aoTocar={() => !ehEco() && voltar()}
             />
             <Botao
+              tipo="secundario"
+              icone="reproduzir"
+              aoTocar={() => !ehEco() && reproduzirTudo()}
+              style={estilos.verTudo}
+            >
+              Ver tudo
+            </Botao>
+            <Botao
               ref={principal}
+              comSeta={!noFim}
               aoTocar={() => !ehEco() && andar()}
               comFoco={comFoco}
               style={estilos.principal}
             >
-              {noFim ? "Agora treine" : passo === 0 ? "Ver o primeiro passo" : "Próximo passo"}
+              {noFim ? "Agora treine" : passo === 0 ? "Primeiro passo" : "Próximo passo"}
             </Botao>
-            <BotaoDeIcone
-              icone="reproduzir"
-              rotulo="Reproduzir tudo"
-              aoTocar={() => !ehEco() && reproduzirTudo()}
-            />
           </View>
         ) : (
           editavel && (
@@ -166,6 +170,8 @@ const estilos = StyleSheet.create({
   tela: { flexGrow: 1 },
   // Não segura o toque: ele é das barras de passo, cujo alvo desce até aqui.
   linha: { flexDirection: "row", pointerEvents: "box-none" },
-  botoes: { flexDirection: "row", gap: 10 },
-  principal: { flex: 1 },
+  // Os respiros são curtos para "Próximo passo" caber inteiro em 360 px de largura.
+  botoes: { flexDirection: "row", gap: 8 },
+  verTudo: { width: 102, paddingHorizontal: 0, gap: 5 },
+  principal: { flex: 1, paddingHorizontal: 4, gap: 1 },
 });

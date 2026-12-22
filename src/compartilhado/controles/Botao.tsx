@@ -12,6 +12,8 @@ type Props = {
   tipo?: keyof typeof COR_DO_TEXTO;
   /** À esquerda do nome. */
   icone?: NomeDeIcone;
+  /** Seta à direita do nome, para quem leva adiante. */
+  comSeta?: boolean;
   /** Nasce em foco, para quem vem pelo teclado. */
   comFoco?: boolean;
   /** Para a tela levar o foco até aqui depois. */
@@ -27,7 +29,16 @@ const COR_DO_TEXTO = {
 } as const;
 
 export function Botao(props: Props) {
-  const { children, aoTocar, tipo = "principal", icone, comFoco = false, ref, style } = props;
+  const {
+    children,
+    aoTocar,
+    tipo = "principal",
+    icone,
+    comSeta,
+    comFoco = false,
+    ref,
+    style,
+  } = props;
   const proprio = useRef<ComponentRef<typeof View>>(null);
   const botao = ref ?? proprio;
   useFocoAoAbrir(botao, comFoco);
@@ -47,6 +58,7 @@ export function Botao(props: Props) {
       <Texto tamanho={16} peso={700} cor={COR_DO_TEXTO[tipo]} numberOfLines={1}>
         {children}
       </Texto>
+      {comSeta && <Icone nome="avanca" cor={COR_DO_TEXTO[tipo]} />}
     </Pressable>
   );
 }

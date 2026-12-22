@@ -83,6 +83,6 @@ describe("sem passos", () => {
     await pessoa.press(screen.getByRole("radio", { name: /^Fundo/ }));
     expect(screen.getByText("Esta variante ainda não tem passos")).toBeOnTheScreen();
     await pessoa.press(screen.getByRole("radio", { name: new RegExp(`^${principal.nome}`) }));
-    expect(screen.getByRole("button", { name: "Ver o primeiro passo" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Primeiro passo" })).toBeOnTheScreen();
   });
 });

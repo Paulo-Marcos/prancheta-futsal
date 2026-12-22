@@ -71,7 +71,7 @@ describe("tática nova", () => {
     await tocar("Fechar");
     expect(await screen.findByText("Use quando o goleiro sai.")).toBeOnTheScreen();
     await tocar("Só ver");
-    expect(botao("Ver o primeiro passo")).toBeOnTheScreen();
+    expect(botao("Primeiro passo")).toBeOnTheScreen();
     expect(screen.getByText("Use quando o goleiro sai.")).toBeOnTheScreen();
     expect(aoGuardar).not.toHaveBeenCalled();
     await tocar(/^Opções/);
@@ -100,12 +100,12 @@ describe("tática nova", () => {
 
   it("o segundo toque em Só ver não anda para o primeiro passo", async () => {
     await tocar("Só ver");
-    await tocar("Ver o primeiro passo");
-    expect(botao("Ver o primeiro passo")).toBeOnTheScreen();
+    await tocar("Primeiro passo");
+    expect(botao("Primeiro passo")).toBeOnTheScreen();
     const agora = Date.now();
     jest.spyOn(Date, "now").mockReturnValue(agora + 500);
-    await tocar("Ver o primeiro passo");
-    expect(botao("Ver o primeiro passo")).toBeNull();
+    await tocar("Primeiro passo");
+    expect(botao("Primeiro passo")).toBeNull();
   });
 
   it("dá para treinar sem guardar", async () => {
@@ -134,7 +134,7 @@ it("de quem já tem outra versão, deixa ver a recebida antes de decidir", async
     <TelaRecebida tatica={TATICA} aoGuardar={aoGuardar} aoAbrirAMinha={aoAbrirAMinha} />,
   );
   await tocar("Ver a recebida");
-  expect(botao("Ver o primeiro passo")).toBeOnTheScreen();
+  expect(botao("Primeiro passo")).toBeOnTheScreen();
   expect(botao("Treinar")).toBeOnTheScreen();
   expect(aoGuardar).not.toHaveBeenCalled();
   await tocar(/^Opções/);

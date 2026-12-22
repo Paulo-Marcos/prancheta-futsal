@@ -409,7 +409,7 @@ describe("Treinar", () => {
       expect(pecaE()).toHaveAnimatedStyle(emMetros(4, 10));
       await irParaTreinar();
       await tocar("Aprender");
-      expect(botao("Ver o primeiro passo")).toBeOnTheScreen();
+      expect(botao("Primeiro passo")).toBeOnTheScreen();
     });
 
     it("não muda de passo quando o toque no cartão sai duplo", async () => {
@@ -439,7 +439,7 @@ describe("Treinar", () => {
       await terminar();
       await respirar();
       await tocar("Passo 2: certo. Rever");
-      await tocar("Reproduzir tudo");
+      await tocar("Ver tudo");
       expect(screen.getByText("Passo 2 de 2")).toBeOnTheScreen();
       await tocar("Voltar um passo");
       expect(screen.getByText("Passo 2 de 2")).toBeOnTheScreen();
