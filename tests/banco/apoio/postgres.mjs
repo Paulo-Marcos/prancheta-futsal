@@ -50,8 +50,20 @@ export async function subirPostgres(programas) {
     conexoes.push(abrirConexao(join(programas, "psql"), pasta));
     return conexoes.at(-1);
   };
+  async function descer() {
+    for (const conexao of conexoes) conexao.fechar();
+    pgCtl("-m", "immediate", "stop");
+    rmSync(pasta, { recursive: true, force: true });
+  }
+
   const admin = conectar();
-  await aplicarTudo((sql) => admin.rodar(sql));
+  try {
+    await aplicarTudo((sql) => admin.rodar(sql));
+  } catch (erro) {
+    // Migração com defeito: sem isto, o Postgres ficaria no ar e o teste nunca terminaria.
+    await descer();
+    throw erro;
+  }
 
   return {
     admin,
@@ -67,11 +79,7 @@ export async function subirPostgres(programas) {
       }
       throw new Error("O pedido não ficou esperando o outro.");
     },
-    async descer() {
-      for (const conexao of conexoes) conexao.fechar();
-      pgCtl("-m", "immediate", "stop");
-      rmSync(pasta, { recursive: true, force: true });
-    },
+    descer,
   };
 }
 
