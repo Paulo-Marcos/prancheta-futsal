@@ -3,9 +3,11 @@ import {
   distancia,
   misturar,
   prenderBolaNaQuadra,
+  RECORTES,
+  type Parte,
   type Ponto,
 } from "../quadra/medidas";
-import type { Bola, Desenho, Passo, Peca, Posicao } from "./jogada";
+import { parteDe, type Bola, type Desenho, type Passo, type Peca, type Posicao } from "./jogada";
 import { mesmaBola, quadroApos, type Quadro } from "./quadro";
 import { MAXIMO_DE_PASSOS } from "./validarDesenho";
 
@@ -56,7 +58,7 @@ export function abrirPasso(desenho: Desenho): Desenho {
  * destino de cada um, não o deslocamento: por isso continuam chegando aonde chegavam.
  */
 export function moverPeca(desenho: Desenho, numero: number, peca: Peca, ponto: Ponto): Desenho {
-  const ate = dentroDaQuadra(ponto);
+  const ate = dentroDaQuadra(ponto, parteDe(desenho));
   const atual = quadroApos(desenho, numero).pecas[peca];
   if (!atual || distancia(atual, ate) === 0) return desenho;
   if (numero === 0) {
@@ -69,14 +71,14 @@ export function moverPeca(desenho: Desenho, numero: number, peca: Peca, ponto: P
   return trocarPasso(desenho, numero, (passo) => {
     if (parada) return semMovimentoDe(passo, peca);
     const via = passo.movimentos[peca]?.via;
-    const movimento = via ? { ate, via: acompanhar(via, atual, ate) } : { ate };
+    const movimento = via ? { ate, via: acompanhar(via, atual, ate, parteDe(desenho)) } : { ate };
     return { ...passo, movimentos: { ...passo.movimentos, [peca]: movimento } };
   });
 }
 
 /** A curva acompanha metade do que o destino andou, e a corrida mantém a forma. */
-function acompanhar(via: Ponto, de: Ponto, ate: Ponto): Ponto {
-  return dentroDaQuadra([via[0] + (ate[0] - de[0]) / 2, via[1] + (ate[1] - de[1]) / 2]);
+function acompanhar(via: Ponto, de: Ponto, ate: Ponto, parte: Parte): Ponto {
+  return dentroDaQuadra([via[0] + (ate[0] - de[0]) / 2, via[1] + (ate[1] - de[1]) / 2], parte);
 }
 
 /**
@@ -84,7 +86,8 @@ function acompanhar(via: Ponto, de: Ponto, ate: Ponto): Ponto {
  * acompanham: sem isso, mudar um passo antigo criaria um passe que ninguém pediu no próximo.
  */
 export function passarBola(desenho: Desenho, numero: number, destino: Bola): Desenho {
-  const bola = typeof destino === "string" ? destino : prenderBolaNaQuadra(destino);
+  const bola =
+    typeof destino === "string" ? destino : prenderBolaNaQuadra(destino, parteDe(desenho));
   const antiga = quadroApos(desenho, numero).bola;
   if (mesmaBola(antiga, bola)) return desenho;
   const troca = desenho.passos.findIndex(
@@ -108,16 +111,19 @@ export function alcaDaCurva(desenho: Desenho, numero: number, peca: Peca): Ponto
   if (movimento.via) return movimento.via;
   const { ate } = movimento;
   const [x, y] = misturar(origem, ate, 0.5);
+  const parte = parteDe(desenho);
+  const folga = FOLGA_DA_ALCA * RECORTES[parte].escala;
   const tamanho = distancia(origem, ate) || 1;
-  const dx = (-(ate[1] - origem[1]) / tamanho) * FOLGA_DA_ALCA;
-  const dy = ((ate[0] - origem[0]) / tamanho) * FOLGA_DA_ALCA;
+  const dx = (-(ate[1] - origem[1]) / tamanho) * folga;
+  const dy = ((ate[0] - origem[0]) / tamanho) * folga;
   const alca: Ponto = [x + dx, y + dy];
   // Rente à linha, a alça passa para o lado de dentro.
-  return distancia(dentroDaQuadra(alca), alca) < 0.01 ? alca : dentroDaQuadra([x - dx, y - dy]);
+  if (distancia(dentroDaQuadra(alca, parte), alca) < 0.01) return alca;
+  return dentroDaQuadra([x - dx, y - dy], parte);
 }
 
 export function curvar(desenho: Desenho, numero: number, peca: Peca, ponto: Ponto): Desenho {
-  const via = dentroDaQuadra(ponto);
+  const via = dentroDaQuadra(ponto, parteDe(desenho));
   const origem = quadroApos(desenho, numero - 1).pecas[peca];
   const movimento = desenho.passos[numero - 1]?.movimentos[peca];
   if (!origem || !movimento) return desenho;

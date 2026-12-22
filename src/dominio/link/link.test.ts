@@ -3,7 +3,7 @@ import { abrirPasso, curvar, moverPeca, passarBola } from "../jogada/edicao";
 import { alternarGoleiro, FORMACOES } from "../jogada/formacoes";
 import type { Ponto } from "../quadra/medidas";
 import { escolherCapa } from "../tatica/capa";
-import { arrematar, criarTatica, trocarDesenho } from "../tatica/criar";
+import { arrematar, criarTatica, criarVariante, trocarDesenho } from "../tatica/criar";
 import { lerTatica } from "../tatica/lerTatica";
 import type { Tatica } from "../tatica/tatica";
 import { comprimir } from "./compressao";
@@ -24,6 +24,13 @@ const forjar = (escrever: Parameters<typeof comprimir>[1]) =>
     ),
   );
 const CODIGO = codigoDe(COMPLETA);
+const NA_DEFESA = criarTatica({
+  id: "d",
+  nome: "Marcação",
+  tipo: "Marcação",
+  parte: "defesa",
+  formacao: "1-2-1",
+});
 
 describe("ida e volta", () => {
   it("traz a tática igual, com tudo o que a tela mostra", () => {
@@ -101,6 +108,51 @@ describe("ida e volta", () => {
     // O começo traz o tamanho e a soma de todas as letras: basta ele para provar um link comprido.
     const longa = sortearTatica(5, { variantes: 4, passos: 8, cheia: true });
     expect(codigoDe(longa).slice(0, 10)).toBe("112L2ViSuQ");
+  });
+});
+
+describe("parte da quadra", () => {
+  const inteira = criarTatica({ ...NA_DEFESA, parte: "inteira", formacao: "3-1" });
+
+  it.each([
+    ["defesa", NA_DEFESA],
+    ["inteira", inteira],
+  ])("%s: chega em quem recebe, em todas as variantes, na versão 2", (parte, tatica) => {
+    const { tatica: comDuas } = criarVariante(tatica, {
+      ...{ de: "variante-1", passo: 0, nome: "Outra", quandoUsar: "" },
+    });
+    const codigo = codigoDe(comDuas);
+    expect(codigo[0]).toBe("2");
+    expect(lerLink(codigo)).toEqual({ tatica: comDuas });
+    expect(comDuas.variantes.map(({ desenho }) => desenho.parte)).toEqual([parte, parte]);
+  });
+
+  it("os links já enviados continuam abrindo: o formato da versão 2 não muda", () => {
+    expect(codigoDe(NA_DEFESA)).toBe(
+      "201I1hsHAIFetWxUlNR5TWiQ4BrFxHSprDG8oqIxGa8yX1Jw8om8u1fppOvEKwso67mongBP2ofRrI1FeloUWt2oqB",
+    );
+  });
+
+  it("a de ataque segue na versão 1, que os apps antigos abrem", () => {
+    expect(CODIGO[0]).toBe("1");
+    expect(lerLink(CODIGO)).not.toHaveProperty("tatica.variantes.0.desenho.parte");
+  });
+
+  it("a versão 2 também lê o ataque, para quem um dia escrever assim", () => {
+    const codigo = forjar((fio) => void percorrerTatica(fio, COMPLETA));
+    expect(codigo[0]).toBe("2");
+    expect(lerLink(codigo)).toEqual({ tatica: COMPLETA });
+  });
+
+  it("recusa o forjado que diz defesa e tem peça no ataque", () => {
+    const [variante] = NA_DEFESA.variantes;
+    const desenho = moverPeca({ ...variante.desenho, parte: "ataque" }, 0, "F", [10, 5]);
+    const errada: Tatica = {
+      ...NA_DEFESA,
+      variantes: [{ ...variante, desenho: { ...desenho, parte: "defesa" } }],
+    };
+    const codigo = forjar((fio) => void percorrerTatica(fio, errada));
+    expect(lerLink(codigo)).toEqual({ problema: "alterado" });
   });
 });
 
@@ -359,7 +411,12 @@ describe("todo campo vai no link", () => {
     quandoUsar: true,
     desenho: true,
   };
-  const DESENHO: Record<keyof Desenho, true> = { versao: true, inicio: true, passos: true };
+  const DESENHO: Record<keyof Desenho, true> = {
+    versao: true,
+    parte: true,
+    inicio: true,
+    passos: true,
+  };
   const INICIO: Record<keyof Desenho["inicio"], true> = { pecas: true, bola: true };
   const PASSO: Record<keyof Passo, true> = {
     texto: true,
@@ -371,11 +428,13 @@ describe("todo campo vai no link", () => {
 
   const { tatica } = lerLink(CODIGO) as { tatica: Tatica };
   const { desenho } = tatica.variantes[0];
+  // O ataque não diz a parte: quem tem todos os campos é a tática das outras.
+  const { tatica: naDefesa } = lerLink(codigoDe(NA_DEFESA)) as { tatica: Tatica };
   it.each<[string, object, object]>([
     ["tática", TATICA, tatica],
     ["capa", CAPA, tatica.capa],
     ["variante", VARIANTE, tatica.variantes[0]],
-    ["desenho", DESENHO, desenho],
+    ["desenho", DESENHO, naDefesa.variantes[0].desenho],
     ["início", INICIO, desenho.inicio],
     ["passo", PASSO, desenho.passos[0]!],
     ["movimento", MOVIMENTO, desenho.passos[0]!.movimentos.E!],

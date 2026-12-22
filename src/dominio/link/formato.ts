@@ -8,7 +8,9 @@ import {
   type Peca,
   type Posicao,
   type Variante,
+  parteDe,
 } from "../jogada/jogada";
+import { PARTES, type Parte } from "../quadra/medidas";
 import { MAXIMO_DE_PASSOS } from "../jogada/validarDesenho";
 import type { Tatica } from "../tatica/tatica";
 import { TAMANHO_DO_TIPO } from "../tatica/tipos";
@@ -38,9 +40,10 @@ export function idDeOrigem({ id, origem }: Tatica): string {
 
 /**
  * O formato é descrito uma vez só. Quem escreve passa os valores e os recebe de volta; quem lê não
- * passa nada e recebe os que estavam no link. Assim as duas pontas não têm como divergir.
+ * passa nada e recebe os que estavam no link. Assim as duas pontas não têm como divergir. Sem a parte
+ * da quadra é a versão 1, em que toda tática é de ataque.
  */
-export function percorrerTatica(fio: Fio, tatica?: Tatica): Tatica {
+export function percorrerTatica(fio: Fio, tatica?: Tatica, comParte = true): Tatica {
   const escriba = criarEscriba(fio);
   const { texto, numero, ponto, lista } = escriba;
   // A ordem dos campos é a do link: mudar uma linha de lugar muda o formato.
@@ -51,8 +54,9 @@ export function percorrerTatica(fio: Fio, tatica?: Tatica): Tatica {
   const orientacao = texto(tatica?.texto, LIMITES.orientacao);
   const passo = numero("capa", tatica?.capa.passo, MAXIMO_DE_PASSOS);
   const capa = { passo, canto: ponto("capa", tatica?.capa.canto) };
+  const parte = comParte ? percorrerParte(escriba, tatica) : "ataque";
   const [principal, ...outras] = lista("variantes", tatica?.variantes, LIMITES.variantes, (v) =>
-    percorrerVariante(escriba, v),
+    percorrerVariante(escriba, parte, v),
   );
   if (!principal) throw new Error("A tática precisa de pelo menos uma variante.");
   return {
@@ -66,15 +70,21 @@ export function percorrerTatica(fio: Fio, tatica?: Tatica): Tatica {
   };
 }
 
-function percorrerVariante(escriba: Escriba, variante?: Variante): Variante {
+/** É uma só para a tática: as variantes dela mostram a mesma parte da quadra. */
+function percorrerParte({ numero }: Escriba, tatica?: Tatica): Parte {
+  const daqui = tatica && PARTES.indexOf(parteDe(tatica.variantes[0].desenho));
+  return PARTES[numero("parte", daqui, PARTES.length - 1)]!;
+}
+
+function percorrerVariante(escriba: Escriba, parte: Parte, variante?: Variante): Variante {
   const { texto } = escriba;
   const id = texto(variante?.id, LIMITES.id);
   const nome = texto(variante?.nome, LIMITES.nomeDaVariante);
   const quandoUsar = texto(variante?.quandoUsar, LIMITES.quandoUsar);
-  return { id, nome, quandoUsar, desenho: percorrerDesenho(escriba, variante?.desenho) };
+  return { id, nome, quandoUsar, desenho: percorrerDesenho(escriba, parte, variante?.desenho) };
 }
 
-function percorrerDesenho(escriba: Escriba, desenho?: Desenho): Desenho {
+function percorrerDesenho(escriba: Escriba, parte: Parte, desenho?: Desenho): Desenho {
   const { lista, peca, ponto } = escriba;
   escriba.esvaziarQuadra();
   // A ordem das peças é a em que elas são desenhadas, umas sobre as outras.
@@ -86,7 +96,8 @@ function percorrerDesenho(escriba: Escriba, desenho?: Desenho): Desenho {
   const passos = lista("passos", desenho?.passos, MAXIMO_DE_PASSOS, (passo) =>
     percorrerPasso(escriba, passo),
   );
-  return { versao: VERSAO_DO_DESENHO, inicio: { pecas: Object.fromEntries(pecas), bola }, passos };
+  const inicio = { pecas: Object.fromEntries(pecas), bola };
+  return { versao: VERSAO_DO_DESENHO, ...(parte !== "ataque" && { parte }), inicio, passos };
 }
 
 function percorrerPasso(escriba: Escriba, passo?: Passo): Passo {

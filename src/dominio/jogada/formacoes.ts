@@ -1,33 +1,44 @@
-import { dentroDaQuadra, distancia, misturar, QUADRA, type Ponto } from "../quadra/medidas";
+import {
+  dentroDaQuadra,
+  distancia,
+  misturar,
+  QUADRA,
+  RECORTES,
+  type Parte,
+  type Ponto,
+} from "../quadra/medidas";
 import { semMovimentoDe } from "./edicao";
 import {
   ehAdversario,
+  parteDe,
   POSICOES,
   VERSAO_DO_DESENHO,
   type Bola,
   type Desenho,
   type Passo,
   type Peca,
-  type Posicao,
 } from "./jogada";
+import { LARGADAS, type Formacao } from "./largadas";
 
-export const FORMACOES = ["3-1", "4-0", "2-2", "Escanteio", "Lateral"] as const;
-export type Formacao = (typeof FORMACOES)[number];
+export { FORMACOES, FORMACOES_DA_PARTE, type Formacao } from "./largadas";
 
-type Largada = { pecas: Record<Posicao, Ponto>; bola: Posicao };
+/** Posição de largada. No ataque é só a equipe: os marcadores entram à parte, porque são opcionais. */
+export function desenharFormacao(formacao: Formacao, parte: Parte = "ataque"): Desenho {
+  const inicio = LARGADAS[parte][formacao];
+  if (!inicio) throw new Error(`Não há ${formacao} para esta parte da quadra: ${parte}.`);
+  // O desenho de ataque fica como sempre foi, sem dizer a parte.
+  return {
+    versao: VERSAO_DO_DESENHO,
+    ...(parte !== "ataque" && { parte }),
+    inicio,
+    passos: [],
+  };
+}
 
-const LARGADAS: Record<Formacao, Largada> = {
-  "3-1": { pecas: { F: [10, 17.5], D: [16.5, 13], E: [3.5, 13], P: [10, 5.5] }, bola: "F" },
-  "4-0": { pecas: { F: [7.4, 15.4], D: [17, 12], E: [3, 12], P: [12.6, 15.4] }, bola: "F" },
-  "2-2": { pecas: { F: [5.4, 16], D: [14.6, 16], E: [5.4, 7], P: [14.6, 7] }, bola: "F" },
-  Escanteio: { pecas: { D: [19.4, 0.6], P: [9, 7], E: [5, 10], F: [12, 13] }, bola: "D" },
-  Lateral: { pecas: { D: [19.7, 12], P: [11.5, 9.5], E: [13.4, 16.2], F: [7.6, 14.6] }, bola: "D" },
-};
-
-/** Posição de largada só com a equipe. Os marcadores entram à parte, porque são opcionais. */
-export function desenharFormacao(formacao: Formacao): Desenho {
-  const { pecas, bola } = LARGADAS[formacao];
-  return { versao: VERSAO_DO_DESENHO, inicio: { pecas, bola }, passos: [] };
+/** O desenho com que uma tática nova abre: a largada com os adversários em quadra. */
+export function comecarDesenho(formacao: Formacao, parte: Parte = "ataque"): Desenho {
+  const desenho = desenharFormacao(formacao, parte);
+  return temMarcadores(desenho) ? desenho : alternarMarcadores(desenho);
 }
 
 export function temMarcadores({ inicio }: Desenho): boolean {
@@ -38,13 +49,14 @@ export function temGoleiro({ inicio }: Desenho): boolean {
   return inicio.pecas.G !== undefined;
 }
 
-/** Quatro marcadores, cada um entre o seu atleta e o gol, e o goleiro deles. */
+/** Quatro adversários, um para cada atleta, e o goleiro deles quando o gol aparece. */
 export function alternarMarcadores(desenho: Desenho): Desenho {
   if (temMarcadores(desenho)) return tirar(desenho, ehAdversario);
-  let novo = colocar(desenho, "GA", [10, 0.8]);
+  const parte = parteDe(desenho);
+  let novo = parte === "defesa" ? desenho : colocar(desenho, "GA", [10, 0.8]);
   POSICOES.forEach((posicao, i) => {
     const atleta = desenho.inicio.pecas[posicao];
-    if (atleta) novo = colocar(novo, `X${i + 1}` as Peca, lugarDoMarcador(atleta));
+    if (atleta) novo = colocar(novo, `X${i + 1}` as Peca, lugarDoMarcador(atleta, parte));
   });
   return novo;
 }
@@ -52,40 +64,57 @@ export function alternarMarcadores(desenho: Desenho): Desenho {
 export function alternarGoleiro(desenho: Desenho): Desenho {
   return temGoleiro(desenho)
     ? tirar(desenho, (peca) => peca === "G")
-    : colocar(desenho, "G", [10, QUADRA.meioCampo]);
+    : colocar(desenho, "G", lugarDoGoleiro(parteDe(desenho)));
+}
+
+/** No ataque ele joga adiantado, na linha do meio; onde o nosso gol aparece, fica nele. */
+function lugarDoGoleiro(parte: Parte): Ponto {
+  return parte === "ataque" ? [10, QUADRA.meioCampo] : [10, QUADRA.comprimento - 1.4];
 }
 
 const GOL: Ponto = [10, 0];
+const NOSSO_GOL: Ponto = [10, QUADRA.comprimento];
 /** Perto do gol, o marcador fica atrás de quem ele marca, tirando o passe. */
 const PERTO_DO_GOL = 8;
+/** Na quadra inteira, longe do gol, a marcação não se afasta mais do que isto. */
+const LONGE_DO_GOL = 4;
+/** Quem ataca começa a esta distância de quem o marca. */
+const FRENTE_DO_ATACANTE = 3.5;
 
-function lugarDoMarcador(atleta: Ponto): Ponto {
+/** Entre o atleta e o gol que ele ataca. Na defesa é o contrário: quem marca é o atleta. */
+function lugarDoMarcador(atleta: Ponto, parte: Parte): Ponto {
+  if (parte === "defesa") {
+    return misturar(atleta, NOSSO_GOL, -FRENTE_DO_ATACANTE / (distancia(atleta, NOSSO_GOL) || 1));
+  }
   const metros = distancia(atleta, GOL);
-  return misturar(atleta, GOL, metros < PERTO_DO_GOL ? -1.9 / metros : 0.27);
+  if (metros < PERTO_DO_GOL) return misturar(atleta, GOL, -1.9 / metros);
+  return misturar(atleta, GOL, parte === "ataque" ? 0.27 : Math.min(0.27, LONGE_DO_GOL / metros));
 }
 
 function colocar(desenho: Desenho, peca: Peca, ponto: Ponto): Desenho {
   const { inicio } = desenho;
-  const lugar = lugarLivre(ponto, Object.values(inicio.pecas));
+  const lugar = lugarLivre(ponto, Object.values(inicio.pecas), parteDe(desenho));
   return { ...desenho, inicio: { ...inicio, pecas: { ...inicio.pecas, [peca]: lugar } } };
 }
 
-/** Mais perto do que isto, uma peça tapa a letra da outra. */
+/** Mais perto do que isto, uma peça tapa a letra da outra. Cresce com a peça. */
 const ESPACO_EM_METROS = 1.8;
 
 /** O lugar pedido ou, se já tem gente, o mais perto em volta. */
-function lugarLivre(pedido: Ponto, ocupados: Ponto[]): Ponto {
+function lugarLivre(pedido: Ponto, ocupados: Ponto[], parte: Parte): Ponto {
+  const espaco = ESPACO_EM_METROS * RECORTES[parte].escala;
   for (let raio = 0; raio <= QUADRA.meioCampo; raio += 0.5) {
     for (let volta = 0; volta < 16; volta++) {
       const angulo = (volta * Math.PI) / 8;
-      const lugar = dentroDaQuadra([
+      const aoLado: Ponto = [
         pedido[0] + raio * Math.cos(angulo),
         pedido[1] + raio * Math.sin(angulo),
-      ]);
-      if (ocupados.every((outro) => distancia(outro, lugar) >= ESPACO_EM_METROS)) return lugar;
+      ];
+      const lugar = dentroDaQuadra(aoLado, parte);
+      if (ocupados.every((outro) => distancia(outro, lugar) >= espaco)) return lugar;
     }
   }
-  return dentroDaQuadra(pedido);
+  return dentroDaQuadra(pedido, parte);
 }
 
 /** Tira as peças da quadra e de todos os passos, com a bola e o bloqueio que dependiam delas. */

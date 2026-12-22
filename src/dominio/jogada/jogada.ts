@@ -1,4 +1,4 @@
-import type { Ponto } from "../quadra/medidas";
+import type { Parte, Ponto } from "../quadra/medidas";
 
 /** Versão do formato gravado. Mudou o formato, sobe o número e migra na leitura. */
 export const VERSAO_DO_DESENHO = 1;
@@ -13,7 +13,7 @@ export const NOME_DA_POSICAO: Record<Posicao, string> = {
   P: "pivô",
 };
 
-/** Nossos atletas, o nosso goleiro, os marcadores e o goleiro adversário. */
+/** Nossos atletas, o nosso goleiro, os adversários e o goleiro deles. */
 export const PECAS = [...POSICOES, "G", "X1", "X2", "X3", "X4", "GA"] as const;
 export type Peca = (typeof PECAS)[number];
 
@@ -36,6 +36,8 @@ export type Passo = {
 
 export type Desenho = {
   versao: typeof VERSAO_DO_DESENHO;
+  /** Sem ela é o ataque, como em todo desenho de antes de haver escolha. */
+  parte?: Parte;
   inicio: { pecas: Partial<Record<Peca, Ponto>>; bola: Bola };
   passos: Passo[];
 };
@@ -47,6 +49,10 @@ export type Variante = {
   quandoUsar: string;
   desenho: Desenho;
 };
+
+export function parteDe({ parte }: Pick<Desenho, "parte">): Parte {
+  return parte ?? "ataque";
+}
 
 export function ehAdversario(peca: Peca): boolean {
   return peca === "GA" || peca.startsWith("X");
