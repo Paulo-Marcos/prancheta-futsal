@@ -13,6 +13,7 @@ import { useMedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { Quadra } from "@/compartilhado/quadra/Quadra";
 import { cores } from "@/compartilhado/tema/tema";
 import { tentarGuardar } from "@/compartilhado/tentarGuardar";
+import { parteDe } from "@/dominio/jogada/jogada";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { TEXTO_DO_INICIO } from "../Aprender";
 import { Opcoes } from "../Opcoes";
@@ -39,7 +40,7 @@ export function TelaRecebida({ tatica, aoGuardar, aoAbrirAMinha }: Props) {
   const [posicao, escolherPosicao] = usePosicaoEscolhida();
   const { peloTeclado, ouvir } = usePeloTeclado();
   const inicio = useSharedValue(0);
-  const medida = useMedidaDaQuadra();
+  const medida = useMedidaDaQuadra(parteDe(tatica.variantes[0].desenho));
   const painel = usePainelDeOpcoes();
   const variante = tatica.variantes.find(({ id }) => id === varianteId) ?? tatica.variantes[0];
 

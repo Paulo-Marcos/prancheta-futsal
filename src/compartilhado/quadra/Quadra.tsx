@@ -78,7 +78,7 @@ export function Quadra(props: Props) {
         <>
           <View accessible role="img" aria-label={rotulo} style={StyleSheet.absoluteFill}>
             <Folha>
-              <Chao />
+              <Chao parte={medida.parte} />
             </Folha>
             {largura > 0 && desenharEm(pixelsPorMetro)}
           </View>

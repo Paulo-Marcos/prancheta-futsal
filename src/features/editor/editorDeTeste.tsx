@@ -38,14 +38,14 @@ export const aoConcluir = jest.fn();
 /** Quantas vezes o React desenhou a tela. */
 export const aoDesenhar = jest.fn();
 
-export async function abrirEditor(tatica = TATICA, nova = false) {
+export async function abrirEditor(tatica = TATICA, nova = false, height = 236) {
   await render(
     <Profiler id="editor" onRender={aoDesenhar}>
       <TelaDoEditor tatica={tatica} nova={nova} aoSalvar={aoSalvar} aoConcluir={aoConcluir} />
     </Profiler>,
   );
   await fireEvent(screen.getByTestId("entorno"), "layout", {
-    nativeEvent: { layout: { x: 0, y: 0, width: 224, height: 236 } },
+    nativeEvent: { layout: { x: 0, y: 0, width: 224, height } },
   });
 }
 

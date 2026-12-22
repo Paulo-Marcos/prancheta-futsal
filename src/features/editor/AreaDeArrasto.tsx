@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { StyleSheet, View, type GestureResponderEvent, type ViewStyle } from "react-native";
 import { pontoDoToque } from "@/compartilhado/quadra/enquadramento";
+import { useRecorte } from "@/compartilhado/quadra/recorte";
 import { dentroDaQuadra, type Ponto } from "@/dominio/quadra/medidas";
 import type { Alvo, Arrasto } from "./PecaSolta";
 
@@ -32,11 +33,12 @@ const SEM_ROLAGEM = { touchAction: "none", userSelect: "none" } as ViewStyle;
 /** Leva a peça com o dedo. Nada aqui passa pelo estado do React até ela ser solta. */
 export function AreaDeArrasto(props: Props) {
   const { arrasto, vez, larguraEmPixels, pixelsPorMetro, acharAlvo, aoSoltar, aoTocar } = props;
+  const { parte, enquadramento } = useRecorte();
   const pegada = useRef<Pegada | null>(null);
 
   function pegar({ nativeEvent }: GestureResponderEvent) {
     const { locationX: x, locationY: y, pageX, pageY, identifier } = nativeEvent;
-    const achado = acharAlvo(pontoDoToque({ x, y }, larguraEmPixels));
+    const achado = acharAlvo(pontoDoToque({ x, y }, larguraEmPixels, enquadramento));
     pegada.current = achado && {
       dedo: identifier,
       de: { x: pageX, y: pageY },
@@ -56,10 +58,8 @@ export function AreaDeArrasto(props: Props) {
     const [dx, dy] = [pageX - atual.de.x, pageY - atual.de.y];
     if (!atual.arrastou && Math.hypot(dx, dy) < FOLGA_DO_DEDO) return;
     atual.arrastou = true;
-    const [x, y] = dentroDaQuadra([
-      atual.origem[0] + dx / pixelsPorMetro,
-      atual.origem[1] + dy / pixelsPorMetro,
-    ]);
+    const [deX, deY] = atual.origem;
+    const [x, y] = dentroDaQuadra([deX + dx / pixelsPorMetro, deY + dy / pixelsPorMetro], parte);
     arrasto.set({ alvo: atual.alvo, x, y, vez });
   }
 

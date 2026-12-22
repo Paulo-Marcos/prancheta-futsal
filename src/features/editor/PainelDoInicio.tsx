@@ -6,8 +6,9 @@ import {
   temGoleiro,
   temMarcadores,
 } from "@/dominio/jogada/formacoes";
-import type { Desenho } from "@/dominio/jogada/jogada";
+import { parteDe, type Desenho } from "@/dominio/jogada/jogada";
 import { Explicacao } from "./Explicacao";
+import { comMaiuscula, nomeDosAdversarios } from "./nomes";
 
 type Props = {
   desenho: Desenho;
@@ -25,7 +26,7 @@ export function PainelDoInicio({ desenho, aviso, aoMudar }: Props) {
       />
       <View>
         <Interruptor
-          nome="Marcadores"
+          nome={comMaiuscula(nomeDosAdversarios(parteDe(desenho)))}
           ligado={temMarcadores(desenho)}
           aoTocar={() => aoMudar(alternarMarcadores)}
         />

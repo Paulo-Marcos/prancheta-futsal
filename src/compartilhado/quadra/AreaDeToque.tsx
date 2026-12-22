@@ -6,6 +6,7 @@ import { useFocoAoAbrir } from "../controles/useFocoAoAbrir";
 import { pontoDoToque } from "./enquadramento";
 import { Folha } from "./Folha";
 import { andarPelaTecla } from "./teclado";
+import { useRecorte } from "./recorte";
 import { Mira, type TomDaMira } from "./Mira";
 
 export type Toque = {
@@ -28,7 +29,9 @@ const FOLGA_DO_DEDO = 10;
 /** Recebe a resposta na quadra, pelo dedo ou pela mira do teclado, e a devolve em metros. */
 export function AreaDeToque(props: Props) {
   const { larguraEmPixels, aoTocar, inicioDaMira, aoMirar, comFoco = false } = props;
-  const { tom, prender = dentroDaQuadra } = props;
+  const { tom } = props;
+  const { parte, enquadramento } = useRecorte();
+  const { prender = (ponto) => dentroDaQuadra(ponto, parte) } = props;
   const area = useRef<ComponentRef<typeof View>>(null);
   const encosto = useRef<{ x: number; y: number } | null>(null);
   // O clique também dá foco; a mira só interessa a quem chegou pelo teclado.
@@ -58,7 +61,7 @@ export function AreaDeToque(props: Props) {
     const arrasto = Math.hypot(nativeEvent.pageX - de.x, nativeEvent.pageY - de.y);
     if (arrasto > FOLGA_DO_DEDO) return;
     const { locationX: x, locationY: y } = nativeEvent;
-    aoTocar(pontoDoToque({ x, y }, larguraEmPixels));
+    aoTocar(pontoDoToque({ x, y }, larguraEmPixels, enquadramento));
   }
 
   function teclar(evento: KeyDownEvent) {

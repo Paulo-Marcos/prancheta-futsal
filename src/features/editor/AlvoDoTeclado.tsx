@@ -1,7 +1,7 @@
 import { useRef, type ComponentRef } from "react";
 import { StyleSheet, View, type KeyDownEvent } from "react-native";
 import { useFocoAoAbrir } from "@/compartilhado/controles/useFocoAoAbrir";
-import { METADE_DE_ATAQUE } from "@/compartilhado/quadra/enquadramento";
+import { useRecorte } from "@/compartilhado/quadra/recorte";
 import { andarPelaTecla } from "@/compartilhado/quadra/teclado";
 import { alturas } from "@/compartilhado/tema/tema";
 import type { Ponto } from "@/dominio/quadra/medidas";
@@ -24,6 +24,7 @@ type Props = {
 export function AlvoDoTeclado(props: Props) {
   const { nome, ponto, pixelsPorMetro, aoConfirmar, aoAndar, comFoco = false } = props;
   const alvo = useRef<ComponentRef<typeof View>>(null);
+  const { enquadramento } = useRecorte();
   useFocoAoAbrir(alvo, comFoco);
 
   function teclar(evento: KeyDownEvent) {
@@ -50,8 +51,8 @@ export function AlvoDoTeclado(props: Props) {
       style={[
         estilos.alvo,
         {
-          left: (ponto[0] - METADE_DE_ATAQUE.x) * pixelsPorMetro - alturas.toque / 2,
-          top: (ponto[1] - METADE_DE_ATAQUE.y) * pixelsPorMetro - alturas.toque / 2,
+          left: (ponto[0] - enquadramento.x) * pixelsPorMetro - alturas.toque / 2,
+          top: (ponto[1] - enquadramento.y) * pixelsPorMetro - alturas.toque / 2,
         },
       ]}
     />

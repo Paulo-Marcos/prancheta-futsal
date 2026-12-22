@@ -58,6 +58,11 @@ export function ehAdversario(peca: Peca): boolean {
   return peca === "GA" || peca.startsWith("X");
 }
 
+/** No ataque a bola é sempre nossa. Onde se defende, ela começa com o adversário e passa por ele. */
+export function podeTerABola(desenho: Desenho, peca: Peca): boolean {
+  return parteDe(desenho) !== "ataque" || !ehAdversario(peca);
+}
+
 export function ehPosicao(peca: string): peca is Posicao {
   return (POSICOES as readonly string[]).includes(peca);
 }
