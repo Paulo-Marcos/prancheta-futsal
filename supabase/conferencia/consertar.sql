@@ -46,12 +46,6 @@ grant select, update (arquivada_em) on prancheta.tatica to authenticated;
 
 grant select on prancheta.variante to authenticated;
 
-grant select, insert (equipe_id, tatica_id, url), update (url), delete
-on prancheta.video to authenticated;
-
-grant select, insert (equipe_id, tatica_id, caminho, duracao_segundos), delete
-on prancheta.audio to authenticated;
-
 grant select, insert (equipe_id, tatica_id, pessoa_id), delete
 on prancheta.estudo to authenticated;
 
@@ -59,7 +53,6 @@ grant execute on function
   prancheta.tem_texto(text),
   prancheta.tipo_valido(text),
   prancheta.capa_valida(json),
-  prancheta.equipe_do_audio(text),
   prancheta.montar_tatica(uuid, text),
   prancheta.ler_taticas(uuid),
   prancheta.gravar_tatica(uuid, json, uuid),

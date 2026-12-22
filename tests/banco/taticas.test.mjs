@@ -266,13 +266,12 @@ testar("tirar uma variante e trocar a ordem fica como foi mandado", async (c) =>
 
 // --- apagar ----------------------------------------------------------------
 
-testar("apagar leva variantes, vídeos e estudos, e repetir o pedido não falha", async (c) => {
+testar("apagar leva variantes e estudos, e repetir o pedido não falha", async (c) => {
   const revisao = await gravarTatica(c.editor, c.azul, COMPLETA);
   const alvo = [c.azul.id, COMPLETA.id];
-  await c.editor.pedir(...FILHAS.video.inserir(COMPLETA.id, c));
   await c.atleta.pedir(ESTUDAR, [...alvo, c.atleta.id]);
   await c.editor.pedir(APAGAR, [...alvo, revisao]);
-  for (const tabela of ["tatica", "variante", "video", "estudo"]) {
+  for (const tabela of ["tatica", "variante", "estudo"]) {
     assert.deepEqual(await c.admin(`select * from prancheta.${tabela}`), [], tabela);
   }
   await c.editor.pedir(APAGAR, [...alvo, revisao]);
@@ -321,124 +320,6 @@ testar("uma equipe tem no máximo 500 táticas, e editar no limite ainda passa",
   const editada = { ...COMPLETA, nome: "Outra" };
   const nova = await gravarTatica(c.editor, c.azul, editada, revisao);
   assert.equal(await gravarTatica(c.editor, c.azul, editada), nova, "reenviar também");
-});
-
-// --- vídeo e áudio ---------------------------------------------------------
-
-const FILHAS = {
-  video: {
-    inserir: (tatica, c) => [
-      `insert into prancheta.video (equipe_id, tatica_id, url)
-       values ($1, $2, 'https://exemplo.test/v')`,
-      [c.azul.id, tatica],
-    ],
-    editar: "update prancheta.video set url = 'https://exemplo.test/w' where tatica_id = $1",
-  },
-  audio: {
-    inserir: (tatica, c) => [
-      `insert into prancheta.audio (equipe_id, tatica_id, caminho, duracao_segundos)
-       values ($1, $2, $3, 30)`,
-      [c.azul.id, tatica, `${c.azul.id}/voz.m4a`],
-    ],
-  },
-};
-
-for (const [tabela, { inserir, editar }] of Object.entries(FILHAS)) {
-  const comUma = async (c) => {
-    const tatica = await porTatica(c.azul);
-    await c.editor.pedir(...inserir(tatica, c));
-    return tatica;
-  };
-  testarPorAtor(`criar ${tabela}`, TECNICOS, async (c) => inserir(await porTatica(c.azul), c));
-  testarPorAtor(`ver ${tabela}`, MEMBROS, async (c) => [
-    `select * from prancheta.${tabela} where tatica_id = $1`,
-    [await comUma(c)],
-  ]);
-  testarPorAtor(`apagar ${tabela}`, TECNICOS, async (c) => [
-    `delete from prancheta.${tabela} where tatica_id = $1`,
-    [await comUma(c)],
-  ]);
-  if (editar) {
-    testarPorAtor(`editar ${tabela}`, TECNICOS, async (c) => [editar, [await comUma(c)]]);
-  }
-}
-
-testar("vídeo e áudio só entram em tática da própria equipe", async (c) => {
-  await porNaVerde(c, c.editor);
-  const deFora = await porTatica(c.verde);
-  await exigirErro(c.editor.pedir(...FILHAS.video.inserir(deFora, c)), "video_equipe_id_tatica_id");
-  await exigirErro(c.editor.pedir(...FILHAS.audio.inserir(deFora, c)), "audio_equipe_id_tatica_id");
-});
-
-for (const [tabela, { inserir }] of Object.entries(FILHAS)) {
-  testar(`cada tática tem no máximo 20 em ${tabela}`, async (c) => {
-    const [cheia, outra] = [await porTatica(c.azul), await porTatica(c.azul)];
-    const por = (quem, tatica, i) => {
-      const [sql, parametros] = inserir(tatica, c);
-      const caminho = tabela === "audio" ? [`${c.azul.id}/${tatica}-${i}.m4a`] : [];
-      return quem.pedir(sql, [...parametros.slice(0, 2), ...caminho]);
-    };
-    for (let i = 0; i < 20; i++) await por(c.editor, cheia, i);
-    await exigirErro(por(c.dono, cheia, 20), "limite_atingido");
-    await por(c.editor, outra, 0);
-    // Quem é de fora recebe a mesma recusa de sempre: não descobre que está cheia.
-    await exigirRecusa(por(c.estranho, cheia, 21));
-  });
-}
-
-testar("o endereço do vídeo tem no máximo 2048 letras", async (c) => {
-  const [sql, [equipe, tatica]] = FILHAS.video.inserir(await porTatica(c.azul), c);
-  const por = (tamanho) =>
-    c.editor.pedir(sql.replace("'https://exemplo.test/v'", "$3"), [
-      equipe,
-      tatica,
-      "https://exemplo.test/".padEnd(tamanho, "a"),
-    ]);
-  await por(2048);
-  await exigirErro(por(2049), "video_url_check");
-});
-
-testar("áudio: duração de verdade, caminho de até 200 letras e nunca repetido", async (c) => {
-  const [sql, [equipe, tatica]] = FILHAS.audio.inserir(await porTatica(c.azul), c);
-  const por = (caminho, segundos = 30) =>
-    c.editor.pedir(sql.replace("30", "$4"), [equipe, tatica, caminho, segundos]);
-  const comTamanho = (tamanho) => `${c.azul.id}/`.padEnd(tamanho, "a");
-  await por(comTamanho(200), 1);
-  await exigirErro(por(comTamanho(201)), "audio_caminho_check");
-  await exigirErro(por(`${c.azul.id}/b.m4a`, 0), "audio_duracao_segundos_check");
-  await exigirErro(por(comTamanho(200)), "audio_caminho_key");
-});
-
-testar("vídeo só por https", async (c) => {
-  const tatica = await porTatica(c.azul);
-  for (const url of ["http://a.test", "javascript:alert(1)", "https://", "https://a.test/ b", ""]) {
-    await exigirErro(
-      c.editor.pedir(
-        "insert into prancheta.video (equipe_id, tatica_id, url) values ($1, $2, $3)",
-        [c.azul.id, tatica, url],
-      ),
-      "video_url_check",
-    );
-  }
-});
-
-testar("o áudio não aponta para o arquivo de outra equipe", async (c) => {
-  const tatica = await porTatica(c.azul);
-  const inserir = (caminho) => {
-    const [sql, [equipe]] = FILHAS.audio.inserir(tatica, c);
-    return c.editor.pedir(sql, [equipe, tatica, caminho]);
-  };
-  await exigirRecusa(inserir(`${c.verde.id}/voz.m4a`));
-  for (const torto of [
-    "voz.m4a",
-    `${c.azul.id}/../${c.verde.id}/voz.m4a`,
-    `${c.azul.id}/`,
-    `${c.azul.id}/.`,
-    `${c.azul.id}/..`,
-    `${c.azul.id}/.oculto`,
-  ]) {
-    await exigirRecusa(inserir(torto));
-  }
 });
 
 // --- o que o app não saberia ler -------------------------------------------

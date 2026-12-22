@@ -49,7 +49,6 @@ testar("função interna não se chama pela API", async (c) => {
       "exigir_convite_aberto",
       "exigir_dono",
       "exigir_vaga_de_dono",
-      "limitar_anexos",
       "lista_cabe",
       "passo_valido",
       "ponto_valido",
@@ -79,7 +78,6 @@ testar("só estas funções rodam com a permissão do dono do banco", async (c) 
       "exigir_dono",
       "gravar_tatica",
       "gravar_treino",
-      "limitar_anexos",
       "meu_papel",
       "mudar_papel",
       "revogar_convites",
@@ -110,7 +108,6 @@ testar("ninguém pode truncar nem criar gatilho nas tabelas", async (c) => {
 // tática ficam fora de UPDATE, senão a linha iria para onde a pessoa não pode escrever.
 // Tática e treino não têm nada além do arquivar: gravar é por função, que confere a revisão.
 const COLUNAS_GRAVAVEIS = {
-  audio: { insert: ["equipe_id", "tatica_id", "caminho", "duracao_segundos"], update: [] },
   convite: { insert: [], update: ["revogado_em"] },
   equipe: { insert: [], update: ["nome"] },
   estudo: { insert: ["equipe_id", "tatica_id", "pessoa_id"], update: [] },
@@ -120,7 +117,6 @@ const COLUNAS_GRAVAVEIS = {
   tatica: { insert: [], update: ["arquivada_em"] },
   treino: { insert: [], update: [] },
   variante: { insert: [], update: [] },
-  video: { insert: ["equipe_id", "tatica_id", "url"], update: ["url"] },
 };
 
 testar("o app grava exatamente as colunas previstas", async (c) => {
@@ -150,6 +146,6 @@ testar("o app só apaga direto o que não tem função para apagar", async (c) =
   );
   assert.deepEqual(
     tabelas.map(({ relname }) => relname),
-    ["audio", "equipe", "estudo", "membro", "video"],
+    ["equipe", "estudo", "membro"],
   );
 });

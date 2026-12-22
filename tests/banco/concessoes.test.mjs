@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { exigirRecusa, prepararBanco } from "./apoio/banco.mjs";
-import { novaTatica, porTatica, porTreino } from "./apoio/conteudo.mjs";
+import { porTreino } from "./apoio/conteudo.mjs";
 
 const { testar } = prepararBanco();
 
@@ -53,11 +53,6 @@ testar("com todas as concessões dadas por engano, ninguém ganha poder na equip
     c.azul.id,
   ]);
   const { treino } = await porTreino(c.azul);
-  const tatica = await porTatica(c.azul);
-  await c.editor.pedir(
-    "insert into prancheta.video (equipe_id, tatica_id, url) values ($1, $2, 'https://exemplo.test/v')",
-    [c.azul.id, tatica],
-  );
   await c.noPainel(AJUDA_DO_SUPABASE);
 
   const { azul, verde, editor, atleta } = c;
@@ -94,10 +89,6 @@ testar("com todas as concessões dadas por engano, ninguém ganha poder na equip
     "apagar a tática sem revisão": ["delete from tatica where equipe_id = $1", [azul.id]],
     "mudar o treino": ["update treino set foco = 'Outro' where id = $1", [treino.id]],
     "mudar o roteiro": ["update item_treino set minutos = 1 where equipe_id = $1", [azul.id]],
-    "passar o vídeo para outra tática": [
-      "update video set tatica_id = $2 where equipe_id = $1",
-      [azul.id, novaTatica().id],
-    ],
     "mudar o nome de um colega": ["update perfil set nome = 'X' where id = $1", [atleta.id]],
     "renomear a equipe": ["update equipe set nome = 'X' where id = $1", [azul.id]],
   };
@@ -118,7 +109,7 @@ testar("com todas as concessões dadas por engano, ninguém ganha poder na equip
 
   // O que cada um não via continua fora da vista.
   for (const pessoa of [c.estranho, c.anonimo]) {
-    for (const tabela of ["equipe", "membro", "convite", "tatica", "treino", "video"]) {
+    for (const tabela of ["equipe", "membro", "convite", "tatica", "treino"]) {
       const coluna = tabela === "equipe" ? "id" : "equipe_id";
       await exigirRecusa(
         pessoa.pedir(`select from prancheta.${tabela} where ${coluna} = $1`, [azul.id]),
