@@ -100,6 +100,7 @@ it.each([
 ])("%s: ao abrir e ao entrar, a tela diz e leva para Táticas", async (falha, titulo) => {
   await abrir({ "#": CODIGO }, { visto: { falha } as never });
   expect(screen.getByText(titulo)).toBeOnTheScreen();
+  expect(screen.getByText(/Peça um link novo a alguém da equipe\.$/)).toBeOnTheScreen();
   await screen.unmount();
   await abrir({ "#": CODIGO }, { dentro: true });
   banco.aceitarConvite.mockResolvedValue({ falha });

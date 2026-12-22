@@ -398,6 +398,18 @@ describe("a conta", () => {
     expect(screen.getByText(DICA)).toBeOnTheScreen();
   });
 
+  it.each([
+    ["editor", true],
+    ["atleta", false],
+  ] as const)("excluir a conta avisa dos convites que caem: %s, %s", async (papel, avisa) => {
+    await abrir(montarEquipe(papel));
+    await tocar("Sua conta");
+    await tocar("Excluir minha conta");
+    expect(screen.getByText(/Não dá para desfazer/)).toBeOnTheScreen();
+    const aviso = screen.queryByText("Os convites que você criou deixam de valer.");
+    expect(aviso !== null).toBe(avisa);
+  });
+
   it("quando quem segura a conta é outra equipe, é ela que abre", async () => {
     const aberta = montarEquipe("atleta", { id: "azul", nome: "Azul" });
     await abrir(aberta, montarEquipe("dono"));

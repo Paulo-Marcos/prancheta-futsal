@@ -3,7 +3,7 @@ import type { Falha } from "@/dominio/equipe/falhas";
 
 export type Frase = { titulo: string; texto: string };
 
-const PEDIR_OUTRO = "Peça um link novo para quem mandou.";
+const PEDIR_OUTRO = "Peça um link novo a alguém da equipe.";
 /** Vencido e cancelado se resolvem do mesmo jeito, e a tela é uma só. */
 const NAO_VALE_MAIS: Frase = {
   titulo: "Este convite não vale mais",

@@ -118,6 +118,9 @@ export function FolhaDaConta(props: Props) {
           <Pergunta
             textos={[
               "Seu nome, foto, e-mail e o que você marcou como estudado são apagados. As táticas que você criou ficam com a equipe. Não dá para desfazer.",
+              ...(equipes.some(({ meuPapel }) => pode(meuPapel, "convidarAtleta"))
+                ? ["Os convites que você criou deixam de valer."]
+                : []),
               ...(vaoJunto.length > 0
                 ? [
                     `Só tem você em ${enumerar(vaoJunto.map(({ nome }) => nome))}: ${vaoJunto.length > 1 ? "essas equipes também são apagadas, com tudo o que tem nelas" : "essa equipe também é apagada, com tudo o que tem nela"}.`,

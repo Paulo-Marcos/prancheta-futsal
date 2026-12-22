@@ -430,6 +430,10 @@ for (const tamanho of TAMANHOS) {
     await tecnico.contexto.unroute(contagens);
     await tecnico.tocar("Voltar");
     await tecnico.tocar("Sua conta");
+    await tecnico.tocar("Excluir minha conta");
+    await tecnico.ver("Os convites que você criou deixam de valer.");
+    await conferirTela(tecnico, "EqExcluirConta-com-convites");
+    await tecnico.tocar("Voltar");
     await tecnico.tocar("Sair de Leões do Bairro");
     await tecnico.tocar("Excluir equipe");
     await tecnico.ver("Oi, Bia");
