@@ -129,7 +129,10 @@ export async function encerrarSemPerder(encerrar: () => Promise<boolean>): Promi
   }
   const espera = minhas !== null && equipes.length > 0;
   if (espera) await guardar(CHAVE_DE_QUEM_CAIU, JSON.stringify({ ...minhas, equipes }));
-  if (!(await encerrar()) || (await lerDonoDaSessao()) !== null) {
+  const saiu = await encerrar();
+  // Avisar o servidor leva um tempo, e alguém pode ter entrado nele.
+  const dentro = await lerDonoDaSessao();
+  if (!saiu || (minhas !== null && dentro !== null && dentro !== minhas.pessoaId)) {
     if (espera) await AsyncStorage.removeItem(CHAVE_DE_QUEM_CAIU);
     return false;
   }

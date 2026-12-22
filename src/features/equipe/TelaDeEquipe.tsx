@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useEffectEvent, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { Carregando } from "@/compartilhado/controles/Carregando";
@@ -6,6 +7,8 @@ import { Gaveta } from "@/compartilhado/controles/Gaveta";
 import { useLeitura } from "@/compartilhado/useLeitura";
 import type { Conta, Equipe } from "@/dominio/equipe/equipe";
 import { pode } from "@/dominio/equipe/papeis";
+import { mudarDeLugar } from "@/infraestrutura/equipe/lugar";
+import { temOQueLevar } from "@/infraestrutura/equipe/levar";
 import { guardarEscolhida } from "@/infraestrutura/equipe/oQueFicaNoAparelho";
 import { CriarEquipe, NomeDaEquipe } from "./CriarEquipe";
 import { Entrar } from "./Entrar";
@@ -88,6 +91,7 @@ type Props = {
 function Dentro({ conta, equipes, escolhida, reler, aoExcluir }: Props) {
   const [tocada, setTocada] = useState(escolhida);
   const [aberta, setAberta] = useState<{ folha: Folha; equipeId?: string } | null>(null);
+  useCriarPedido(() => abrir("criar"));
   /** Quem é dono veio à lista para passar a posse. */
   const [passando, setPassando] = useState(false);
   const nome = useEnvio(reler);
@@ -112,14 +116,22 @@ function Dentro({ conta, equipes, escolhida, reler, aoExcluir }: Props) {
     setPassando(true);
     fechar();
   }
-  const criar = (novo: string) =>
-    void nome.enviar(
+  async function criar(novo: string) {
+    let criada: string | null = null;
+    await nome.enviar(
       () => equipesNoBanco.criar(novo),
-      (id) => {
+      async (id) => {
+        criada = id;
+        await mudarDeLugar(id);
         escolher(id);
         fechar();
       },
     );
+    // Só com a equipe nova já lida: é nela que o que a pessoa tem no celular pode entrar.
+    if (criada && (await temOQueLevar())) {
+      router.push({ pathname: "/levar", params: { equipe: criada } });
+    }
+  }
 
   const suaConta = (
     <Botao
@@ -175,7 +187,7 @@ function Dentro({ conta, equipes, escolhida, reler, aoExcluir }: Props) {
           />
         </View>
       ) : (
-        <CriarEquipe pessoa={conta.nome} envio={nome} aoCriar={criar} />
+        <CriarEquipe pessoa={conta.nome} envio={nome} aoCriar={(novo) => void criar(novo)} />
       )}
 
       {folha === "convidar" && equipe && (
@@ -213,7 +225,7 @@ function Dentro({ conta, equipes, escolhida, reler, aoExcluir }: Props) {
                 acao="Criar equipe"
                 fazendo="Criando…"
                 envio={nome}
-                aoConfirmar={criar}
+                aoConfirmar={(novo) => void criar(novo)}
               />
             ) : (
               <NomeDaEquipe
@@ -241,6 +253,17 @@ function Dentro({ conta, equipes, escolhida, reler, aoExcluir }: Props) {
       )}
     </Pagina>
   );
+}
+
+/** Quem tocou em "Criar outra equipe" fora daqui chega com o pedido no endereço, que vale uma vez. */
+function useCriarPedido(aoPedir: () => void) {
+  const { criar } = useLocalSearchParams<{ criar?: string }>();
+  const pedir = useEffectEvent(aoPedir);
+  useEffect(() => {
+    if (criar === undefined) return;
+    router.setParams({ criar: undefined });
+    pedir();
+  }, [criar]);
 }
 
 const estilos = StyleSheet.create({

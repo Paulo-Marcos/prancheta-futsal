@@ -4,11 +4,13 @@ import { Carregando } from "@/compartilhado/controles/Carregando";
 import { Gaveta } from "@/compartilhado/controles/Gaveta";
 import type { Equipe } from "@/dominio/equipe/equipe";
 import { repeteONome, type OQueTem } from "@/dominio/equipe/exclusao";
+import { deixarEquipe } from "@/infraestrutura/equipe/lugar";
 import { Etapa } from "./Etapa";
 import { dizerOQueSeApaga } from "./frases";
 import { equipesNoBanco } from "./lerMinhaEquipe";
 import { Pergunta } from "./Pergunta";
 import { useEnvio, type Reler } from "./useEnvio";
+import { usePendentes } from "./usePendentes";
 
 type Props = { equipe: Equipe; reler: Reler; aoFechar: () => void };
 
@@ -43,6 +45,7 @@ function useContagem(equipeId: string): OQueTem | "contando" | null {
 
 function Confirmacao({ equipe, tem, reler, aoFechar }: Props & { tem: OQueTem | null }) {
   const envio = useEnvio(reler);
+  const avisarDePendentes = usePendentes([equipe]);
   const [escrito, setEscrito] = useState("");
   const [falta, setFalta] = useState(false);
   const sozinho = (tem?.pessoas ?? equipe.membros.length) === 1;
@@ -50,12 +53,18 @@ function Confirmacao({ equipe, tem, reler, aoFechar }: Props & { tem: OQueTem | 
   function confirmar() {
     if (!sozinho && !repeteONome(equipe.nome, escrito)) return setFalta(true);
     const { excluir, excluirSozinho } = equipesNoBanco;
-    void envio.enviar(() => (sozinho ? excluirSozinho : excluir)(equipe.id), aoFechar);
+    void envio.enviar(
+      () => (sozinho ? excluirSozinho : excluir)(equipe.id),
+      async () => {
+        await deixarEquipe(equipe.id);
+        aoFechar();
+      },
+    );
   }
 
   return (
     <Pergunta
-      textos={[dizerOQueSeApaga(tem, sozinho)]}
+      textos={[dizerOQueSeApaga(tem, sozinho), ...avisarDePendentes([equipe])]}
       falha={envio.falha}
       confirmar={{
         nome: envio.enviando ? "Excluindo…" : "Excluir equipe",

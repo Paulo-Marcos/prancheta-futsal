@@ -3,6 +3,8 @@ import { act } from "@testing-library/react-native";
 import { AppState } from "react-native";
 import type { Conta, Equipe, Membro } from "@/dominio/equipe/equipe";
 import type { Papel } from "@/dominio/equipe/papeis";
+import { apagarDaConta } from "@/infraestrutura/equipe/daConta";
+import { apagarDaSessao } from "@/infraestrutura/equipe/oQueFicaNoAparelho";
 
 /** Dublês do que fala com o servidor, e gente para pôr na equipe. */
 
@@ -33,12 +35,12 @@ export const conta = {
   sair: jest.fn(),
   encerrarSessao: jest.fn(),
 };
-export const rotas = { parametros: {}, setParams: jest.fn(), replace: jest.fn() };
+export const rotas = { parametros: {}, setParams: jest.fn(), replace: jest.fn(), push: jest.fn() };
 
 /** O bastante do expo-router. Usado em `jest.mock`. */
 export const simularRotas = () => ({
   Link: ({ children }: { children: unknown }) => children,
-  router: { setParams: rotas.setParams, replace: rotas.replace },
+  router: { setParams: rotas.setParams, replace: rotas.replace, push: rotas.push },
   useLocalSearchParams: () => rotas.parametros,
   useCanGoBack: () => false,
   useFocusEffect: (efeito: () => void) => jest.requireActual("react").useEffect(efeito, [efeito]),
@@ -85,11 +87,13 @@ export function entrarCom(...equipes: Equipe[]) {
   for (const pedido of [...Object.values(banco), conta.sair]) {
     pedido.mockReset().mockResolvedValue(valor(null));
   }
+  // Como a de verdade: tira do aparelho o que é da conta.
+  conta.sair.mockImplementation(async () => valor(await apagarDaConta().then(() => null)));
   banco.ler.mockResolvedValue(valor(equipes));
   banco.contarConvites.mockResolvedValue(valor(0));
   banco.contarOQueTem.mockResolvedValue(valor({ taticas: 12, treinos: 8, pessoas: 3 }));
   conta.lerConta.mockReset().mockResolvedValue(valor(EU));
-  conta.encerrarSessao.mockReset().mockResolvedValue(true);
+  conta.encerrarSessao.mockReset().mockImplementation(() => apagarDaSessao().then(() => true));
   conta.concluirEntrada.mockReset().mockResolvedValue(null);
   conta.entrarComGoogle.mockReset().mockResolvedValue(null);
 }

@@ -8,6 +8,7 @@ import {
   type VoltaDoGoogle,
 } from "@/infraestrutura/equipe/conta";
 import { criarEquipes } from "@/infraestrutura/equipe/equipes";
+import { encerrarSemPerder, guardarMinhas, lerMinhas } from "@/infraestrutura/equipe/lugar";
 import { lerDonoDaSessao, lerEscolhida } from "@/infraestrutura/equipe/oQueFicaNoAparelho";
 
 export const equipesNoBanco = criarEquipes(banco);
@@ -55,9 +56,10 @@ export function criarLeitura(volta: VoltaDoGoogle): () => Promise<Situacao> {
 async function ler(falhaAoEntrar: Falha | null): Promise<Situacao> {
   const conta = await lerConta();
   if ("falha" in conta) return { estado: "nao abriu", falha: conta.falha };
-  if (conta.valor === null) return { estado: "fora", falha: falhaAoEntrar };
+  if (conta.valor === null) return semEntrada(falhaAoEntrar);
   const equipes = await equipesNoBanco.ler(conta.valor.pessoaId);
   if ("valor" in equipes) {
+    await guardarMinhas({ pessoaId: conta.valor.pessoaId, equipes: equipes.valor });
     return {
       estado: "dentro",
       conta: conta.valor,
@@ -67,6 +69,16 @@ async function ler(falhaAoEntrar: Falha | null): Promise<Situacao> {
   }
   if (equipes.falha !== "entre_de_novo") return { estado: "nao abriu", falha: equipes.falha };
   // Outra aba trocou de conta enquanto o banco respondia: vale a que ficou.
-  if (!(await encerrarSessao(conta.valor.pessoaId))) return ler(falhaAoEntrar);
+  if (!(await cair(conta.valor.pessoaId))) return ler(falhaAoEntrar);
   return { estado: "fora", falha: "entre_de_novo" };
 }
+
+/** Quem tinha equipe e não tem mais entrada não saiu porque quis: o que ela fez precisa ficar. */
+async function semEntrada(falhaAoEntrar: Falha | null): Promise<Situacao> {
+  const minhas = await lerMinhas();
+  if (minhas === null) return { estado: "fora", falha: falhaAoEntrar };
+  if (!(await cair(minhas.pessoaId))) return ler(falhaAoEntrar);
+  return { estado: "fora", falha: falhaAoEntrar ?? "entre_de_novo" };
+}
+
+const cair = (dono: string) => encerrarSemPerder(() => encerrarSessao(dono));

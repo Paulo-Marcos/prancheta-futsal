@@ -14,12 +14,14 @@ import {
 } from "@/dominio/equipe/equipe";
 import { pode } from "@/dominio/equipe/papeis";
 import { sair } from "@/infraestrutura/equipe/conta";
+import { deixarEquipe } from "@/infraestrutura/equipe/lugar";
 import { Etapa } from "./Etapa";
 import { FRASES } from "./frases";
 import { equipesNoBanco, pedirComo } from "./lerMinhaEquipe";
 import { Pergunta } from "./Pergunta";
 import { QuemFica } from "./QuemFica";
 import { useEnvio, type Reler } from "./useEnvio";
+import { usePendentes } from "./usePendentes";
 
 type Props = {
   conta: Conta;
@@ -36,10 +38,34 @@ type Props = {
 /** Quem entrou e as três saídas: deste celular, da equipe e do app de vez. */
 export function FolhaDaConta(props: Props) {
   const { conta, equipes, equipe, reler, aoExcluir, aoEscolherQuemFica, aoFechar } = props;
-  const [saida, setSaida] = useState<"da equipe" | "excluir" | null>(null);
+  const [saida, setSaida] = useState<"da conta" | "da equipe" | "excluir" | null>(null);
+  const avisarDePendentes = usePendentes(equipes);
   const envio = useEnvio(reler);
   const voltar = () => setSaida(null);
 
+  if (saida === "da conta") {
+    return (
+      <Gaveta titulo="Sair da conta?" comFechar aoFechar={aoFechar}>
+        <Etapa key="da conta">
+          <Pergunta
+            textos={avisarDePendentes(equipes)}
+            falha={envio.falha}
+            confirmar={{
+              nome: envio.enviando ? "Saindo…" : "Sair mesmo assim",
+              tipo: "definitivo",
+              aoTocar: () => void envio.enviar(sair),
+            }}
+            aoVoltar={voltar}
+          />
+        </Etapa>
+      </Gaveta>
+    );
+  }
+  /** Sem isto, a leitura seguinte trataria a saída como surpresa e avisaria a pessoa dela. */
+  const deixar = (id: string) => async () => {
+    await deixarEquipe(id);
+    aoFechar();
+  };
   if (saida === "da equipe" && equipe) {
     const impede = impedimentoDeSair(equipe);
     if (impede === "passe a posse") {
@@ -58,13 +84,17 @@ export function FolhaDaConta(props: Props) {
             <Pergunta
               textos={[
                 "Para sair, a equipe precisa ser excluída, com as táticas e os treinos que estão nela. O que é só seu continua neste celular.",
+                ...avisarDePendentes([equipe]),
               ]}
               falha={envio.falha}
               confirmar={{
                 nome: envio.enviando ? "Excluindo…" : "Excluir equipe",
                 tipo: "definitivo",
                 aoTocar: () =>
-                  void envio.enviar(() => equipesNoBanco.excluirSozinho(equipe.id), aoFechar),
+                  void envio.enviar(
+                    () => equipesNoBanco.excluirSozinho(equipe.id),
+                    deixar(equipe.id),
+                  ),
               }}
               aoVoltar={voltar}
             />
@@ -81,6 +111,7 @@ export function FolhaDaConta(props: Props) {
               ...(pode(equipe.meuPapel, "convidarAtleta")
                 ? ["Os links de convite que você criou deixam de valer."]
                 : []),
+              ...avisarDePendentes([equipe]),
             ]}
             falha={envio.falha}
             confirmar={{
@@ -88,7 +119,7 @@ export function FolhaDaConta(props: Props) {
               aoTocar: () =>
                 void envio.enviar(
                   () => equipesNoBanco.remover(equipe.id, conta.pessoaId),
-                  aoFechar,
+                  deixar(equipe.id),
                 ),
             }}
             aoVoltar={voltar}
@@ -126,6 +157,7 @@ export function FolhaDaConta(props: Props) {
                     `Só tem você em ${enumerar(vaoJunto.map(({ nome }) => nome))}: ${vaoJunto.length > 1 ? "essas equipes também são apagadas, com tudo o que tem nelas" : "essa equipe também é apagada, com tudo o que tem nela"}.`,
                   ]
                 : []),
+              ...avisarDePendentes(equipes),
             ]}
             falha={envio.falha}
             confirmar={{
@@ -175,7 +207,12 @@ export function FolhaDaConta(props: Props) {
           </Texto>
         )}
         <View style={estilos.saidas}>
-          <Botao tipo="secundario" aoTocar={() => void envio.enviar(sair)}>
+          <Botao
+            tipo="secundario"
+            aoTocar={() =>
+              avisarDePendentes(equipes).length > 0 ? setSaida("da conta") : void envio.enviar(sair)
+            }
+          >
             {envio.enviando ? "Saindo…" : "Sair da conta"}
           </Botao>
           {equipe && (

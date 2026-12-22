@@ -15,7 +15,8 @@ import { cores } from "@/compartilhado/tema/tema";
 import type { ConviteVisto } from "@/dominio/equipe/convite";
 import { NOME_DO_PAPEL, PESSOAS_MAXIMAS, type Conta } from "@/dominio/equipe/equipe";
 import type { Falha } from "@/dominio/equipe/falhas";
-import { esquecerConvite, guardarEscolhida } from "@/infraestrutura/equipe/oQueFicaNoAparelho";
+import { mudarDeLugar } from "@/infraestrutura/equipe/lugar";
+import { esquecerConvite } from "@/infraestrutura/equipe/oQueFicaNoAparelho";
 import { BotaoDoGoogle } from "./BotaoDoGoogle";
 import { fraseDaEntrada, FRASES } from "./frases";
 import { criarLeituraDoConvite } from "./lerConvite";
@@ -123,7 +124,7 @@ function JaDentro({ capa, visto, conta, codigo, reler }: PropsDeDentro) {
     enviar(
       () => pedirComo(conta.pessoaId, () => equipesNoBanco.aceitarConvite(codigo)),
       async (equipeId) => {
-        await guardarEscolhida(equipeId);
+        await mudarDeLugar(equipeId);
         await irPara("/equipe");
       },
     );
