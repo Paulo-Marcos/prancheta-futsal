@@ -17,6 +17,7 @@ type Props = {
   dia?: string;
   /** Nulas enquanto são lidas. */
   taticas: readonly Tatica[] | null;
+  arquivadas?: ReadonlySet<string>;
   aoConcluir: (id: string) => void;
 };
 
@@ -35,7 +36,7 @@ export function TreinoNovo({ taticas, ...resto }: Props) {
 
 type RascunhoProps = Props & { taticas: readonly Tatica[]; agora: Agora };
 
-function Rascunho({ dia, taticas, agora, aoConcluir }: RascunhoProps) {
+function Rascunho({ dia, taticas, arquivadas, agora, aoConcluir }: RascunhoProps) {
   const { leitura } = useTreinosGuardados();
   const [rascunho] = useState(() =>
     criarTreino({ id: sortearId(), dia: ehDia(dia) ? dia : agora.dia }),
@@ -47,6 +48,7 @@ function Rascunho({ dia, taticas, agora, aoConcluir }: RascunhoProps) {
       hoje={agora.dia}
       treinos={typeof leitura === "string" ? [] : leitura.bons}
       taticas={taticas}
+      arquivadas={arquivadas}
       volta={VOLTA_AOS_TREINOS}
       aoSalvar={treinosNoAparelho.guardar}
       aoConcluir={() => aoConcluir(rascunho.id)}

@@ -5,6 +5,7 @@ import { Aviso } from "@/compartilhado/controles/Aviso";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { Gaveta, LinhaDaGaveta } from "@/compartilhado/controles/Gaveta";
 import { Icone, type NomeDeIcone } from "@/compartilhado/controles/Icone";
+import { NaoGuardou } from "@/compartilhado/controles/NaoGuardou";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
 import { useVoltarFecha } from "@/compartilhado/gravacao/useVoltarFecha";
@@ -23,7 +24,7 @@ import {
   type Treino,
 } from "@/dominio/treino/treino";
 import { descreverItem, type ItemDescrito } from "./descreverItem";
-import { CopiaParaOutroDia, NaoGuardou } from "./EscolhaDeDia";
+import { CopiaParaOutroDia } from "./EscolhaDeDia";
 import { Quadro } from "./Quadro";
 import { SeloDeCancelado } from "./SeloDeCancelado";
 import { SomaDoRoteiro } from "./SomaDoRoteiro";
@@ -327,8 +328,10 @@ function LinhaDoRoteiro({ item: descrito, para, ehEco }: LinhaProps) {
   );
   if (para === null) return <View style={estilos.item}>{conteudo}</View>;
   return (
-    <Link href={para} onPress={(evento) => ehEco() && evento.preventDefault()} asChild>
-      <Pressable style={estilos.item}>{conteudo}</Pressable>
+    <Link href={para} asChild>
+      <Pressable onPress={(evento) => ehEco() && evento.preventDefault()} style={estilos.item}>
+        {conteudo}
+      </Pressable>
     </Link>
   );
 }

@@ -6,7 +6,7 @@ import { juntarTaticas } from "@/features/exemplo/juntarTaticas";
 
 export default function RotaDeMarcar() {
   const { dia } = useLocalSearchParams<{ dia?: string }>();
-  const { leitura } = useTaticasGuardadas();
+  const { leitura, marcas } = useTaticasGuardadas();
   return (
     <>
       <Head>
@@ -15,6 +15,7 @@ export default function RotaDeMarcar() {
       <TreinoNovo
         dia={dia}
         taticas={juntarTaticas(leitura)}
+        arquivadas={marcas.arquivadas}
         aoConcluir={(id) => router.replace(`/treinos/${id}`)}
       />
     </>

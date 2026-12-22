@@ -14,7 +14,7 @@ export function TelaNaoEncontrada() {
           <Aviso
             icone="quadra"
             titulo="Esta tática não está aqui"
-            texto="Ela pode ter sido arquivada, ou o link veio incompleto."
+            texto="Ela pode ter sido apagada, ou o link veio incompleto."
             acao={{ nome: "Ver as táticas", aoTocar: () => router.replace("/") }}
           />
         </View>

@@ -99,7 +99,14 @@ export function EtapaDasTaticas(props: Props) {
           />
         ))}
         <View aria-live="polite">
-          {achadas.length === 0 && (
+          {taticas.length === 0 && (
+            <Aviso
+              icone="arquivar"
+              titulo="Todas estão arquivadas"
+              texto="Desarquive uma em Táticas para colocar no treino."
+            />
+          )}
+          {taticas.length > 0 && achadas.length === 0 && (
             <Aviso
               icone="busca"
               titulo={`Nada com “${busca.trim()}”`}

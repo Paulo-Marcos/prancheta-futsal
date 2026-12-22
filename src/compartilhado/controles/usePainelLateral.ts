@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { PanResponder, type PanResponderGestureState } from "react-native";
 import { Easing, useSharedValue, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { ECO_EM_MS } from "./useEcoDoToque";
+import { useSurdez } from "./useEcoDoToque";
 
 export const LARGURA_DO_PAINEL = 316;
 
@@ -21,7 +21,7 @@ export function usePainelLateral() {
   const [aberto, setAberto] = useState(false);
   const [arrastando, setArrastando] = useState(false);
   /** Abriu agora, por toque: o segundo toque de um toque duplo ainda pode vir. */
-  const [recemAberto, setRecemAberto] = useState(false);
+  const { surda: recemAberto, ensurdecer } = useSurdez();
   /** Quanto falta para o painel estar todo na tela, em pixels. */
   const falta = useSharedValue(LARGURA_DO_PAINEL);
 
@@ -32,14 +32,8 @@ export function usePainelLateral() {
 
   function abrirPorToque() {
     abrir();
-    setRecemAberto(true);
+    ensurdecer();
   }
-
-  useEffect(() => {
-    if (!recemAberto) return;
-    const prazo = setTimeout(() => setRecemAberto(false), ECO_EM_MS);
-    return () => clearTimeout(prazo);
-  }, [recemAberto]);
 
   function fechar() {
     falta.set(

@@ -4,6 +4,7 @@ import { procurarRecebida } from "@/dominio/link/recebida";
 import { criarTatica } from "@/dominio/tatica/criar";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { agruparTipos } from "@/dominio/tatica/tipos";
+import { criarTreino } from "@/dominio/treino/treino";
 import { faltaEspaco } from "./memoria";
 import { sortearId, taticasNoAparelho } from "./taticas";
 
@@ -170,3 +171,97 @@ function comPecaFora(): Tatica {
   const desenho = { ...variante.desenho, inicio: { ...variante.desenho.inicio, pecas } };
   return { ...boa, variantes: [{ ...variante, desenho }] };
 }
+
+describe("apagar", () => {
+  const foraDela = {
+    "prancheta:tatica:m2": JSON.stringify(tatica("m2")),
+    "prancheta:tatica:m10": JSON.stringify(tatica("m10")),
+    "prancheta:estudo:m2": "1",
+    "prancheta:arquivada:m10": "1",
+    "prancheta:tipo:rodizio": "Rodízio",
+    "prancheta:posicao": "E",
+  };
+  const chaves = async () => [...(await AsyncStorage.getAllKeys())].sort();
+  const treino = (idDaTatica: string, resto = {}) =>
+    JSON.stringify({
+      ...criarTreino({ id: "t1", dia: "2026-12-22" }),
+      foco: "Foco",
+      local: "Ginásio",
+      roteiro: [
+        {
+          id: "i1",
+          tipo: "tatica",
+          minutos: 10,
+          tatica: { id: idDaTatica, nome: "Tática" },
+          variante: { id: "variante-1", nome: "Principal" },
+        },
+      ],
+      ...resto,
+    });
+
+  beforeEach(async () => {
+    await AsyncStorage.multiSet(Object.entries(foraDela));
+    await AsyncStorage.multiSet([
+      ["prancheta:tatica:m1", JSON.stringify(tatica("m1"))],
+      ["prancheta:estudo:m1", "1"],
+      ["prancheta:arquivada:m1", "1"],
+    ]);
+  });
+
+  it("leva a tática e as marcas dela, e não toca em nenhuma outra chave", async () => {
+    await AsyncStorage.setItem("prancheta:treino:t1", treino("m2"));
+    expect(await taticasNoAparelho.apagar("m1")).toBe("apagou");
+    expect(await chaves()).toEqual([...Object.keys(foraDela), "prancheta:treino:t1"].sort());
+    for (const [chave, valor] of Object.entries(foraDela)) {
+      expect(await AsyncStorage.getItem(chave)).toBe(valor);
+    }
+  });
+
+  it.each([
+    ["está num treino", "em treino", treino("m1")],
+    ["está num treino cancelado", "em treino", treino("m1", { cancelado: true })],
+    ["há um treino danificado", "sem saber", "{quebrado"],
+    ["há um treino de um app mais novo", "sem saber", treino("m2", { versao: 99 })],
+  ])("não apaga nada quando %s", async (_, resposta, valor) => {
+    await AsyncStorage.setItem("prancheta:treino:t1", valor);
+    const antes = await chaves();
+    expect(await taticasNoAparelho.apagar("m1")).toBe(resposta);
+    expect(await chaves()).toEqual(antes);
+  });
+
+  it("não apaga nada quando não consegue ler os treinos", async () => {
+    const antes = await chaves();
+    jest.mocked(AsyncStorage.getAllKeys).mockRejectedValueOnce(new Error("bloqueado"));
+    expect(await taticasNoAparelho.apagar("m1")).toBe("sem saber");
+    expect(await chaves()).toEqual(antes);
+  });
+
+  /** O aparelho recusa tirar só esta chave. */
+  function travar(travada: string) {
+    const tirar = jest.mocked(AsyncStorage.multiRemove).getMockImplementation()!;
+    jest
+      .mocked(AsyncStorage.multiRemove)
+      .mockImplementation(async (pedidas) =>
+        pedidas.includes(travada) ? Promise.reject(new Error("bloqueado")) : tirar(pedidas),
+      );
+    return () => jest.mocked(AsyncStorage.multiRemove).mockImplementation(tirar);
+  }
+
+  it("se a tática não sai, diz que o aparelho recusou, e as marcas dela ficam", async () => {
+    const antes = await chaves();
+    const soltar = travar("prancheta:tatica:m1");
+    expect(await taticasNoAparelho.apagar("m1")).toBe("recusou");
+    soltar();
+    expect(await chaves()).toEqual(antes);
+  });
+
+  it.each(["estudo", "arquivada"])(
+    "se só a marca %s não sai, a tática foi apagada, e a outra marca também",
+    async (marca) => {
+      const soltar = travar(`prancheta:${marca}:m1`);
+      expect(await taticasNoAparelho.apagar("m1")).toBe("apagou");
+      soltar();
+      expect(await chaves()).toEqual([...Object.keys(foraDela), `prancheta:${marca}:m1`].sort());
+    },
+  );
+});

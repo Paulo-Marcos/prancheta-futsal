@@ -170,7 +170,7 @@ describe("Ver tudo e Parar", () => {
     await encostar("Ver tudo");
     await esperar(DURACAO_DO_PASSO / 2);
     await abrirOpcoes();
-    await apertar(botao(/^Editar na quadra/));
+    await apertar(botao(/^Editar$/));
     expect(tocaSozinha()).toBe(false);
     await esperar(20_000);
     expect(passoNaTela()).toBe("Passo 1 de 2");

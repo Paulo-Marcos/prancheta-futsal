@@ -42,7 +42,7 @@ describe("editar na quadra", () => {
   it("vindo do treino, abre na variante do endereço, muda só ela e volta para ela", async () => {
     await abrir("/tatica/minha?variante=variante-2&treino=t1");
     await tocar(/opções/i);
-    await tocar(/^Editar na quadra/);
+    await tocar("Editar");
     expect(await editorEm("Minha", "Na ala")).toBeOnTheScreen();
     await tocar("Passo 1");
     await fireEvent.changeText(screen.getByLabelText("O que acontece neste passo"), "Só na ala.");
@@ -60,7 +60,7 @@ describe("editar na quadra", () => {
     await act(() => router.push("/tatica/minha?variante=variante-1&treino=t1"));
     await tocar(/opções/i);
     await tocar(/^Na ala/, "radio");
-    await tocar(/^Editar na quadra/);
+    await tocar("Editar");
     expect(await editorEm("Minha", "Na ala")).toBeOnTheScreen();
     await tocar("Concluir");
     expect(endereco()).toBe("/tatica/minha?variante=variante-2&treino=t1");
@@ -73,7 +73,7 @@ describe("editar na quadra", () => {
     await abrir("/tatica/minha?treino=t1");
     await tocar(/opções/i);
     await tocar(/^Na ala/, "radio");
-    await tocar(/^Editar detalhes/);
+    await tocar("Detalhes");
     expect(endereco()).toBe("/tatica/minha/detalhes?variante=variante-2&treino=t1");
   });
 
@@ -96,7 +96,7 @@ describe("editar na quadra", () => {
 it("a cópia de uma tática de exemplo abre na variante que se via, e fica nela", async () => {
   await abrir("/tatica/escanteio-com-bloqueio?variante=bola-para-tras");
   await tocar(/opções/i);
-  await tocar(/^Editar uma cópia/);
+  await tocar("Editar cópia");
   expect(await editorEm("Escanteio com bloqueio (cópia)", "Bola para trás")).toBeOnTheScreen();
   await tocar("Concluir");
   expect(endereco()).toMatch(/^\/tatica\/[\w-]+\?variante=bola-para-tras$/);

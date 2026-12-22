@@ -8,18 +8,20 @@ import type { Tatica } from "@/dominio/tatica/tatica";
 import { EstaNaoAbriu, NadaAbriu } from "./AvisoDeLeitura";
 import { useTaticasGuardadas } from "./useTaticasGuardadas";
 
-type Tipos = Pick<ReturnType<typeof useTaticasGuardadas>, "grupos" | "criarTipo">;
+type Resto = Omit<ReturnType<typeof useTaticasGuardadas>, "leitura" | "tentarDeNovo">;
 
 type Props = {
   id: string;
-  children: (tatica: Tatica, tipos: Tipos) => ReactNode;
+  /** Não troca por baixo a que a pessoa está editando. */
+  emEdicao?: boolean;
+  children: (tatica: Tatica, resto: Resto) => ReactNode;
   /** Aparece quando não há tática da pessoa com este id. */
   senao: ReactNode;
 };
 
 /** Abre uma tática guardada pela pessoa, ou diz por que não abriu. */
-export function TaticaPropria({ id, children, senao }: Props) {
-  const { leitura, grupos, criarTipo, tentarDeNovo } = useTaticasGuardadas();
+export function TaticaPropria({ id, emEdicao, children, senao }: Props) {
+  const { leitura, tentarDeNovo, ...resto } = useTaticasGuardadas({ emEdicao });
   if (leitura === "lendo")
     return (
       <Recado>
@@ -33,7 +35,7 @@ export function TaticaPropria({ id, children, senao }: Props) {
       </Recado>
     );
   const tatica = leitura.taticas.find((guardada) => guardada.id === id);
-  if (tatica) return children(tatica, { grupos, criarTipo });
+  if (tatica) return children(tatica, resto);
   const futura = leitura.futuras.includes(id);
   if (!futura && !leitura.danificadas.includes(id)) return senao;
   return (

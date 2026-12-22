@@ -32,7 +32,7 @@ it("a lista leva a Criar tática pelo mais", async () => {
 it("o filtro traz os tipos que a pessoa criou", async () => {
   const propria: Tatica = { ...TATICA, id: "ca", nome: "Três contra dois", tipo: "Quadrante" };
   await render(<TelaDeTaticas taticas={[TATICA, propria]} />);
-  await tocar("Filtrar por tipo");
+  await tocar("Filtrar");
   await esperarOPainelOuvir();
   await pessoa.press(screen.getByRole("radio", { name: "Quadrante, 1 tática" }));
   expect(screen.getByText("Três contra dois")).toBeOnTheScreen();
@@ -43,8 +43,8 @@ it("da tática de exemplo se edita uma cópia", async () => {
   await render(<TelaDaTatica tatica={TATICA} />);
   await tocar(/^Opções/);
   await esperarOPainelOuvir();
-  expect(screen.queryByRole("button", { name: /^Editar (na quadra|detalhes)/ })).toBeNull();
-  await tocar(/^Editar uma cópia/);
+  expect(screen.queryByRole("button", { name: /^(Editar|Detalhes)$/ })).toBeNull();
+  await tocar("Editar cópia");
   expect(router.push).toHaveBeenLastCalledWith({
     pathname: "/criar/quadra",
     params: { copiar: "paralela" },
@@ -53,13 +53,13 @@ it("da tática de exemplo se edita uma cópia", async () => {
 });
 
 it.each([
-  [/^Editar na quadra/, "/tatica/paralela/editar"],
-  [/^Editar detalhes/, "/tatica/paralela/detalhes"],
+  ["Editar", "/tatica/paralela/editar"],
+  ["Detalhes", "/tatica/paralela/detalhes"],
 ])("na tática da pessoa, %s abre a tela e fecha as opções", async (nome, destino) => {
   await render(<TelaDaTatica tatica={TATICA} editavel />);
   await tocar(/^Opções/);
   await esperarOPainelOuvir();
-  expect(screen.queryByRole("button", { name: /^Editar uma cópia/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Editar cópia" })).toBeNull();
   await tocar(nome);
   expect(router.push).toHaveBeenLastCalledWith(destino);
   expect(screen.queryByRole("button", { name: nome })).toBeNull();

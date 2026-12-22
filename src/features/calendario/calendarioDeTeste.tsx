@@ -20,17 +20,16 @@ export const saida = { segura: false, tentar: jest.fn(), repetir: jest.fn() };
 type Alvo = { props: Record<string, unknown> };
 type LinkProps = {
   href: unknown;
-  onPress?: (evento: { preventDefault: () => void }) => void;
-  children: ReactElement<{ onPress?: () => void }>;
+  children: ReactElement<{ onPress?: (evento: { preventDefault: () => void }) => void }>;
 };
 
 /** O bastante do expo-router. Usado em `jest.mock`. */
 export const simularRotas = () => ({
-  Link: ({ href, onPress, children }: LinkProps) =>
+  Link: ({ href, children }: LinkProps) =>
     cloneElement(children, {
       onPress() {
         const evento = { impedido: false, preventDefault: () => void (evento.impedido = true) };
-        onPress?.(evento);
+        children.props.onPress?.(evento);
         if (!evento.impedido) rotas.navegar(href);
       },
     }),

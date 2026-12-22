@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { Gaveta } from "@/compartilhado/controles/Gaveta";
+import { NaoGuardou } from "@/compartilhado/controles/NaoGuardou";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
 import { cores } from "@/compartilhado/tema/tema";
@@ -86,15 +87,5 @@ export function CopiaParaOutroDia({ dia, hoje, treinos, aoCopiar, aoFechar }: Co
         </Botao>
       )}
     </Gaveta>
-  );
-}
-
-/** Por que o aparelho não guardou, se não guardou. */
-export function NaoGuardou({ falha }: { falha: string | null }) {
-  if (falha === null) return null;
-  return (
-    <Texto role="alert" tamanho={14} peso={600} cor={cores.erro}>
-      {falha}
-    </Texto>
   );
 }
