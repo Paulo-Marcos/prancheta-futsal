@@ -14,7 +14,7 @@ Só se apaga a tática da pessoa que nenhum treino usa, nem cancelado. Se algum 
 só se arquiva. Apagar tira a tática primeiro e as marcas dela depois: uma marca que sobre sozinha não aparece em
 lugar nenhum.
 
-O banco desta tabela é o desenhado para depois: ainda está numa branch, e não na main.
+O banco desta tabela está em [supabase/](../../supabase/README.md) e ainda não foi aplicado em nenhum projeto.
 
 **Por quê.**
 
@@ -29,8 +29,7 @@ O banco desta tabela é o desenhado para depois: ainda está numa branch, e não
 - Uma edição aberta em outra aba, se for salva depois, traz de volta a tática apagada.
 - Treino em rascunho em outra aba, ainda não salvo, não conta como uso. Se for salvo depois, a tática apagada
   aparece no roteiro como "Indisponível".
-- O banco desenhado não deixa ninguém apagar tática. Apagar vai pedir uma política nova, só para dono e editor, e que a
-  tática não esteja em roteiro nenhum, conferido lá e não na tela.
+- No banco, só dono e editor apagam, por `apagar_tatica`, e é ele que confere se a tática está em algum roteiro.
 - Arquivar passa a valer para a equipe toda, e não só para quem arquivou.
 - Quando houver login, cada chave vira uma gravação no banco para quem entrou. O id de exemplo não é de nenhuma
   equipe: a marca dele só sobe se o exemplo virar tática dela.
