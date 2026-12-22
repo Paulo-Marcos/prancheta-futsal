@@ -168,10 +168,10 @@ describe("escolher a peça", () => {
     await tocar("Passo 1");
     const ferramentas = () => [botao("Dar a bola"), chave("Curvar"), chave("Bloquear")];
     for (const ferramenta of ferramentas()) expect(ferramenta).toBeDisabled();
-    expect(screen.getByText("Toque em uma peça para usar as ferramentas.")).toBeOnTheScreen();
+    expect(screen.getByText("Arraste uma peça ou toque nela para escolher.")).toBeOnTheScreen();
     await tocarNaPeca([16, 14]);
     for (const ferramenta of ferramentas()) expect(ferramenta).toBeEnabled();
-    expect(screen.queryByText(/^Toque em uma peça/)).not.toBeOnTheScreen();
+    expect(screen.queryByText(/^Arraste uma peça/)).not.toBeOnTheScreen();
   });
 
   it("no início, o toque dá a bola ao atleta, mas não ao marcador", async () => {
@@ -394,7 +394,8 @@ it("a variante nasce do passo aberto, e o topo troca entre elas", async () => {
   expect(screen.queryByRole("button", { name: /^Passo 2/ })).toBeNull();
   await arrastar([4, 10], [8, 8]);
   await tocar(/Trocar$/);
-  await tocar(/^Principal/);
+  expect(botao("Fundo, aberta. Quando a ala fecha.")).toBeOnTheScreen();
+  await tocar("Principal");
   await tocar("Passo 1");
   conferirLugar("E", [4, 10]);
 
@@ -674,6 +675,8 @@ describe("teclado", () => {
     await teclar(botao(/^Fixo/), "Enter");
     conferirLugar("bola", [10.8, 16.3]);
     await tocar("Dar a bola");
+    expect(["F", "D", "P", "E"].map(aneis)).toEqual([0, 0, 0, 0]);
+    expect(screen.getByText("Mova a mira com as setas e confirme com Enter.")).toBeOnTheScreen();
     await teclar(screen.getByRole("slider"), ...Array(5).fill("ArrowUp"), "Enter");
     conferirLugar("bola", [10.8, 13.8]);
     await tocar("Dar a bola");

@@ -73,7 +73,8 @@ export function QuadraDoEditor(props: Props) {
   }
 
   function temAnel(peca: Peca): boolean {
-    if (modo === "bola") return peca !== quemPassa && !ehAdversario(peca);
+    // Pelo teclado quem aponta é a mira.
+    if (modo === "bola") return !peloTeclado && peca !== quemPassa && !ehAdversario(peca);
     return peca === escolhida;
   }
 

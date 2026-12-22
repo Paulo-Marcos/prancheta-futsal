@@ -20,7 +20,7 @@ export function PainelDoPasso({ passo, gestos, peloTeclado, botaoCurvar }: Props
   const orientacao = aviso ?? orientar();
 
   function orientar(): string | null {
-    if (!escolhida) return "Toque em uma peça para usar as ferramentas.";
+    if (!escolhida) return "Arraste uma peça ou toque nela para escolher.";
     if (!peloTeclado) return null;
     return modo === "curvar" ? "As setas movem a curva. Enter confirma." : "As setas movem a peça.";
   }
@@ -37,17 +37,17 @@ export function PainelDoPasso({ passo, gestos, peloTeclado, botaoCurvar }: Props
         botaoCurvar={botaoCurvar}
         comFoco={peloTeclado && veioDaBola}
       />
+      {orientacao !== null && (
+        <Texto aria-live="polite" cor={cores.suave}>
+          {orientacao}
+        </Texto>
+      )}
       <CampoDeTexto
         rotulo="O que acontece neste passo"
         value={passo?.texto ?? ""}
         onChangeText={gestos.escrever}
         maxLength={200}
       />
-      {orientacao !== null && (
-        <Texto aria-live="polite" tamanho={14} cor={cores.suave}>
-          {orientacao}
-        </Texto>
-      )}
     </>
   );
 }

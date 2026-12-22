@@ -11,7 +11,7 @@ export function PainelDaBola({ peloTeclado, aoCancelar }: Props) {
         titulo="Quem recebe?"
         texto={
           peloTeclado
-            ? "Tab escolhe um atleta. As setas movem a mira para lançar no espaço. Enter confirma."
+            ? "Mova a mira com as setas e confirme com Enter."
             : "Toque em um atleta, ou em um ponto da quadra para lançar no espaço."
         }
       />

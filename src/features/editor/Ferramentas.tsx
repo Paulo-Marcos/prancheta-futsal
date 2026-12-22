@@ -84,7 +84,7 @@ function Ferramenta({
   const proprio = useRef<ComponentRef<typeof View>>(null);
   const botao = ref ?? proprio;
   useFocoAoAbrir(botao, comFoco);
-  const cor = desativada ? cores.contorno : ligada ? cores.marinho : cores.tinta;
+  const cor = desativada ? cores.suave : ligada ? cores.marinho : cores.tinta;
   return (
     <Pressable
       ref={botao}
@@ -94,7 +94,7 @@ function Ferramenta({
       disabled={desativada}
       onPress={aoTocar}
       onKeyDown={ligada === undefined || desativada ? undefined : alternarComEspaco(aoTocar)}
-      style={[estilos.ferramenta, ligada && estilos.ligada]}
+      style={[estilos.ferramenta, ligada && estilos.ligada, desativada && estilos.desativada]}
     >
       <Icone nome={icone} tamanho={22} cor={cor} />
       <Texto tamanho={13} peso={600} cor={cor} numberOfLines={1}>
@@ -115,7 +115,8 @@ const estilos = StyleSheet.create({
     backgroundColor: cores.cartao,
     alignItems: "center",
     justifyContent: "center",
-    gap: 2,
+    gap: 4,
   },
+  desativada: { backgroundColor: cores.fundo },
   ligada: { borderColor: cores.azul, backgroundColor: cores.azulClaro },
 });

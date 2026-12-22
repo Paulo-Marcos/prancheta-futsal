@@ -1,8 +1,11 @@
 import { useState } from "react";
-import { View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { CampoDeTexto } from "@/compartilhado/controles/CampoDeTexto";
 import { Gaveta, LinhaDaGaveta, ParDeBotoes } from "@/compartilhado/controles/Gaveta";
+import { Icone } from "@/compartilhado/controles/Icone";
+import { Texto } from "@/compartilhado/controles/Texto";
+import { cores } from "@/compartilhado/tema/tema";
 import type { Variante } from "@/dominio/jogada/jogada";
 
 type OpcoesProps = {
@@ -102,13 +105,12 @@ export function TrocaDeVariante({ variantes, aberta, aoEscolher, aoFechar }: Tro
   return (
     <Gaveta titulo="Variantes" aoFechar={aoFechar}>
       <View>
-        {variantes.map(({ id, nome, quandoUsar }) => (
-          <LinhaDaGaveta
-            key={id}
-            icone={id === aberta ? "certo" : "ramo"}
-            nome={nome}
-            apoio={id === aberta ? "Aberta agora" : quandoUsar || undefined}
-            aoTocar={() => aoEscolher(id)}
+        {variantes.map((variante) => (
+          <LinhaDeVariante
+            key={variante.id}
+            variante={variante}
+            aberta={variante.id === aberta}
+            aoTocar={() => aoEscolher(variante.id)}
           />
         ))}
       </View>
@@ -118,3 +120,46 @@ export function TrocaDeVariante({ variantes, aberta, aoEscolher, aoFechar }: Tro
     </Gaveta>
   );
 }
+
+type LinhaProps = { variante: Variante; aberta: boolean; aoTocar: () => void };
+
+function LinhaDeVariante({ variante: { nome, quandoUsar }, aberta, aoTocar }: LinhaProps) {
+  const rotulo = aberta ? `${nome}, aberta` : nome;
+  return (
+    <Pressable
+      role="button"
+      aria-label={quandoUsar ? `${rotulo}. ${quandoUsar}` : rotulo}
+      onPress={aoTocar}
+      style={({ pressed }) => [estilos.variante, pressed && estilos.pressionada]}
+    >
+      <View style={estilos.marca}>
+        {aberta && <Icone nome="certo" cor={cores.azul} espessura={3} />}
+      </View>
+      <View style={estilos.nomes}>
+        <Texto tamanho={16} peso={700}>
+          {nome}
+        </Texto>
+        {quandoUsar !== "" && (
+          <Texto tamanho={14} cor={cores.suave}>
+            {quandoUsar}
+          </Texto>
+        )}
+      </View>
+    </Pressable>
+  );
+}
+
+const estilos = StyleSheet.create({
+  variante: {
+    minHeight: 68,
+    paddingVertical: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderTopWidth: 1,
+    borderTopColor: cores.linha,
+  },
+  pressionada: { opacity: 0.6 },
+  marca: { width: 24, height: 24 },
+  nomes: { flex: 1 },
+});
