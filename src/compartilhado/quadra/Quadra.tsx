@@ -24,8 +24,6 @@ type Props = {
   rotulo: string;
   comSetas?: boolean;
   marca?: Marca | null;
-  /** Em tela baixa a quadra encolhe até aqui, e o entorno preenche os lados. */
-  alturaMaxima?: number;
   /** Presente quando a quadra espera uma resposta. */
   toque?: Toque;
 };
@@ -35,17 +33,7 @@ type Props = {
  * para a bola nunca sumir e a seta nunca cobrir uma letra.
  */
 export function Quadra(props: Props) {
-  const {
-    desenho,
-    passo,
-    tempo,
-    voce,
-    rotulo,
-    comSetas = true,
-    marca,
-    alturaMaxima,
-    toque,
-  } = props;
+  const { desenho, passo, tempo, voce, rotulo, comSetas = true, marca, toque } = props;
   const camadas = useMemo(() => camadasDe(desenho), [desenho]);
   const desenharEm = (pixelsPorMetro: number) => {
     const peca = ({ id, amostras }: Camada) => (
@@ -73,7 +61,7 @@ export function Quadra(props: Props) {
   };
 
   return (
-    <MolduraDaQuadra alturaMaxima={alturaMaxima}>
+    <MolduraDaQuadra>
       {({ largura, pixelsPorMetro }) => (
         <>
           <View accessible role="img" aria-label={rotulo} style={StyleSheet.absoluteFill}>

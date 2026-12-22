@@ -21,6 +21,9 @@ const TRACOS = {
   lixeira: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
   copiar: "M8 8h12v12H8zM16 8V4H4v12h4",
   linhas: "M4 7h16M4 12h16M4 17h10",
+  lapis: "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3",
+  filtro:
+    "M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
   alerta: "M12 4l9 16H3zM12 10v4M12 17v.01",
 } as const;
 export type NomeDeIcone = keyof typeof TRACOS;

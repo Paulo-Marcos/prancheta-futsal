@@ -34,7 +34,6 @@ type Props = {
   passo: number;
   modo: Modo;
   escolhida: Peca | null;
-  alturaMaxima?: number;
   /** Encostou numa peça sem arrastar, ou na quadra vazia. */
   aoTocar: (peca: Peca | null) => void;
   aoMover: (peca: Peca, ponto: Ponto, peloTeclado: boolean) => void;
@@ -53,7 +52,7 @@ type Lugar = [Peca, Ponto];
  * leva uma peça, só o transform dela muda.
  */
 export function QuadraDoEditor(props: Props) {
-  const { desenho, passo, modo, escolhida, alturaMaxima, peloTeclado } = props;
+  const { desenho, passo, modo, escolhida, peloTeclado } = props;
   const { aoTocar, aoMover, aoCurvar, aoDarABola, aoTerminarCurva } = props;
   const arrasto: Arrasto = useSharedValue<EmArrasto | null>(null);
   // Muda junto com o desenho. Apagar o arrasto à parte faria a peça piscar no lugar antigo.
@@ -144,7 +143,7 @@ export function QuadraDoEditor(props: Props) {
   }
 
   return (
-    <MolduraDaQuadra alturaMaxima={alturaMaxima}>
+    <MolduraDaQuadra>
       {({ largura, pixelsPorMetro }) => {
         const raio = Math.max(RAIO_DA_PECA, alturas.toque / 2 / pixelsPorMetro);
         return (

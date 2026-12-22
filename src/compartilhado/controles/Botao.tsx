@@ -70,7 +70,7 @@ export function BotaoDeIcone(props: BotaoDeIconeProps) {
         pressed && estilos.pressionado,
       ]}
     >
-      <Icone nome={icone} cor={desativado ? cores.apagado : cores.azul} espessura={espessura} />
+      <Icone nome={icone} cor={desativado ? cores.contorno : cores.azul} espessura={espessura} />
     </Pressable>
   );
 }

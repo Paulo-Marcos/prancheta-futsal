@@ -1,36 +1,61 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import { NOME_DA_POSICAO, POSICOES, type Posicao } from "@/dominio/jogada/jogada";
-import { alturas, cores } from "../tema/tema";
+import { cores } from "../tema/tema";
 import { Texto } from "./Texto";
 import { useOpcoesPorTeclado } from "./useOpcoesPorTeclado";
 
 type Props = { escolhida: Posicao | null; aoEscolher: (posicao: Posicao) => void };
 
+/** Como cabe embaixo da letra. O leitor de tela ouve o nome inteiro. */
+const NOME_CURTO: Record<Posicao, string> = {
+  F: "Fixo",
+  D: "Ala dir.",
+  E: "Ala esq.",
+  P: "Pivô",
+};
+
 /** "Eu sou": o amarelo daqui é o mesmo da sua peça na quadra. */
 export function SeletorDePosicao({ escolhida, aoEscolher }: Props) {
   const opcao = useOpcoesPorTeclado({ valores: POSICOES, escolhido: escolhida, aoEscolher });
   return (
-    <View style={estilos.linha}>
-      <Texto peso={700}>Eu sou</Texto>
-      <View role="radiogroup" aria-label="Eu sou" style={estilos.opcoes}>
-        {POSICOES.map((posicao, i) => {
-          const marcada = posicao === escolhida;
-          return (
-            <Pressable
-              key={posicao}
-              {...opcao(i)}
-              role="radio"
-              aria-checked={marcada}
-              aria-label={comMaiuscula(NOME_DA_POSICAO[posicao])}
-              style={[estilos.posicao, marcada && estilos.marcada]}
-            >
-              <Texto tamanho={17} peso={800}>
-                {posicao}
-              </Texto>
-            </Pressable>
-          );
-        })}
-      </View>
+    <View role="radiogroup" aria-label="Eu sou" style={estilos.opcoes}>
+      {POSICOES.map((posicao, i) => {
+        const marcada = posicao === escolhida;
+        return (
+          <Pressable
+            key={posicao}
+            {...opcao(i)}
+            role="radio"
+            aria-checked={marcada}
+            aria-label={comMaiuscula(NOME_DA_POSICAO[posicao])}
+            style={estilos.opcao}
+          >
+            <Letra posicao={posicao} tamanho={46} marcada={marcada} />
+            <Texto tamanho={13} peso={marcada ? 700 : 500}>
+              {NOME_CURTO[posicao]}
+            </Texto>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+type LetraProps = { posicao: Posicao | null; tamanho: number; marcada: boolean };
+
+/** A posição num disco, como a peça. Vazio enquanto o app lê qual é a sua. */
+export function Letra({ posicao, tamanho, marcada }: LetraProps) {
+  return (
+    <View
+      style={[
+        estilos.letra,
+        { width: tamanho, height: tamanho, borderRadius: tamanho / 2 },
+        marcada && estilos.marcada,
+      ]}
+    >
+      <Texto tamanho={tamanho > 40 ? 17 : 15} peso={800}>
+        {posicao}
+      </Texto>
     </View>
   );
 }
@@ -40,12 +65,9 @@ function comMaiuscula(texto: string): string {
 }
 
 const estilos = StyleSheet.create({
-  linha: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  opcoes: { flexDirection: "row", gap: 8 },
-  posicao: {
-    width: alturas.toque,
-    height: alturas.toque,
-    borderRadius: alturas.toque / 2,
+  opcoes: { flexDirection: "row", gap: 4 },
+  opcao: { flex: 1, minHeight: 72, alignItems: "center", gap: 6 },
+  letra: {
     borderWidth: 2,
     borderColor: cores.apagado,
     backgroundColor: cores.cartao,

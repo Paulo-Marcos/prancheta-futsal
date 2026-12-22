@@ -2,58 +2,51 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { BarrasDePasso } from "@/compartilhado/controles/BarrasDePasso";
 import { Botao } from "@/compartilhado/controles/Botao";
-import { SeletorDePosicao } from "@/compartilhado/controles/SeletorDePosicao";
+import { Painel } from "@/compartilhado/controles/Painel";
 import { Texto } from "@/compartilhado/controles/Texto";
-import { encaixarQuadra, type Area } from "@/compartilhado/quadra/enquadramento";
+import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
+import { usePeloTeclado } from "@/compartilhado/controles/usePeloTeclado";
 import type { Marca } from "@/compartilhado/quadra/MarcaDoToque";
 import { Quadra } from "@/compartilhado/quadra/Quadra";
 import { cores } from "@/compartilhado/tema/tema";
-import {
-  NOME_DA_POSICAO,
-  type Desenho,
-  type Posicao,
-  type Variante,
-} from "@/dominio/jogada/jogada";
+import { NOME_DA_POSICAO, type Desenho, type Posicao } from "@/dominio/jogada/jogada";
 import { quadroApos } from "@/dominio/jogada/quadro";
 import { conferirToque, type Resposta } from "@/dominio/jogada/treinarPosicao";
 import type { Ponto } from "@/dominio/quadra/medidas";
-import { Painel, PAINEL_ESSENCIAL, PAINEL_DO_RESULTADO } from "@/compartilhado/controles/Painel";
+import { Opcoes, type PropsDasOpcoes } from "./Opcoes";
 import { PassosRespondidos, TituloDoResultado } from "./Resultado";
 import { Selo } from "./Selo";
-import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
+import { SemPassos } from "./SemPassos";
+import { LUGAR_DO_TEXTO, TextoDoPasso } from "./TextoDoPasso";
 import { useReproducao } from "./useReproducao";
 
-type Props = {
-  variante: Variante;
+type Props = PropsDasOpcoes & {
   posicao: Posicao;
-  aoEscolherPosicao: (posicao: Posicao) => void;
+  /** Quem veio pelo teclado segue da mira na quadra. */
+  comFoco: boolean;
   /** Leva ao passo em Aprender, com o foco junto se a pessoa usa o teclado. */
   aoRever: (passo: number, peloTeclado: boolean) => void;
-  area: Area | null;
 };
 
 type Tentativa = { toque: Ponto; semToque: boolean; resposta: Resposta };
 
 /** O atleta diz para onde vai antes de ver: lembrar fixa mais do que assistir. */
-export function Treinar({ variante, posicao, aoEscolherPosicao, aoRever, area }: Props) {
-  const { desenho } = variante;
+export function Treinar({ comFoco, aoRever, ...opcoes }: Props) {
+  const { posicao } = opcoes;
+  const { desenho } = opcoes.variante;
   const total = desenho.passos.length;
   const [respostas, setRespostas] = useState<boolean[]>([]);
   const [tentativa, setTentativa] = useState<Tentativa | null>(null);
   const [mirando, setMirando] = useState(false);
   // Quem responde pelo teclado leva o foco junto: da quadra para Continuar e de volta.
-  const [peloTeclado, setPeloTeclado] = useState(false);
+  const { peloTeclado, largarTeclado, ouvir } = usePeloTeclado(comFoco);
   const { passo, tempo, irPara, mostrarPasso } = useReproducao(total);
-  const { marcarMudanca, ehEco } = useEcoDoToque();
+  const { marcarMudanca, ehEco } = useEcoDoToque(true);
 
   const feitos = tentativa ? respostas.length - 1 : respostas.length;
   const vendo = passo > feitos;
   const acabou = feitos === total;
   const lugar = quadroApos(desenho, feitos).pecas[posicao];
-  const { alturaMaxima, encolheu } = encaixarQuadra(
-    area,
-    acabou ? PAINEL_DO_RESULTADO : PAINEL_ESSENCIAL,
-  );
 
   function responder(toque: Ponto, semToque = false) {
     if (ehEco()) return;
@@ -83,29 +76,19 @@ export function Treinar({ variante, posicao, aoEscolherPosicao, aoRever, area }:
     marcarMudanca();
   }
 
-  function trocarDePosicao(nova: Posicao) {
-    if (ehEco()) return;
+  /** Outra posição ou outra variante é outro treino. */
+  function trocar(escolher: () => void) {
     voltarAoInicio();
-    // Só ao sair do resultado, e pelo dedo, um botão novo nasce embaixo dele. Nos outros casos, a
-    // próxima escolha pode vir logo: quem usa as setas aperta uma atrás da outra.
-    if (acabou && !peloTeclado) marcarMudanca();
-    // A quadra que nasce agora não pode tirar o foco da posição recém-escolhida.
-    setPeloTeclado(false);
-    aoEscolherPosicao(nova);
+    // A quadra que nasce agora não pode tirar o foco de dentro do painel de opções.
+    largarTeclado();
+    escolher();
   }
 
   const marca = tentativa && marcaDe(desenho, feitos + 1, posicao, tentativa);
   const quemSou = `Você é ${posicao}, ${NOME_DA_POSICAO[posicao]}.`;
 
   return (
-    <View
-      style={estilos.tela}
-      onKeyDownCapture={() => setPeloTeclado(true)}
-      onStartShouldSetResponderCapture={() => {
-        setPeloTeclado(false);
-        return false;
-      }}
-    >
+    <View style={estilos.tela} {...ouvir}>
       <Quadra
         desenho={desenho}
         passo={passo}
@@ -114,7 +97,6 @@ export function Treinar({ variante, posicao, aoEscolherPosicao, aoRever, area }:
         comSetas={vendo}
         marca={marca}
         rotulo={tentativa ? `${quemSou} ${descreverMarca(marca)}` : quemSou}
-        alturaMaxima={alturaMaxima}
         toque={
           tentativa || acabou || !lugar
             ? undefined
@@ -126,20 +108,38 @@ export function Treinar({ variante, posicao, aoEscolherPosicao, aoRever, area }:
               }
         }
       />
-      <Painel style={encolheu ? estilos.painelBaixo : estilos.painel}>
+      <Painel>
         {!acabou && <BarrasDePasso total={total} feitos={respostas.length} />}
-        <View aria-live="polite">
-          {acabou ? (
-            <TituloDoResultado respostas={respostas} />
-          ) : tentativa ? (
-            <View style={{ gap: encolheu ? 8 : 10 }}>
-              <Selo resposta={tentativa.resposta} />
-              <Texto tamanho={encolheu ? 17 : 18} peso={600}>
-                {desenho.passos[feitos]?.texto}
-              </Texto>
-            </View>
+        <View style={estilos.linha}>
+          {total === 0 ? (
+            <SemPassos
+              titulo="Ainda não há o que treinar"
+              texto="Esta variante só tem a posição inicial."
+            />
           ) : (
-            <Pergunta mirando={mirando} />
+            <View
+              aria-live="polite"
+              testID="lugar-do-texto"
+              style={[estilos.fala, !acabou && estilos.doPasso]}
+            >
+              {acabou ? (
+                <TituloDoResultado respostas={respostas} />
+              ) : tentativa ? (
+                <View style={estilos.resposta}>
+                  <Selo resposta={tentativa.resposta} />
+                  <TextoDoPasso>{desenho.passos[feitos]!.texto}</TextoDoPasso>
+                </View>
+              ) : (
+                <Pergunta passo={`Passo ${feitos + 1} de ${total}`} mirando={mirando} />
+              )}
+            </View>
+          )}
+          {!tentativa && (
+            <Opcoes
+              {...opcoes}
+              aoEscolherPosicao={(nova) => trocar(() => opcoes.aoEscolherPosicao(nova))}
+              aoEscolherVariante={(id) => trocar(() => opcoes.aoEscolherVariante(id))}
+            />
           )}
         </View>
         {tentativa ? (
@@ -155,41 +155,37 @@ export function Treinar({ variante, posicao, aoEscolherPosicao, aoRever, area }:
               {feitos + 1 === total ? "Ver resultado" : "Continuar"}
             </Botao>
           </View>
+        ) : !acabou ? (
+          <Botao tipo="secundario" aoTocar={() => lugar && responder(lugar, true)}>
+            Fico parado
+          </Botao>
         ) : (
-          <>
-            {acabou ? (
+          total > 0 && (
+            <>
               <PassosRespondidos
                 respostas={respostas}
                 aoRever={(escolhido) => !ehEco() && aoRever(escolhido, peloTeclado)}
                 comFoco={peloTeclado}
               />
-            ) : (
-              <Botao
-                tipo="secundario"
-                aoTocar={() => lugar && responder(lugar, true)}
-                style={estilos.parado}
-              >
-                Fico parado
-              </Botao>
-            )}
-            <View style={estilos.rodape}>
-              <SeletorDePosicao escolhida={posicao} aoEscolher={trocarDePosicao} />
-            </View>
-            {acabou && <Botao aoTocar={recomecar}>Treinar de novo</Botao>}
-          </>
+              <Botao aoTocar={recomecar}>Treinar de novo</Botao>
+            </>
+          )
         )}
       </Painel>
     </View>
   );
 }
 
-function Pergunta({ mirando }: { mirando: boolean }) {
+function Pergunta({ passo, mirando }: { passo: string; mirando: boolean }) {
   return (
     <>
-      <Texto role="heading" aria-level={2} tamanho={24} peso={800} style={estilos.titulo}>
-        Para onde você vai agora?
+      <Texto tamanho={14} peso={700} cor={cores.suave}>
+        {passo}
       </Texto>
-      <Texto tamanho={16} cor={cores.suave} style={estilos.apoio}>
+      <Texto role="heading" aria-level={2} tamanho={22} peso={800} style={estilos.titulo}>
+        Para onde você vai?
+      </Texto>
+      <Texto cor={cores.suave} style={estilos.apoio}>
         {mirando ? "Mova a mira com as setas e confirme com Enter." : "Toque no ponto da quadra."}
       </Texto>
     </>
@@ -217,12 +213,12 @@ function descreverMarca(marca: Marca | null): string {
 
 const estilos = StyleSheet.create({
   tela: { flexGrow: 1 },
-  painel: { gap: 16 },
-  painelBaixo: { gap: 12 },
+  linha: { flexDirection: "row", gap: 12 },
+  fala: { flex: 1 },
+  doPasso: { height: LUGAR_DO_TEXTO },
+  resposta: { flex: 1, gap: 6 },
   titulo: { letterSpacing: -0.3 },
-  apoio: { marginTop: 6 },
-  parado: { alignSelf: "flex-start", paddingHorizontal: 20 },
-  botoes: { flexDirection: "row", gap: 10, marginTop: "auto" },
+  apoio: { marginTop: 2 },
+  botoes: { flexDirection: "row", gap: 10 },
   botao: { flex: 1 },
-  rodape: { marginTop: "auto" },
 });

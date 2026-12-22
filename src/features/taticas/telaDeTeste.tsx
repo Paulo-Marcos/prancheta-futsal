@@ -8,11 +8,11 @@ import { TelaDaTatica } from "./TelaDaTatica";
 /** Ajudantes de quem testa a tela inteira, como a pessoa a usa. Pedem relógio falso. */
 const pessoa = () => userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
 
-export const botao = (name: string) => screen.getByRole("button", { name });
-export const opcao = (name: string) => screen.getByRole("radio", { name });
+export const botao = (name: string | RegExp) => screen.getByRole("button", { name });
+export const opcao = (name: string | RegExp) => screen.getByRole("radio", { name });
 export const apertar = (alvo: Parameters<ReturnType<typeof pessoa>["press"]>[0]) =>
   pessoa().press(alvo);
-export const tocar = (name: string) => apertar(botao(name));
+export const tocar = (name: string | RegExp) => apertar(botao(name));
 
 /** Aperta uma tecla no elemento, como quem não usa o dedo. A tela percebe que é teclado. */
 export async function teclar(alvo: Parameters<typeof fireEvent>[0], key: string) {
@@ -41,8 +41,8 @@ export async function esperar(ms: number) {
 export const respirar = () => esperar(500);
 export const verAnimacao = () => esperar(DURACAO_DO_PASSO + 100);
 
-export async function abrir(tatica = TATICA) {
-  await render(<TelaDaTatica tatica={tatica} />);
+export async function abrir(tatica = TATICA, editavel = false) {
+  await render(<TelaDaTatica tatica={tatica} editavel={editavel} />);
   await medirQuadra();
 }
 
@@ -52,15 +52,24 @@ export async function abrirTreino() {
 }
 
 export async function irParaTreinar() {
-  await apertar(screen.getByRole("tab", { name: "Treinar" }));
+  await tocar("Treinar");
   await medirQuadra();
+  await respirar();
 }
 
-/** Mede a parte rolável da tela, que decide se a quadra encolhe. */
-export async function medirConteudo(width: number, height: number) {
-  await fireEvent(screen.getByTestId("conteudo"), "layout", {
-    nativeEvent: { layout: { x: 0, y: 0, width, height } },
-  });
+export async function abrirOpcoes() {
+  await tocar(/^Abrir opções/);
+  await respirar();
+}
+export async function fecharOpcoes() {
+  await tocar("Fechar");
+  await respirar();
+}
+/** Escolhe uma posição ou uma variante no painel lateral e volta à tela. */
+export async function escolher(...nomes: (string | RegExp)[]) {
+  await abrirOpcoes();
+  for (const nome of nomes) await apertar(opcao(nome));
+  await fecharOpcoes();
 }
 
 /** 22,4 m de quadra em 224 px: 10 px por metro. */

@@ -34,12 +34,15 @@ export default function Casca({ children }: PropsWithChildren) {
 }
 
 /**
+ * A altura é a que está à vista: com a barra do navegador na tela, 100% pode passar dela.
+ *
  * O anel de foco do desenho: escuro no claro, branco no topo, no convite e na quadra.
  * Nos dois últimos fica por dentro, porque a borda deles encosta no claro. Peça não tem borda: nela
  * o anel fica por fora.
  * O navegador só o mostra para quem usa teclado.
  */
 const ESTILO = `
+html, body, #root { height: 100dvh; }
 body { background: ${cores.fundo}; }
 html :where(button, a, input, textarea, [tabindex]):focus-visible {
   outline: 3px solid ${cores.tinta}; outline-offset: 2px;

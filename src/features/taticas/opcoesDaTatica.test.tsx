@@ -31,9 +31,16 @@ it("o filtro traz os tipos que a pessoa criou", async () => {
   expect(screen.queryByText("Paralela")).toBeNull();
 });
 
-it("tática de exemplo não tem opções", async () => {
+it("da tática de exemplo se edita uma cópia", async () => {
   await render(<TelaDaTatica tatica={TATICA} />);
-  expect(screen.queryByRole("button", { name: "Opções da tática" })).toBeNull();
+  await tocar(/^Abrir opções/);
+  expect(screen.queryByRole("button", { name: /^Editar (na quadra|detalhes)/ })).toBeNull();
+  await tocar(/^Editar uma cópia/);
+  expect(router.push).toHaveBeenLastCalledWith({
+    pathname: "/criar/quadra",
+    params: { copiar: "paralela" },
+  });
+  expect(screen.queryByLabelText("Opções")).toBeNull();
 });
 
 it.each([
@@ -41,7 +48,8 @@ it.each([
   [/^Editar detalhes/, "/tatica/paralela/detalhes"],
 ])("na tática da pessoa, %s abre a tela e fecha as opções", async (nome, destino) => {
   await render(<TelaDaTatica tatica={TATICA} editavel />);
-  await tocar("Opções da tática");
+  await tocar(/^Abrir opções/);
+  expect(screen.queryByRole("button", { name: /^Editar uma cópia/ })).toBeNull();
   await tocar(nome);
   expect(router.push).toHaveBeenLastCalledWith(destino);
   expect(screen.queryByRole("button", { name: nome })).toBeNull();
@@ -55,19 +63,20 @@ describe("sem passos", () => {
     await render(<TelaDaTatica tatica={{ ...TATICA, variantes: [vazia] }} editavel />);
     expect(screen.getByText("Esta tática ainda não tem passos")).toBeOnTheScreen();
     expect(screen.getByText(principal.nome)).toBeOnTheScreen();
-    expect(screen.queryByRole("button", { name: "Ver de novo" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Agora treine" })).toBeNull();
     await tocar("Editar na quadra");
     expect(router.push).toHaveBeenLastCalledWith("/tatica/paralela/editar");
-    await pessoa.press(screen.getByRole("tab", { name: "Treinar" }));
+    await pessoa.press(screen.getByRole("button", { name: "Treinar" }));
     expect(screen.getByText("Ainda não há o que treinar")).toBeOnTheScreen();
   });
 
   it("a variante vazia não prende quem quer voltar para a outra", async () => {
     const outra = { ...vazia, id: "outra", nome: "Fundo" };
     await render(<TelaDaTatica tatica={{ ...TATICA, variantes: [principal, outra] }} editavel />);
-    await pessoa.press(screen.getByRole("radio", { name: "Fundo" }));
+    await tocar(/^Abrir opções/);
+    await pessoa.press(screen.getByRole("radio", { name: /^Fundo/ }));
     expect(screen.getByText("Esta variante ainda não tem passos")).toBeOnTheScreen();
-    await pessoa.press(screen.getByRole("radio", { name: principal.nome }));
-    expect(screen.getByRole("button", { name: "Próximo passo" })).toBeOnTheScreen();
+    await pessoa.press(screen.getByRole("radio", { name: new RegExp(`^${principal.nome}`) }));
+    expect(screen.getByRole("button", { name: "Ver o primeiro passo" })).toBeOnTheScreen();
   });
 });

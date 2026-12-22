@@ -1,5 +1,5 @@
 import { useRef, type ComponentRef } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Icone } from "@/compartilhado/controles/Icone";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { useFocoAoAbrir } from "@/compartilhado/controles/useFocoAoAbrir";
@@ -11,14 +11,12 @@ type Props = { respostas: readonly boolean[] };
 export function TituloDoResultado({ respostas }: Props) {
   const acertos = respostas.filter(Boolean).length;
   return (
-    <>
-      <Texto role="heading" aria-level={2} tamanho={24} peso={800} style={estilos.titulo}>
+    <View style={estilos.fala}>
+      <Texto role="heading" aria-level={2} tamanho={22} peso={800} style={estilos.titulo}>
         {`Você acertou ${acertos} de ${respostas.length}`}
       </Texto>
-      <Texto tamanho={16} cor={cores.suave} style={estilos.conselho}>
-        {conselhoDoResultado(respostas)}
-      </Texto>
-    </>
+      <Texto cor={cores.suave}>{conselhoDoResultado(respostas)}</Texto>
+    </View>
   );
 }
 
@@ -31,12 +29,18 @@ type PassosProps = Props & {
   comFoco: boolean;
 };
 
-/** Um cartão por passo; tocar leva a ele em Aprender. */
+/** Um cartão por passo; tocar leva a ele em Aprender. De muitos, aparecem duas linhas e meia. */
 export function PassosRespondidos({ respostas, aoRever, comFoco }: PassosProps) {
   const primeiro = useRef<ComponentRef<typeof View>>(null);
   useFocoAoAbrir(primeiro, comFoco);
   return (
-    <View role="list" style={estilos.passos}>
+    <ScrollView
+      role="list"
+      nestedScrollEnabled
+      bounces={false}
+      style={estilos.rolagem}
+      contentContainerStyle={estilos.passos}
+    >
       {respostas.map((acertou, i) => {
         const passo = i + 1;
         const cor = acertou ? cores.ok : cores.erro;
@@ -57,17 +61,27 @@ export function PassosRespondidos({ respostas, aoRever, comFoco }: PassosProps) 
           </View>
         );
       })}
-    </View>
+    </ScrollView>
   );
 }
 
+const ALTURA_DO_CARTAO = 60;
+const VAO = 8;
+/** Dá lugar ao anel de foco, que a rolagem cortaria. */
+const FOLGA = 6;
+
 const estilos = StyleSheet.create({
   titulo: { letterSpacing: -0.3 },
-  conselho: { marginTop: 4 },
-  passos: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  fala: { flex: 1, minHeight: ALTURA_DO_CARTAO, justifyContent: "center" },
+  rolagem: {
+    flexGrow: 0,
+    margin: -FOLGA,
+    maxHeight: 2.4 * ALTURA_DO_CARTAO + 2 * VAO + FOLGA,
+  },
+  passos: { flexDirection: "row", flexWrap: "wrap", gap: VAO, padding: FOLGA },
   item: { flexGrow: 1, flexBasis: 0, minWidth: alturas.toque },
   passo: {
-    minHeight: 60,
+    minHeight: ALTURA_DO_CARTAO,
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",

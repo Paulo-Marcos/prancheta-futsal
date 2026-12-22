@@ -1,0 +1,172 @@
+import { router, type Href } from "expo-router";
+import type { ReactNode } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import { LinhaDaGaveta } from "@/compartilhado/controles/Gaveta";
+import { Icone } from "@/compartilhado/controles/Icone";
+import { PainelLateral, PUXAVEL } from "@/compartilhado/controles/PainelLateral";
+import { Letra, SeletorDePosicao } from "@/compartilhado/controles/SeletorDePosicao";
+import { Texto } from "@/compartilhado/controles/Texto";
+import { useOpcoesPorTeclado } from "@/compartilhado/controles/useOpcoesPorTeclado";
+import { usePainelLateral } from "@/compartilhado/controles/usePainelLateral";
+import { cores } from "@/compartilhado/tema/tema";
+import { NOME_DA_POSICAO, type Posicao, type Variante } from "@/dominio/jogada/jogada";
+import type { Tatica } from "@/dominio/tatica/tatica";
+
+export type PropsDasOpcoes = {
+  tatica: Tatica;
+  variante: Variante;
+  aoEscolherVariante: (id: string) => void;
+  /** Nula enquanto o app lê qual é a da pessoa. */
+  posicao: Posicao | null;
+  aoEscolherPosicao: (posicao: Posicao) => void;
+  /** A pessoa criou esta tática e pode mudá-la. As de exemplo só se copiam. */
+  editavel: boolean;
+};
+
+/** A aba na borda e o painel que ela abre. O que se escolhe vale na hora, com o painel aberto. */
+export function Opcoes(props: PropsDasOpcoes) {
+  const { tatica, variante, aoEscolherVariante, posicao, aoEscolherPosicao, editavel } = props;
+  const painel = usePainelLateral();
+
+  function irPara(destino: Href) {
+    painel.sumir();
+    router.push(destino);
+  }
+
+  return (
+    <>
+      <View {...painel.arrastos.puxador} testID="aba-de-opcoes" style={[estilos.aba, PUXAVEL]}>
+        <Pressable
+          role="button"
+          aria-label={
+            posicao
+              ? `Abrir opções. Você é ${posicao}, ${NOME_DA_POSICAO[posicao]}`
+              : "Abrir opções"
+          }
+          aria-expanded={painel.aberto}
+          onPress={painel.abrir}
+          style={estilos.botaoDaAba}
+        >
+          <Icone nome="volta" tamanho={18} cor={cores.azul} espessura={2.6} />
+          <Letra posicao={posicao} tamanho={32} marcada={posicao !== null} />
+        </Pressable>
+      </View>
+      <PainelLateral titulo="Opções" painel={painel}>
+        <Secao titulo="Eu sou">
+          <SeletorDePosicao escolhida={posicao} aoEscolher={aoEscolherPosicao} />
+        </Secao>
+        {tatica.variantes.length > 1 && (
+          <Secao titulo="Variante">
+            <EscolhaDeVariante
+              variantes={tatica.variantes}
+              escolhida={variante.id}
+              aoEscolher={aoEscolherVariante}
+            />
+          </Secao>
+        )}
+        <View style={estilos.acoes}>
+          {editavel ? (
+            <>
+              <LinhaDaGaveta
+                icone="curva"
+                nome="Editar na quadra"
+                apoio="Passos e variantes"
+                aoTocar={() => irPara(`/tatica/${tatica.id}/editar`)}
+              />
+              <LinhaDaGaveta
+                icone="linhas"
+                nome="Editar detalhes"
+                apoio="Nome, tipo, sistema e orientação"
+                aoTocar={() => irPara(`/tatica/${tatica.id}/detalhes`)}
+              />
+            </>
+          ) : (
+            <LinhaDaGaveta
+              icone="lapis"
+              nome="Editar uma cópia"
+              apoio="A original continua igual"
+              aoTocar={() => irPara({ pathname: "/criar/quadra", params: { copiar: tatica.id } })}
+            />
+          )}
+        </View>
+      </PainelLateral>
+    </>
+  );
+}
+
+function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <View style={estilos.secao}>
+      <Texto tamanho={14} peso={700} cor={cores.suave}>
+        {titulo}
+      </Texto>
+      {children}
+    </View>
+  );
+}
+
+type EscolhaProps = {
+  variantes: readonly Variante[];
+  escolhida: string;
+  aoEscolher: (id: string) => void;
+};
+
+function EscolhaDeVariante({ variantes, escolhida, aoEscolher }: EscolhaProps) {
+  const opcao = useOpcoesPorTeclado({
+    valores: variantes.map(({ id }) => id),
+    escolhido: escolhida,
+    aoEscolher,
+  });
+  return (
+    <View role="radiogroup" aria-label="Variante" style={estilos.secao}>
+      {variantes.map(({ id, nome, quandoUsar }, i) => (
+        <Pressable
+          key={id}
+          {...opcao(i)}
+          role="radio"
+          aria-checked={id === escolhida}
+          aria-label={quandoUsar ? `${nome}. ${quandoUsar}` : nome}
+          style={[estilos.variante, id === escolhida && estilos.marcada]}
+        >
+          <Texto tamanho={16} peso={700}>
+            {nome}
+          </Texto>
+          {quandoUsar !== "" && (
+            <Texto tamanho={14} cor={cores.suave}>
+              {quandoUsar}
+            </Texto>
+          )}
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+const estilos = StyleSheet.create({
+  // Cola na borda da tela, passando pelo respiro do painel.
+  aba: { alignSelf: "flex-start", marginRight: -20 },
+  botaoDaAba: {
+    width: 68,
+    minHeight: 60,
+    borderTopLeftRadius: 16,
+    borderBottomLeftRadius: 16,
+    backgroundColor: cores.azulClaro,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+  },
+  secao: { gap: 8 },
+  variante: {
+    minHeight: 64,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: cores.linha,
+    backgroundColor: cores.cartao,
+    justifyContent: "center",
+  },
+  marcada: { borderColor: cores.azul, backgroundColor: cores.azulClaro },
+  acoes: { marginTop: "auto", paddingTop: 6, borderTopWidth: 1, borderTopColor: cores.linha },
+});

@@ -3,23 +3,29 @@ import { StyleSheet, View } from "react-native";
 import { coresDaQuadra } from "./cores";
 import { METADE_DE_ATAQUE, PROPORCAO } from "./enquadramento";
 
+/** Mais baixa do que isto, a quadra não serve: aí, e só aí, quem rola é a tela. */
+const PISO_DA_QUADRA = 180;
+
 type Props = {
-  /** Em tela baixa a quadra encolhe até aqui, e o entorno preenche os lados. */
-  alturaMaxima?: number;
   /** Recebe a largura medida, em pixels. Zero antes da primeira medida. */
   children: (medida: { largura: number; pixelsPorMetro: number }) => ReactNode;
 };
 
-/** O espaço da quadra na tela, na proporção certa, e a conta de metros para pixels. */
-export function MolduraDaQuadra({ alturaMaxima, children }: Props) {
+/**
+ * Ocupa a altura que o painel deixa e põe nela a maior quadra que couber, na proporção certa. O
+ * entorno preenche o que sobra.
+ */
+export function MolduraDaQuadra({ children }: Props) {
+  const [altura, setAltura] = useState<number | null>(null);
   const [largura, setLargura] = useState(0);
   return (
-    <View style={estilos.entorno}>
+    <View
+      testID="entorno"
+      style={estilos.entorno}
+      onLayout={({ nativeEvent }) => setAltura(nativeEvent.layout.height)}
+    >
       <View
-        style={[
-          estilos.quadra,
-          alturaMaxima !== undefined && { maxWidth: alturaMaxima * PROPORCAO },
-        ]}
+        style={[estilos.quadra, altura !== null && { maxWidth: altura * PROPORCAO }]}
         onLayout={({ nativeEvent }) => setLargura(nativeEvent.layout.width)}
         testID="quadra"
       >
@@ -30,6 +36,15 @@ export function MolduraDaQuadra({ alturaMaxima, children }: Props) {
 }
 
 const estilos = StyleSheet.create({
-  entorno: { alignItems: "center", backgroundColor: coresDaQuadra.entorno },
+  entorno: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: PISO_DA_QUADRA,
+    minHeight: PISO_DA_QUADRA,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+    backgroundColor: coresDaQuadra.entorno,
+  },
   quadra: { width: "100%", aspectRatio: PROPORCAO, overflow: "hidden" },
 });
