@@ -100,10 +100,51 @@ describe("o treino", () => {
 
 describe("textos compridos", () => {
   const OBJETIVO = "Sair do bloqueio na hora certa, sem adiantar a corrida. ".repeat(2).trim();
+  const FOCO = "Transição ofensiva com superioridade numérica pela ala";
   const linhas = (texto: string) => screen.getByText(texto).props.numberOfLines;
+  /** O que o aparelho mede: quanto sobra para o roteiro e quanto ele ocupa. */
+  async function medir(area: number, conteudo: number) {
+    const roteiro = screen.getByTestId("roteiro-do-treino");
+    await fireEvent(roteiro, "layout", { nativeEvent: { layout: { height: area } } });
+    await fireEvent(roteiro, "contentSizeChange", 320, conteudo);
+  }
 
-  it("foco e objetivo param em duas linhas, e tocar mostra os dois inteiros", async () => {
+  it("havendo lugar para o roteiro, aparecem inteiros e não há o que abrir", async () => {
+    await abrir({ ...TREINO, foco: FOCO, objetivo: OBJETIVO });
+    await medir(200, 200);
+    // Escondida atrás de outra tela, mede zero: não é falta de lugar.
+    await medir(0, 200);
+    expect([linhas(FOCO), linhas(OBJETIVO)]).toEqual([undefined, undefined]);
+    expect(screen.getByRole("heading", { name: FOCO })).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: FOCO })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Objetivo/ })).toBeNull();
+  });
+
+  it.each([
+    ["sem objetivo", undefined],
+    ["com objetivo curto", "Sair do bloqueio"],
+  ])("foco comprido cortado se lê inteiro ao tocar, %s", async (_, objetivo) => {
+    await abrir({ ...TREINO, foco: FOCO, objetivo });
+    await medir(120, 200);
+    expect(linhas(FOCO)).toBe(2);
+    expect(botao(FOCO)).toBeCollapsed();
+    await tocar(FOCO);
+    expect(linhas(FOCO)).toBeUndefined();
+    expect(botao(FOCO)).toBeExpanded();
+    await tocar(FOCO);
+    expect(linhas(FOCO)).toBe(2);
+  });
+
+  it("com o selo de cancelado ao lado, um foco menor já se corta", async () => {
+    const foco = "Saída contra a pressão alta";
+    await abrir(cancelarTreino({ ...TREINO, foco }));
+    await medir(120, 200);
+    expect(botao(foco)).toBeCollapsed();
+  });
+
+  it("faltando lugar, foco e objetivo param em duas linhas, e tocar mostra os dois", async () => {
     await abrir({ ...TREINO, objetivo: OBJETIVO });
+    await medir(120, 200);
     expect([linhas("Bola parada"), linhas(OBJETIVO)]).toEqual([2, 2]);
     // O leitor de tela lê o objetivo inteiro, aberto ou não.
     const objetivo = botao(`Objetivo: ${OBJETIVO}`);
@@ -115,11 +156,13 @@ describe("textos compridos", () => {
 
   it("objetivo curto em várias linhas também para em duas", async () => {
     await abrir({ ...TREINO, objetivo: "Um\nDois\nTrês" });
+    await medir(120, 200);
     expect(botao(/^Objetivo: Um/)).toBeCollapsed();
   });
 
   it("objetivo curto não vira botão", async () => {
     await abrir({ ...TREINO, objetivo: "Sair do bloqueio" });
+    await medir(120, 200);
     expect(screen.queryByRole("button", { name: /^Objetivo/ })).toBeNull();
   });
 
@@ -216,8 +259,21 @@ describe("as opções", () => {
     await tocar(/^Terça, 29 de dezembro/);
     await tocar("Copiar para 29 de dezembro");
     expect(screen.getByRole("alert")).toHaveTextContent(/Libere espaço/);
+    expect(screen.queryByText(/vão junto/)).toBeNull();
     await tocar("Copiar para 29 de dezembro");
     expect(screen.getByRole("alert")).toHaveTextContent("O aparelho não guardou. Tente de novo.");
+  });
+
+  it("na folha, o calendário tem a altura de seis semanas em todo mês", async () => {
+    await abrir({ ...TREINO, dia: "2027-02-02" });
+    await tocar("Opções do treino");
+    await tocar(/^Copiar para outro dia/);
+    const altura = () => StyleSheet.flatten(screen.getByTestId("semanas").props.style).minHeight;
+    // Fevereiro de 2027 tem quatro semanas; agosto, seis.
+    expect(altura()).toBe(6 * 44);
+    for (let i = 0; i < 6; i++) await tocar("Próximo mês");
+    expect(screen.getByTestId("semanas").children).toHaveLength(6);
+    expect(altura()).toBe(6 * 44);
   });
 
   it("o dia da cópia se diz escolhido: nada aparece abaixo dele", async () => {

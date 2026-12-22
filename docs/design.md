@@ -128,7 +128,8 @@ calendário começa vazio.
 - **Roteiro**: a soma aparece contra a duração e pode passar dela; a tela diz por quanto. A ordem muda pela
   alça, por Subir e Descer e, no teclado, pelas setas na alça.
 - **Tática que sumiu** do aparelho fica no roteiro como indisponível, com o nome guardado no item.
-- **Foco e objetivo compridos** param em duas linhas no treino; tocar no objetivo mostra os dois inteiros.
+- **Foco e objetivo compridos** só param em duas linhas quando falta lugar para o roteiro; tocar neles mostra
+  os dois inteiros. Nas folhas, o calendário tem sempre a altura de seis semanas: as setas não andam.
 - **Táticas marcadas e não colocadas** não somem caladas: voltar pergunta se entram no roteiro.
 - Só rolam os próximos, o roteiro e a escolha de táticas, cada um na própria área. Em 360 × 560, os dados do
   treino também, com o botão à vista. Com o teclado aberto, o campo em foco volta sozinho à vista.

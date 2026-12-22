@@ -1,6 +1,6 @@
 import { Link, type Href } from "expo-router";
-import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useRef, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { Aviso } from "@/compartilhado/controles/Aviso";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { Gaveta, LinhaDaGaveta } from "@/compartilhado/controles/Gaveta";
@@ -56,6 +56,7 @@ export function TelaDoTreino(props: Props) {
   const primeira = acharPrimeiraTatica(roteiro, taticas);
   // O botão que copia fica onde a tela da cópia põe os dela, e fechar uma folha descobre os do pé.
   const { marcarMudanca, ehEco } = useEcoDoToque(recemCopiado);
+  const { apertado, ...medidores } = useAperto();
   useVoltarFecha(folha !== null, fechar);
 
   function fechar() {
@@ -111,7 +112,7 @@ export function TelaDoTreino(props: Props) {
         )
       }
     >
-      <Resumo treino={treino} />
+      <Resumo treino={treino} apertado={apertado} />
       <View style={estilos.titulo}>
         <Texto role="heading" aria-level={2} tamanho={18} peso={800}>
           Roteiro
@@ -120,7 +121,7 @@ export function TelaDoTreino(props: Props) {
           <SomaDoRoteiro soma={somarMinutos(roteiro)} duracao={duracaoDe(treino)} />
         )}
       </View>
-      <ScrollView testID="roteiro-do-treino" contentContainerStyle={estilos.lista}>
+      <ScrollView testID="roteiro-do-treino" contentContainerStyle={estilos.lista} {...medidores}>
         {roteiro.length === 0 && (
           <Aviso
             icone="linhas"
@@ -190,44 +191,82 @@ export function TelaDoTreino(props: Props) {
   );
 }
 
+/**
+ * Diz se falta lugar para o roteiro inteiro. Uma vez apertado, continua: encurtar o resumo abre lugar, e
+ * voltar atrás por isso faria a tela piscar entre os dois.
+ */
+function useAperto() {
+  const [apertado, setApertado] = useState(false);
+  const medidas = useRef({ area: 0, conteudo: 0 });
+
+  function medir(nova: Partial<typeof medidas.current>) {
+    Object.assign(medidas.current, nova);
+    const { area, conteudo } = medidas.current;
+    // Zero é a tela escondida atrás de outra. O pixel é de arredondamento.
+    if (area > 0 && conteudo > area + 1) setApertado(true);
+  }
+
+  return {
+    apertado,
+    onLayout: ({ nativeEvent }: LayoutChangeEvent) => medir({ area: nativeEvent.layout.height }),
+    onContentSizeChange: (_: number, conteudo: number) => medir({ conteudo }),
+  };
+}
+
+const TITULO = { role: "heading", "aria-level": 2 } as const;
+
 /** Se duas linhas bastam em qualquer celular. */
 const cabeEmDuas = (objetivo: string) => objetivo.length <= 60 && !objetivo.includes("\n");
+/** O foco tem letra maior, e o selo de cancelado divide a linha com ele. */
+const focoCabeEmDuas = ({ foco, cancelado }: Treino) => foco.length <= (cancelado ? 24 : 36);
 
 /**
- * Na mesma faixa marinho do topo: o que é, para quê, quando e onde. O foco e o objetivo compridos
- * param em duas linhas, para o roteiro caber. Tocar no objetivo mostra os dois inteiros, e o leitor de
- * tela sempre os lê inteiros.
+ * Na mesma faixa marinho do topo: o que é, para quê, quando e onde. Quando falta lugar para o roteiro, o
+ * foco e o objetivo compridos param em duas linhas, e tocar em um deles mostra os dois inteiros. O
+ * leitor de tela sempre os lê inteiros.
  */
-function Resumo({ treino }: { treino: Treino }) {
+function Resumo({ treino, apertado }: { treino: Treino; apertado: boolean }) {
   const [inteiro, setInteiro] = useState(false);
-  const linhas = inteiro ? undefined : 2;
+  const linhas = apertado && !inteiro ? 2 : undefined;
+  const alternar = {
+    role: "button",
+    "aria-expanded": inteiro,
+    onPress: () => setInteiro(!inteiro),
+  } as const;
   const { foco, objetivo, comeca, termina, local, cancelado } = treino;
   const seguinte = terminaNoDiaSeguinte(treino) ? " do dia seguinte" : "";
+  const focoAbre = apertado && !focoCabeEmDuas(treino);
+  const nome = (
+    <Texto
+      {...(!focoAbre && TITULO)}
+      tamanho={24}
+      peso={800}
+      cor={cores.cartao}
+      numberOfLines={linhas}
+      style={estilos.nomeDoFoco}
+    >
+      {foco}
+    </Texto>
+  );
   return (
     <View style={estilos.resumo}>
       <View style={estilos.nome}>
-        <Texto
-          role="heading"
-          aria-level={2}
-          tamanho={24}
-          peso={800}
-          cor={cores.cartao}
-          numberOfLines={linhas}
-          style={estilos.foco}
-        >
-          {foco}
-        </Texto>
+        <View {...(focoAbre && TITULO)} style={estilos.foco}>
+          {focoAbre ? (
+            <Pressable {...alternar} style={estilos.queAbre}>
+              {nome}
+            </Pressable>
+          ) : (
+            nome
+          )}
+        </View>
         {cancelado && <SeloDeCancelado />}
       </View>
-      {objetivo && cabeEmDuas(objetivo) && <Texto cor={cores.suaveNoMarinho}>{objetivo}</Texto>}
-      {objetivo && !cabeEmDuas(objetivo) && (
-        <Pressable
-          role="button"
-          aria-label={`Objetivo: ${objetivo}`}
-          aria-expanded={inteiro}
-          onPress={() => setInteiro(!inteiro)}
-          style={estilos.objetivo}
-        >
+      {objetivo && (!apertado || cabeEmDuas(objetivo)) && (
+        <Texto cor={cores.suaveNoMarinho}>{objetivo}</Texto>
+      )}
+      {objetivo && apertado && !cabeEmDuas(objetivo) && (
+        <Pressable {...alternar} aria-label={`Objetivo: ${objetivo}`} style={estilos.queAbre}>
           <Texto cor={cores.suaveNoMarinho} numberOfLines={linhas}>
             {objetivo}
           </Texto>
@@ -301,8 +340,9 @@ const estilos = StyleSheet.create({
     backgroundColor: cores.marinho,
   },
   nome: { flexDirection: "row", alignItems: "center", gap: 10 },
-  foco: { flexShrink: 1, letterSpacing: -0.4 },
-  objetivo: { minHeight: alturas.toque, justifyContent: "center" },
+  foco: { flexShrink: 1 },
+  nomeDoFoco: { letterSpacing: -0.4 },
+  queAbre: { minHeight: alturas.toque, justifyContent: "center" },
   detalhes: { flexDirection: "row", flexWrap: "wrap", columnGap: 18, rowGap: 4, paddingTop: 2 },
   detalhe: { flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "100%" },
   textoDoDetalhe: { flexShrink: 1 },
