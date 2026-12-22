@@ -1,56 +1,196 @@
 -- Repositório de táticas: variantes com desenho, vídeos, áudios e estudo.
+--
+-- O id é o que o aparelho sorteou, e só vale dentro da equipe: a chave é sempre
+-- (equipe_id, id). Assim subir de novo não duplica, a mesma tática cabe em duas equipes, e
+-- o id de uma nada diz sobre a outra (ADR 0007).
 
-create table prancheta.tatica (
-  id uuid primary key default gen_random_uuid(),
-  equipe_id uuid not null references prancheta.equipe (id) on delete cascade,
-  nome text not null check (nome ~ '\S' and char_length(nome) <= 80),
-  tipo text not null check (tipo ~ '\S' and char_length(tipo) <= 40),
-  sistema text not null default '' check (char_length(sistema) <= 40),
-  texto text not null default '' check (char_length(texto) <= 10000),
-  arquivada_em timestamptz,
-  -- A tática é da equipe: se quem criou apagar a conta, ela fica sem autor.
-  criada_por uuid default prancheta.pessoa_atual()
-    references prancheta.perfil (id) on delete set null,
-  -- Alvo das chaves compostas: prova que a tática citada é da mesma equipe.
-  unique (id, equipe_id)
-);
-create index tatica_por_equipe on prancheta.tatica (equipe_id);
-create index tatica_por_autor on prancheta.tatica (criada_por);
+-- "mbq1x2y3-a1b2c3" do sorteio, "variante-1" e "item-1" da numeração.
+create domain prancheta.id_do_aparelho as text collate "C"
+check (value ~ '^[0-9a-z]+(-[0-9a-z]+)*$' and char_length(value) <= 40);
 
--- Confere só o que quebraria a leitura; as regras da jogada são de lerDesenho, no app.
--- Nunca devolve nulo: um CHECK nulo deixaria passar.
-create function prancheta.desenho_valido(p_desenho jsonb) returns boolean
+-- Os limites de tamanho são os de src/dominio/link/formato.ts, e os espaços são os que o
+-- JavaScript tira no trim: o "\s" daqui não conhece todos.
+create function prancheta.tem_texto(p_texto text) returns boolean
 language sql immutable set search_path = ''
 as $$
-  select coalesce(
-    p_desenho -> 'versao' = '1'::jsonb
-    and jsonb_typeof(p_desenho #> '{inicio,pecas}') = 'object'
-    and jsonb_typeof(p_desenho #> '{inicio,bola}') in ('string', 'array')
-    and case jsonb_typeof(p_desenho -> 'passos')
-      when 'array' then jsonb_array_length(p_desenho -> 'passos') <= 30
-    end
-    -- Uma jogada de 30 passos com as 10 peças em curva fica abaixo de 64 kB.
-    and octet_length(p_desenho::text) <= 65536,
-    false)
+  select p_texto ~ '[^\t-\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]'
 $$;
 
-create table prancheta.variante (
-  id uuid primary key default gen_random_uuid(),
-  tatica_id uuid not null references prancheta.tatica (id) on delete cascade,
-  nome text not null check (nome ~ '\S' and char_length(nome) <= 80),
-  quando_usar text not null default '' check (char_length(quando_usar) <= 500),
-  ordem integer not null check (ordem >= 0),
-  desenho jsonb not null check (prancheta.desenho_valido(desenho))
+-- Espaço, só o comum, um por vez e no meio: é o que ehTipo cobra ao ler.
+create function prancheta.tipo_valido(p_tipo text) returns boolean
+language sql immutable set search_path = ''
+as $$
+  select char_length(p_tipo) between 1 and 40 and p_tipo !~
+    '^ | $|  |[\t-\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]'
+$$;
+
+-- ---------------------------------------------------------------------------
+-- O desenho: as mesmas recusas de problemasDoDesenho, no app. O que um editor grava, a
+-- equipe inteira abre. Nenhuma destas devolve nulo: um CHECK nulo deixaria passar.
+-- ---------------------------------------------------------------------------
+
+-- Em metros, com a folga de 1,5 m em volta. p_topo é onde a parte da quadra começa.
+create function prancheta.ponto_valido(p_ponto jsonb, p_topo numeric) returns boolean
+language sql immutable set search_path = ''
+as $$
+  select case
+    when jsonb_typeof(p_ponto) is distinct from 'array' or jsonb_array_length(p_ponto) <> 2
+      or jsonb_typeof(p_ponto -> 0) <> 'number' or jsonb_typeof(p_ponto -> 1) <> 'number'
+    then false
+    else (p_ponto ->> 0)::numeric between -1.5 and 21.5
+      and (p_ponto ->> 1)::numeric between p_topo and 41.5
+  end
+$$;
+
+-- Com uma peça que está em quadra, ou solta num ponto.
+create function prancheta.bola_valida(p_bola jsonb, p_pecas jsonb, p_topo numeric)
+returns boolean
+language sql immutable set search_path = ''
+as $$
+  select case jsonb_typeof(p_bola)
+    when 'string' then p_pecas ? (p_bola #>> '{}')
+    else prancheta.ponto_valido(p_bola, p_topo)
+  end
+$$;
+
+create function prancheta.passo_valido(p_passo jsonb, p_pecas jsonb, p_topo numeric)
+returns boolean
+language sql immutable set search_path = ''
+as $$
+  select case
+    when jsonb_typeof(p_passo -> 'texto') is distinct from 'string'
+      or jsonb_typeof(p_passo -> 'movimentos') is distinct from 'object'
+    then false
+    else char_length(p_passo ->> 'texto') <= 200
+      and prancheta.bola_valida(p_passo -> 'bola', p_pecas, p_topo)
+      and (
+        not p_passo ? 'bloqueio'
+        or coalesce(
+          p_passo ->> 'bloqueio' in ('F', 'D', 'E', 'P') and p_pecas ? (p_passo ->> 'bloqueio'),
+          false)
+      )
+      and not exists (
+        select from jsonb_each(p_passo -> 'movimentos') m
+        where not p_pecas ? m.key
+          or not prancheta.ponto_valido(m.value -> 'ate', p_topo)
+          or (m.value ? 'via' and not prancheta.ponto_valido(m.value -> 'via', p_topo))
+      )
+  end
+$$;
+
+create function prancheta.desenho_valido(p_desenho json) returns boolean
+language plpgsql immutable set search_path = ''
+as $$
+declare
+  v_desenho constant jsonb := p_desenho;
+  v_pecas constant jsonb := v_desenho #> '{inicio,pecas}';
+  v_passos constant jsonb := v_desenho -> 'passos';
+  v_topo numeric;
+begin
+  -- Uma jogada de 30 passos com as 10 peças em curva fica abaixo de 64 kB.
+  if octet_length(p_desenho::text) > 65536
+    or v_desenho -> 'versao' is distinct from '1'::jsonb
+    or jsonb_typeof(v_pecas) is distinct from 'object'
+    or jsonb_typeof(v_passos) is distinct from 'array'
+  then
+    return false;
+  end if;
+
+  -- Sem a parte é ataque, que sempre aceitou a quadra toda. A defesa fica na metade dela.
+  v_topo := case coalesce(v_desenho -> 'parte', '"ataque"')
+    when '"ataque"' then -1.5
+    when '"inteira"' then -1.5
+    when '"defesa"' then 18.5
+  end;
+
+  return v_topo is not null
+    and jsonb_array_length(v_passos) <= 30
+    and prancheta.bola_valida(v_desenho #> '{inicio,bola}', v_pecas, v_topo)
+    and not exists (
+      select from jsonb_each(v_pecas) p
+      where p.key not in ('F', 'D', 'E', 'P', 'G', 'X1', 'X2', 'X3', 'X4', 'GA')
+        or not prancheta.ponto_valido(p.value, v_topo)
+    )
+    and not exists (
+      select from jsonb_array_elements(v_passos) p
+      where not prancheta.passo_valido(p.value, v_pecas, v_topo)
+    );
+end
+$$;
+
+-- O passo e o canto do recorte, em metros. O canto sai um pouco da quadra, nunca muito.
+create function prancheta.capa_valida(p_capa json) returns boolean
+language sql immutable set search_path = ''
+as $$
+  select case
+    when json_typeof(p_capa -> 'passo') is distinct from 'number'
+      or json_typeof(p_capa -> 'canto') is distinct from 'array'
+      or json_array_length(p_capa -> 'canto') <> 2
+      or json_typeof(p_capa #> '{canto,0}') <> 'number'
+      or json_typeof(p_capa #> '{canto,1}') <> 'number'
+    then false
+    else p_capa ->> 'passo' ~ '^\d+$'
+      and (p_capa ->> 'passo')::numeric <= 30
+      and (p_capa #>> '{canto,0}')::numeric between -10 and 50
+      and (p_capa #>> '{canto,1}')::numeric between -10 and 50
+  end
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Tabelas
+-- ---------------------------------------------------------------------------
+
+-- Campo opcional é nulo quando o aparelho não o tem: vazio e ausente voltam cada um como foi.
+create table prancheta.tatica (
+  equipe_id uuid not null references prancheta.equipe (id) on delete cascade,
+  id prancheta.id_do_aparelho not null,
+  -- A que chegou por link e virou esta. Só para o app reconhecer uma versão nova dela.
+  origem prancheta.id_do_aparelho,
+  nome text not null check (prancheta.tem_texto(nome) and char_length(nome) <= 80),
+  tipo text not null check (prancheta.tipo_valido(tipo)),
+  sistema text check (char_length(sistema) <= 20),
+  texto text check (char_length(texto) <= 600),
+  capa json not null check (prancheta.capa_valida(capa)),
+  arquivada_em timestamptz,
+  -- Troca a cada gravação. É sorteada, e não contada, para a tática apagada e criada de novo
+  -- com o mesmo id não repetir uma revisão que alguém ainda tenha.
+  revisao uuid not null default gen_random_uuid(),
+  mudada_em timestamptz not null default now(),
+  -- A tática é da equipe: se a pessoa apagar a conta, ela fica sem o nome de quem foi.
+  mudada_por uuid default prancheta.pessoa_atual()
+    references prancheta.perfil (id) on delete set null,
+  criada_por uuid default prancheta.pessoa_atual()
+    references prancheta.perfil (id) on delete set null,
+  primary key (equipe_id, id)
 );
-create index variante_por_tatica on prancheta.variante (tatica_id);
+
+create table prancheta.variante (
+  equipe_id uuid not null,
+  tatica_id prancheta.id_do_aparelho not null,
+  -- Só é único dentro da tática: toda tática tem a sua "variante-1".
+  id prancheta.id_do_aparelho not null,
+  -- A primeira é a principal.
+  ordem integer not null check (ordem between 1 and 20),
+  nome text not null check (prancheta.tem_texto(nome) and char_length(nome) <= 60),
+  quando_usar text not null check (char_length(quando_usar) <= 200),
+  -- json, e não jsonb, que reordenaria as chaves: a ordem das peças é a em que o app as
+  -- desenha, umas sobre as outras.
+  desenho json not null check (prancheta.desenho_valido(desenho)),
+  primary key (equipe_id, tatica_id, id),
+  foreign key (equipe_id, tatica_id)
+    references prancheta.tatica (equipe_id, id) on delete cascade
+);
 
 create table prancheta.video (
   id uuid primary key default gen_random_uuid(),
-  tatica_id uuid not null references prancheta.tatica (id) on delete cascade,
+  equipe_id uuid not null,
+  tatica_id prancheta.id_do_aparelho not null,
   -- Só https: o link vira toque na tela, e "javascript:" ou "data:" seriam execução.
-  url text not null check (url ~ '^https://\S+$' and char_length(url) <= 2048)
+  url text not null check (url ~ '^https://\S+$' and char_length(url) <= 2048),
+  foreign key (equipe_id, tatica_id)
+    references prancheta.tatica (equipe_id, id) on delete cascade
 );
-create index video_por_tatica on prancheta.video (tatica_id);
+create index video_por_tatica on prancheta.video (equipe_id, tatica_id);
 
 -- Lê a equipe do caminho "<equipe>/<arquivo>". Nulo quando não segue o formato;
 -- o arquivo começa por letra ou número, para "." e ".." não passarem.
@@ -65,26 +205,156 @@ $$;
 
 create table prancheta.audio (
   id uuid primary key default gen_random_uuid(),
-  tatica_id uuid not null references prancheta.tatica (id) on delete cascade,
+  equipe_id uuid not null,
+  tatica_id prancheta.id_do_aparelho not null,
   caminho text not null unique
     check (prancheta.equipe_do_audio(caminho) is not null and char_length(caminho) <= 200),
-  duracao_segundos integer not null check (duracao_segundos > 0)
+  duracao_segundos integer not null check (duracao_segundos > 0),
+  foreign key (equipe_id, tatica_id)
+    references prancheta.tatica (equipe_id, id) on delete cascade
 );
-create index audio_por_tatica on prancheta.audio (tatica_id);
+create index audio_por_tatica on prancheta.audio (equipe_id, tatica_id);
 
--- "Já estudei": a linha existir é a marca. equipe_id está aqui para o banco garantir
--- que só membro estuda, e só tática da própria equipe; quem sai leva a marca junto.
+-- "Já estudei": a linha existir é a marca. As duas chaves garantem que só membro estuda, e
+-- só tática da própria equipe; quem sai leva a marca junto.
 create table prancheta.estudo (
-  tatica_id uuid not null,
-  pessoa_id uuid not null default prancheta.pessoa_atual(),
   equipe_id uuid not null,
-  primary key (tatica_id, pessoa_id),
-  foreign key (tatica_id, equipe_id)
-    references prancheta.tatica (id, equipe_id) on delete cascade,
+  tatica_id prancheta.id_do_aparelho not null,
+  pessoa_id uuid not null default prancheta.pessoa_atual(),
+  primary key (equipe_id, tatica_id, pessoa_id),
+  foreign key (equipe_id, tatica_id)
+    references prancheta.tatica (equipe_id, id) on delete cascade,
   foreign key (equipe_id, pessoa_id)
     references prancheta.membro (equipe_id, pessoa_id) on delete cascade
 );
 create index estudo_por_membro on prancheta.estudo (equipe_id, pessoa_id);
+
+-- ---------------------------------------------------------------------------
+-- Ler: a tática como o app a escreveu
+-- ---------------------------------------------------------------------------
+
+-- Com a permissão de quem chama: da tática de outra equipe não vem nada.
+create function prancheta.montar_tatica(p_equipe uuid, p_id text) returns json
+language sql stable set search_path = ''
+as $$
+  -- Campo ausente não volta como nulo.
+  select json_strip_nulls(json_build_object(
+    'id', t.id, 'origem', t.origem, 'nome', t.nome, 'tipo', t.tipo, 'sistema', t.sistema,
+    'texto', t.texto, 'capa', t.capa,
+    'variantes', (
+      select json_agg(json_build_object(
+        'id', v.id, 'nome', v.nome, 'quandoUsar', v.quando_usar, 'desenho', v.desenho
+      ) order by v.ordem)
+      from prancheta.variante v where v.equipe_id = t.equipe_id and v.tatica_id = t.id
+    )
+  ))
+  from prancheta.tatica t where t.equipe_id = p_equipe and t.id = p_id
+$$;
+
+-- Todas da equipe, com as arquivadas, que os treinos ainda abrem. Da mais nova para a mais
+-- antiga: o id começa pela hora em que ela nasceu.
+create function prancheta.ler_taticas(p_equipe uuid)
+returns table (
+  tatica json, revisao uuid, arquivada_em timestamptz,
+  criada_por uuid, mudada_em timestamptz, mudada_por uuid
+)
+language sql stable set search_path = ''
+as $$
+  select prancheta.montar_tatica(t.equipe_id, t.id), t.revisao, t.arquivada_em,
+    t.criada_por, t.mudada_em, t.mudada_por
+  from prancheta.tatica t where t.equipe_id = p_equipe
+  order by t.id desc
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Gravar: só por função, porque ninguém tem concessão de escrever nas tabelas. Direto nelas
+-- a revisão seria um pedido de favor ao app (ADR 0007).
+-- ---------------------------------------------------------------------------
+
+-- Confere a permissão e entra na fila da equipe: até o fim do pedido, mais ninguém grava nem
+-- apaga conteúdo dela. É o que deixa as funções abaixo compararem antes e escreverem depois.
+create function prancheta.abrir_edicao(p_equipe uuid) returns void
+language plpgsql set search_path = ''
+as $$
+begin
+  perform from prancheta.equipe
+  where id = p_equipe and prancheta.pode_editar(id)
+  for no key update;
+  if not found then
+    raise exception 'sem_permissao' using errcode = '42501';
+  end if;
+end
+$$;
+
+-- Recebe a tática inteira e a revisão de onde a edição partiu, nula se ela é nova. Devolve a
+-- revisão que passou a valer.
+create function prancheta.gravar_tatica(p_equipe uuid, p_tatica json, p_revisao uuid default null)
+returns uuid
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_id constant text := p_tatica ->> 'id';
+  v_revisao uuid;
+begin
+  perform prancheta.abrir_edicao(p_equipe);
+
+  select revisao into v_revisao from prancheta.tatica where equipe_id = p_equipe and id = v_id;
+  -- Já está gravado assim: a resposta se perdeu na rede e o app mandou de novo.
+  if prancheta.montar_tatica(p_equipe, v_id)::jsonb = p_tatica::jsonb then
+    return v_revisao;
+  end if;
+  if v_revisao is distinct from p_revisao then
+    raise exception 'mudou_no_servidor' using errcode = 'P0001';
+  end if;
+
+  insert into prancheta.tatica (equipe_id, id, origem, nome, tipo, sistema, texto, capa)
+  values (
+    p_equipe, v_id, p_tatica ->> 'origem', p_tatica ->> 'nome', p_tatica ->> 'tipo',
+    p_tatica ->> 'sistema', p_tatica ->> 'texto', p_tatica -> 'capa'
+  )
+  on conflict (equipe_id, id) do update set
+    origem = excluded.origem, nome = excluded.nome, tipo = excluded.tipo,
+    sistema = excluded.sistema, texto = excluded.texto, capa = excluded.capa,
+    revisao = excluded.revisao, mudada_em = excluded.mudada_em, mudada_por = excluded.mudada_por
+  returning revisao into v_revisao;
+
+  delete from prancheta.variante where equipe_id = p_equipe and tatica_id = v_id;
+  insert into prancheta.variante (equipe_id, tatica_id, id, ordem, nome, quando_usar, desenho)
+  select p_equipe, v_id, v.value ->> 'id', v.ordinality, v.value ->> 'nome',
+    v.value ->> 'quandoUsar', v.value -> 'desenho'
+  from json_array_elements(p_tatica -> 'variantes') with ordinality v;
+
+  -- O que não voltaria igual não entra: um campo que o banco ainda não conhece sumiria sem
+  -- ninguém ver.
+  if prancheta.montar_tatica(p_equipe, v_id)::jsonb is distinct from p_tatica::jsonb
+    or 1 <> (
+      select count(distinct coalesce(v.desenho ->> 'parte', 'ataque'))
+      from prancheta.variante v where v.equipe_id = p_equipe and v.tatica_id = v_id
+    )
+  then
+    raise exception 'documento_invalido' using errcode = '22023';
+  end if;
+  return v_revisao;
+end
+$$;
+
+-- Apaga de vez, com vídeos, áudios e estudos. Usada em treino, quem barra é o gatilho de
+-- treino. A que já não existe conta como apagada: o pedido pode ser um reenvio.
+create function prancheta.apagar_tatica(p_equipe uuid, p_id text, p_revisao uuid) returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_revisao uuid;
+begin
+  perform prancheta.abrir_edicao(p_equipe);
+
+  select revisao into v_revisao from prancheta.tatica where equipe_id = p_equipe and id = p_id;
+  if v_revisao is not null and v_revisao is distinct from p_revisao then
+    raise exception 'mudou_no_servidor' using errcode = 'P0001';
+  end if;
+  delete from prancheta.tatica where equipe_id = p_equipe and id = p_id;
+end
+$$;
 
 -- ---------------------------------------------------------------------------
 -- Políticas
@@ -100,50 +370,33 @@ create policy "membro vê as táticas" on prancheta.tatica
 for select to authenticated
 using (prancheta.meu_papel(equipe_id) is not null);
 
-create policy "dono e editor criam tática" on prancheta.tatica
-for insert to authenticated
-with check (prancheta.pode_editar(equipe_id));
-
-create policy "dono e editor editam tática" on prancheta.tatica
+-- A única coluna concedida é arquivada_em.
+create policy "dono e editor arquivam tática" on prancheta.tatica
 for update to authenticated
 using (prancheta.pode_editar(equipe_id));
 
--- Nas filhas, a consulta a tatica passa pela política dela: só acha a da equipe.
 create policy "membro vê as variantes" on prancheta.variante
 for select to authenticated
-using (exists (select from prancheta.tatica t where t.id = variante.tatica_id));
-
-create policy "dono e editor mexem nas variantes" on prancheta.variante
-for all to authenticated
-using (exists (
-  select from prancheta.tatica t
-  where t.id = variante.tatica_id and prancheta.pode_editar(t.equipe_id)
-));
+using (prancheta.meu_papel(equipe_id) is not null);
 
 create policy "membro vê os vídeos" on prancheta.video
 for select to authenticated
-using (exists (select from prancheta.tatica t where t.id = video.tatica_id));
+using (prancheta.meu_papel(equipe_id) is not null);
 
 create policy "dono e editor mexem nos vídeos" on prancheta.video
 for all to authenticated
-using (exists (
-  select from prancheta.tatica t
-  where t.id = video.tatica_id and prancheta.pode_editar(t.equipe_id)
-));
+using (prancheta.pode_editar(equipe_id));
 
 create policy "membro vê os áudios" on prancheta.audio
 for select to authenticated
-using (exists (select from prancheta.tatica t where t.id = audio.tatica_id));
+using (prancheta.meu_papel(equipe_id) is not null);
 
 -- O arquivo tem de estar na pasta da equipe da tática.
 create policy "dono e editor mexem nos áudios" on prancheta.audio
 for all to authenticated
-using (exists (
-  select from prancheta.tatica t
-  where t.id = audio.tatica_id
-    and t.equipe_id = prancheta.equipe_do_audio(audio.caminho)
-    and prancheta.pode_editar(t.equipe_id)
-));
+using (
+  prancheta.pode_editar(equipe_id) and equipe_id = prancheta.equipe_do_audio(caminho)
+);
 
 create policy "cada um vê o próprio estudo, e quem treina vê todos" on prancheta.estudo
 for select to authenticated
@@ -152,10 +405,13 @@ using (
   or prancheta.pode_editar(equipe_id)
 );
 
--- Ser membro da equipe quem garante é a chave estrangeira para membro.
+-- A chave para membro já barraria quem é de fora, mas depois da chave para a tática: pela
+-- diferença entre os dois erros, daria para descobrir se um id existe.
 create policy "cada um marca o próprio estudo" on prancheta.estudo
 for insert to authenticated
-with check (pessoa_id = (select prancheta.pessoa_atual()));
+with check (
+  pessoa_id = (select prancheta.pessoa_atual()) and prancheta.meu_papel(equipe_id) is not null
+);
 
 create policy "cada um desmarca o próprio estudo" on prancheta.estudo
 for delete to authenticated
@@ -165,36 +421,44 @@ using (pessoa_id = (select prancheta.pessoa_atual()));
 -- Concessões
 -- ---------------------------------------------------------------------------
 
--- Tática não tem DELETE para ninguém: arquiva-se. equipe_id e criada_por não se
--- editam, senão quem está em duas equipes levaria a tática de uma para a outra.
-grant
-  select,
-  insert (equipe_id, nome, tipo, sistema, texto),
-  update (nome, tipo, sistema, texto, arquivada_em)
-on prancheta.tatica to authenticated;
+-- Arquivar não muda a tática nem a revisão: não atrapalha quem a está editando.
+grant select, update (arquivada_em) on prancheta.tatica to authenticated;
 
-grant
-  select,
-  insert (tatica_id, nome, quando_usar, ordem, desenho),
-  update (nome, quando_usar, ordem, desenho),
-  delete
-on prancheta.variante to authenticated;
+grant select on prancheta.variante to authenticated;
 
-grant select, insert (tatica_id, url), update (url), delete
+grant select, insert (equipe_id, tatica_id, url), update (url), delete
 on prancheta.video to authenticated;
 
-grant select, insert (tatica_id, caminho, duracao_segundos), delete
+grant select, insert (equipe_id, tatica_id, caminho, duracao_segundos), delete
 on prancheta.audio to authenticated;
 
-grant select, insert (tatica_id, equipe_id, pessoa_id), delete
+grant select, insert (equipe_id, tatica_id, pessoa_id), delete
 on prancheta.estudo to authenticated;
 
 revoke execute on function
-  prancheta.desenho_valido(jsonb),
-  prancheta.equipe_do_audio(text)
+  prancheta.tem_texto(text),
+  prancheta.tipo_valido(text),
+  prancheta.ponto_valido(jsonb, numeric),
+  prancheta.bola_valida(jsonb, jsonb, numeric),
+  prancheta.passo_valido(jsonb, jsonb, numeric),
+  prancheta.desenho_valido(json),
+  prancheta.capa_valida(json),
+  prancheta.equipe_do_audio(text),
+  prancheta.montar_tatica(uuid, text),
+  prancheta.ler_taticas(uuid),
+  prancheta.abrir_edicao(uuid),
+  prancheta.gravar_tatica(uuid, json, uuid),
+  prancheta.apagar_tatica(uuid, text, uuid)
 from public;
--- Quem grava precisa executar as conferências da tabela.
+-- montar_tatica roda com a permissão de quem lê. As conferências, com a de quem grava direto:
+-- arquivar confere a linha da tática inteira, e áudio confere o caminho.
 grant execute on function
-  prancheta.desenho_valido(jsonb),
-  prancheta.equipe_do_audio(text)
+  prancheta.tem_texto(text),
+  prancheta.tipo_valido(text),
+  prancheta.capa_valida(json),
+  prancheta.equipe_do_audio(text),
+  prancheta.montar_tatica(uuid, text),
+  prancheta.ler_taticas(uuid),
+  prancheta.gravar_tatica(uuid, json, uuid),
+  prancheta.apagar_tatica(uuid, text, uuid)
 to authenticated;

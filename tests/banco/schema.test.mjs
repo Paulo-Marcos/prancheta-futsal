@@ -42,11 +42,17 @@ testar("função interna não se chama pela API", async (c) => {
   assert.deepEqual(
     internas.map((f) => f.proname),
     [
+      "abrir_edicao",
+      "bola_valida",
       "criar_perfil",
+      "desenho_valido",
       "exigir_convite_aberto",
       "exigir_dono",
+      "passo_valido",
+      "ponto_valido",
       "resumir_token",
       "revogar_convites",
+      "segurar_tatica_usada",
     ],
   );
 });
@@ -69,30 +75,19 @@ testar("ninguém pode truncar nem criar gatilho nas tabelas", async (c) => {
 
 // Lista exata: conceder uma coluna a mais reprova aqui. As que ligam a linha à equipe ou à
 // tática ficam fora de UPDATE, senão a linha iria para onde a pessoa não pode escrever.
+// Tática e treino não têm nada além do arquivar: gravar é por função, que confere a revisão.
 const COLUNAS_GRAVAVEIS = {
-  audio: { insert: ["tatica_id", "caminho", "duracao_segundos"], update: [] },
+  audio: { insert: ["equipe_id", "tatica_id", "caminho", "duracao_segundos"], update: [] },
   convite: { insert: [], update: ["revogado_em"] },
   equipe: { insert: [], update: ["nome"] },
-  estudo: { insert: ["tatica_id", "pessoa_id", "equipe_id"], update: [] },
-  item_treino: {
-    insert: ["treino_id", "equipe_id", "ordem", "minutos", "tatica_id", "atividade"],
-    update: ["ordem", "minutos", "tatica_id", "atividade"],
-  },
+  estudo: { insert: ["equipe_id", "tatica_id", "pessoa_id"], update: [] },
+  item_treino: { insert: [], update: [] },
   membro: { insert: [], update: ["posicao"] },
   perfil: { insert: [], update: [] },
-  tatica: {
-    insert: ["equipe_id", "nome", "tipo", "sistema", "texto"],
-    update: ["nome", "tipo", "sistema", "texto", "arquivada_em"],
-  },
-  treino: {
-    insert: ["equipe_id", "inicio", "duracao_minutos", "local", "objetivo"],
-    update: ["inicio", "duracao_minutos", "local", "objetivo"],
-  },
-  variante: {
-    insert: ["tatica_id", "nome", "quando_usar", "ordem", "desenho"],
-    update: ["nome", "quando_usar", "ordem", "desenho"],
-  },
-  video: { insert: ["tatica_id", "url"], update: ["url"] },
+  tatica: { insert: [], update: ["arquivada_em"] },
+  treino: { insert: [], update: [] },
+  variante: { insert: [], update: [] },
+  video: { insert: ["equipe_id", "tatica_id", "url"], update: ["url"] },
 };
 
 testar("o app grava exatamente as colunas previstas", async (c) => {
@@ -112,5 +107,16 @@ testar("o app grava exatamente as colunas previstas", async (c) => {
   assert.deepEqual(
     Object.fromEntries(concedidas.map(({ tabela, ...colunas }) => [tabela, colunas])),
     COLUNAS_GRAVAVEIS,
+  );
+});
+
+testar("o app só apaga direto o que não tem função para apagar", async (c) => {
+  const tabelas = await c.admin(
+    `select relname from pg_class where relnamespace = 'prancheta'::regnamespace
+       and relkind = 'r' and has_table_privilege('authenticated', oid, 'delete') order by relname`,
+  );
+  assert.deepEqual(
+    tabelas.map(({ relname }) => relname),
+    ["audio", "equipe", "estudo", "membro", "video"],
   );
 });
