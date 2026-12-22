@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, render, screen, userEvent } from "@testing-library/react-native";
 import { Redirect } from "expo-router";
-import { Text } from "react-native";
+import { StyleSheet, Text } from "react-native";
 import { temMarcadores } from "@/dominio/jogada/formacoes";
 import { agruparTipos } from "@/dominio/tatica/tipos";
 import { taticasNoAparelho } from "@/infraestrutura/aparelho/taticas";
@@ -61,6 +61,11 @@ describe("Criar tática", () => {
     await tocar("Abrir a quadra");
     expect(aoAbrirQuadra).not.toHaveBeenCalled();
     expect(screen.getByText("Dê um nome à tática.")).toBeOnTheScreen();
+  });
+
+  it("as formações ficam com a altura que sobra, para o botão caber em tela baixa", () => {
+    const { flexGrow } = StyleSheet.flatten(screen.getByLabelText("Começar de").props.style);
+    expect(flexGrow).toBe(1);
   });
 
   it("leva nome, tipo e formação", async () => {
