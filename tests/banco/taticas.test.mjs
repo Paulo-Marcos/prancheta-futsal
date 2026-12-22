@@ -218,6 +218,24 @@ testar("criar com um id que já existe, mas diferente, é recusado", async (c) =
   await exigirErro(
     gravarTatica(c.editor, c.azul, { ...COMPLETA, nome: "Outra" }),
     "mudou_no_servidor",
+testar("mudar só a ordem das peças é uma mudança, e fica guardada", async (c) => {
+  const revisao = await gravarTatica(c.editor, c.azul, COMPLETA);
+  const outra = structuredClone(COMPLETA);
+  const { inicio } = outra.variantes[0].desenho;
+  inicio.pecas = Object.fromEntries(Object.entries(inicio.pecas).reverse());
+  const nova = await gravarTatica(c.editor, c.azul, outra, revisao);
+  assert.notEqual(nova, revisao);
+  const [{ tatica }] = await lerTaticas(c.atleta, c.azul);
+  assert.equal(JSON.stringify(tatica.variantes), JSON.stringify(outra.variantes));
+
+  // Fora do desenho, a ordem das chaves não diz nada, nem na capa: é a mesma tática.
+  const { capa, ...resto } = outra;
+  const mesma = { capa: { canto: capa.canto, passo: capa.passo }, ...resto };
+  assert.equal(await gravarTatica(c.editor, c.azul, mesma, nova), nova);
+  const cantoTrocado = { ...outra, capa: { ...capa, canto: [...capa.canto].reverse() } };
+  assert.notEqual(await gravarTatica(c.editor, c.azul, cantoTrocado, nova), nova);
+});
+
   );
 });
 

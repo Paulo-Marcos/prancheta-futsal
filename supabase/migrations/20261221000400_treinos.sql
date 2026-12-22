@@ -117,6 +117,7 @@ begin
   perform prancheta.abrir_edicao(p_equipe);
 
   select revisao into v_revisao from prancheta.treino where equipe_id = p_equipe and id = v_id;
+  -- Aqui o jsonb vê tudo: nada no treino depende da ordem das chaves.
   if prancheta.montar_treino(p_equipe, v_id)::jsonb = p_treino::jsonb then
     return v_revisao;
   end if;

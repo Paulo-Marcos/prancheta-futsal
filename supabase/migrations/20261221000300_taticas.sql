@@ -299,8 +299,17 @@ begin
   perform prancheta.abrir_edicao(p_equipe);
 
   select revisao into v_revisao from prancheta.tatica where equipe_id = p_equipe and id = v_id;
-  -- Já está gravado assim: a resposta se perdeu na rede e o app mandou de novo.
-  if prancheta.montar_tatica(p_equipe, v_id)::jsonb = p_tatica::jsonb then
+  -- Já está gravado assim: a resposta se perdeu na rede e o app mandou de novo. Os desenhos se
+  -- comparam pelo texto, porque o jsonb não vê a ordem das peças, e ela é parte do desenho.
+  if prancheta.montar_tatica(p_equipe, v_id)::jsonb = p_tatica::jsonb
+    and (
+      select string_agg(v.desenho::text, ' ' order by v.ordem)
+      from prancheta.variante v where v.equipe_id = p_equipe and v.tatica_id = v_id
+    ) = (
+      select string_agg((v.value -> 'desenho')::text, ' ' order by v.ordinality)
+      from json_array_elements(p_tatica -> 'variantes') with ordinality v
+    )
+  then
     return v_revisao;
   end if;
   if v_revisao is distinct from p_revisao then
