@@ -451,6 +451,23 @@ describe("Treinar", () => {
     expect(screen.getByText("Certo, a 1,6 m do combinado")).toBeOnTheScreen();
   });
 
+  it("o painel tem a mesma altura na pergunta, na resposta e no resultado", async () => {
+    const altura = () =>
+      StyleSheet.flatten(screen.getByTestId("lugar-do-texto").props.style).height;
+    await abrirTreino();
+    const pergunta = altura();
+    await responder(4, 10);
+    expect(altura()).toBe(pergunta);
+    await seguir();
+    await responder(4, 10);
+    await seguir("Ver resultado");
+    const cartao = StyleSheet.flatten(botao(/^Passo 1/).props.style).height;
+    const barras = 6;
+    expect(altura() + cartao).toBe(pergunta + barras);
+    // Muitos passos correm de lado, numa linha só.
+    expect(screen.getByTestId("passos-respondidos").props.horizontal).toBe(true);
+  });
+
   it("não conta como resposta quando o dedo arrasta", async () => {
     await abrirTreino();
     await tocarNaQuadra(4, 10, 40);

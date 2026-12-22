@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { BarrasDePasso } from "@/compartilhado/controles/BarrasDePasso";
+import { ALTURA_DA_BARRA, BarrasDePasso } from "@/compartilhado/controles/BarrasDePasso";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { Painel } from "@/compartilhado/controles/Painel";
 import { Texto } from "@/compartilhado/controles/Texto";
@@ -8,7 +8,7 @@ import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
 import { usePeloTeclado } from "@/compartilhado/controles/usePeloTeclado";
 import type { Marca } from "@/compartilhado/quadra/MarcaDoToque";
 import { Quadra } from "@/compartilhado/quadra/Quadra";
-import { cores } from "@/compartilhado/tema/tema";
+import { alturas, cores } from "@/compartilhado/tema/tema";
 import { NOME_DA_POSICAO, type Desenho, type Posicao } from "@/dominio/jogada/jogada";
 import { quadroApos } from "@/dominio/jogada/quadro";
 import { conferirToque, type Resposta } from "@/dominio/jogada/treinarPosicao";
@@ -120,18 +120,17 @@ export function Treinar({ comFoco, aoRever, ...opcoes }: Props) {
       />
       <Painel>
         {!acabou && <BarrasDePasso total={total} feitos={respostas.length} />}
-        <View style={estilos.linha}>
+        <View
+          testID="lugar-do-texto"
+          style={[estilos.linha, total > 0 && (acabou ? estilos.doResultado : estilos.doPasso)]}
+        >
           {total === 0 ? (
             <SemPassos
               titulo="Ainda não há o que treinar"
               texto="Esta variante só tem a posição inicial."
             />
           ) : (
-            <View
-              aria-live="polite"
-              testID="lugar-do-texto"
-              style={[estilos.fala, !acabou && estilos.doPasso]}
-            >
+            <View aria-live="polite" style={estilos.fala}>
               {acabou ? (
                 <TituloDoResultado respostas={respostas} />
               ) : tentativa ? (
@@ -226,6 +225,8 @@ const estilos = StyleSheet.create({
   linha: { flexDirection: "row", gap: 12 },
   fala: { flex: 1 },
   doPasso: { height: LUGAR_DO_TEXTO },
+  // Os cartões tomam o lugar das barras: o painel fica com a mesma altura, e a quadra não encolhe.
+  doResultado: { height: LUGAR_DO_TEXTO + ALTURA_DA_BARRA - alturas.toque },
   resposta: { flex: 1, gap: 6 },
   titulo: { letterSpacing: -0.3 },
   apoio: { marginTop: 2 },

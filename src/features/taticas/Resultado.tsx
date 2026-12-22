@@ -15,7 +15,9 @@ export function TituloDoResultado({ respostas }: Props) {
       <Texto role="heading" aria-level={2} tamanho={22} peso={800} style={estilos.titulo}>
         {`Você acertou ${acertos} de ${respostas.length}`}
       </Texto>
-      <Texto cor={cores.suave}>{conselhoDoResultado(respostas)}</Texto>
+      <Texto tamanho={14} cor={cores.suave} style={estilos.conselho}>
+        {conselhoDoResultado(respostas)}
+      </Texto>
     </View>
   );
 }
@@ -29,15 +31,18 @@ type PassosProps = Props & {
   comFoco: boolean;
 };
 
-/** Um cartão por passo; tocar leva a ele em Aprender. De muitos, aparecem duas linhas e meia. */
+/**
+ * Um cartão por passo; tocar leva a ele em Aprender. Quando são muitos, a fila corre de lado: o
+ * painel não cresce, e a quadra não pula. */
 export function PassosRespondidos({ respostas, aoRever, comFoco }: PassosProps) {
   const primeiro = useRef<ComponentRef<typeof View>>(null);
   useFocoAoAbrir(primeiro, comFoco);
   return (
     <ScrollView
       role="list"
-      nestedScrollEnabled
-      bounces={false}
+      testID="passos-respondidos"
+      horizontal
+      showsHorizontalScrollIndicator={false}
       style={estilos.rolagem}
       contentContainerStyle={estilos.passos}
     >
@@ -53,8 +58,8 @@ export function PassosRespondidos({ respostas, aoRever, comFoco }: PassosProps) 
               onPress={() => aoRever(passo)}
               style={[estilos.passo, !acertou && estilos.longe]}
             >
-              <Icone nome={acertou ? "certo" : "errado"} tamanho={20} cor={cor} espessura={3} />
-              <Texto tamanho={14} peso={700} cor={cor} numberOfLines={1}>
+              <Icone nome={acertou ? "certo" : "errado"} tamanho={16} cor={cor} espessura={3.4} />
+              <Texto tamanho={14} peso={700} cor={cor} numberOfLines={1} style={estilos.nome}>
                 {respostas.length > CABEM_COM_NOME ? passo : `Passo ${passo}`}
               </Texto>
             </Pressable>
@@ -65,28 +70,27 @@ export function PassosRespondidos({ respostas, aoRever, comFoco }: PassosProps) 
   );
 }
 
-const ALTURA_DO_CARTAO = 60;
-const VAO = 8;
 /** Dá lugar ao anel de foco, que a rolagem cortaria. */
 const FOLGA = 6;
 
 const estilos = StyleSheet.create({
-  titulo: { letterSpacing: -0.3 },
-  fala: { flex: 1, minHeight: ALTURA_DO_CARTAO, justifyContent: "center" },
+  titulo: { lineHeight: 24, letterSpacing: -0.3 },
+  conselho: { lineHeight: 17 },
+  fala: { flex: 1, justifyContent: "center" },
   rolagem: {
     flexGrow: 0,
-    margin: -FOLGA,
-    maxHeight: 2.4 * ALTURA_DO_CARTAO + 2 * VAO + FOLGA,
+    marginVertical: -FOLGA,
+    marginHorizontal: -20,
   },
-  passos: { flexDirection: "row", flexWrap: "wrap", gap: VAO, padding: FOLGA },
+  passos: { flexGrow: 1, gap: 8, paddingVertical: FOLGA, paddingHorizontal: 20 },
   item: { flexGrow: 1, flexBasis: 0, minWidth: alturas.toque },
   passo: {
-    minHeight: ALTURA_DO_CARTAO,
-    borderRadius: 14,
+    height: alturas.toque,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
     backgroundColor: cores.okFundo,
   },
+  nome: { lineHeight: 17 },
   longe: { backgroundColor: cores.erroFundo },
 });

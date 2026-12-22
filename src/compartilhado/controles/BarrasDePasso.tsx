@@ -42,7 +42,7 @@ function Barra({ feita }: { feita: boolean }) {
   return <View style={[estilos.barra, feita && estilos.feita]} />;
 }
 
-const ALTURA_DA_BARRA = 6;
+export const ALTURA_DA_BARRA = 6;
 /** Na tela a fila só tem a altura da barra. O alvo sobe até a borda do painel e desce o resto. */
 const ACIMA = 12;
 
