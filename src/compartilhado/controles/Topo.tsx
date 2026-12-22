@@ -7,12 +7,13 @@ import { alturas, cores, raios } from "../tema/tema";
 import { Icone } from "./Icone";
 import { Texto } from "./Texto";
 
-export type Volta = { para: Href; nome: string };
+/** Uma seta que leva a outro endereço, ou que só fecha uma etapa desta mesma tela. */
+export type Volta = { nome: string } & ({ para: Href } | { aoTocar: () => void });
 
 type Props = {
   titulo: string;
   apoio?: string;
-  /** Para onde a seta leva. Sem isto, para a lista. */
+  /** O que a seta faz. Sem isto, leva à lista. */
   volta?: Volta;
   /** Presente quando o título abre uma escolha, como a de variante. */
   trocar?: { rotulo: string; aoTocar: () => void };
@@ -30,11 +31,7 @@ export function Topo({ titulo, apoio, volta = LISTA, trocar, acao }: Props) {
     <View role="banner" style={[estilos.topo, { paddingTop: margens.top }]}>
       <StatusBar style="light" />
       <View style={estilos.linha}>
-        <Link href={volta.para} dismissTo asChild>
-          <Pressable aria-label={volta.nome} style={estilos.voltar}>
-            <Icone nome="volta" cor={cores.cartao} />
-          </Pressable>
-        </Link>
+        <Seta volta={volta} />
         {trocar ? (
           <Pressable
             role="button"
@@ -50,6 +47,29 @@ export function Topo({ titulo, apoio, volta = LISTA, trocar, acao }: Props) {
         {acao}
       </View>
     </View>
+  );
+}
+
+function Seta({ volta }: { volta: Volta }) {
+  const icone = <Icone nome="volta" cor={cores.cartao} />;
+  if ("aoTocar" in volta) {
+    return (
+      <Pressable
+        role="button"
+        aria-label={volta.nome}
+        onPress={volta.aoTocar}
+        style={estilos.voltar}
+      >
+        {icone}
+      </Pressable>
+    );
+  }
+  return (
+    <Link href={volta.para} dismissTo asChild>
+      <Pressable aria-label={volta.nome} style={estilos.voltar}>
+        {icone}
+      </Pressable>
+    </Link>
   );
 }
 

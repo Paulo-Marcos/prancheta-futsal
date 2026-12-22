@@ -12,6 +12,7 @@ import { cores, LARGURA_DA_COLUNA } from "../tema/tema";
 import { Botao } from "./Botao";
 import { BotaoDeFechar, Cobertura } from "./Cobertura";
 import { Icone, type NomeDeIcone } from "./Icone";
+import { pararNaPonta } from "./pararNaPonta";
 import { Texto } from "./Texto";
 
 type Props = {
@@ -75,10 +76,9 @@ export function LinhaDaGaveta(props: LinhaProps) {
   const cor = desativada ? cores.contorno : perigo ? cores.erro : cores.tinta;
   return (
     <Pressable
+      {...pararNaPonta(desativada, aoTocar)}
       role="button"
-      disabled={desativada}
-      onPress={aoTocar}
-      style={({ pressed }) => [estilos.linha, pressed && estilos.pressionada]}
+      style={({ pressed }) => [estilos.linha, pressed && !desativada && estilos.pressionada]}
     >
       <Icone nome={icone} cor={cor} />
       <View style={estilos.textos}>

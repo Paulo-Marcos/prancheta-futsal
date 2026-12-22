@@ -1,5 +1,6 @@
-import { router, usePreventRemove } from "expo-router";
+import { useCanGoBack, usePreventRemove } from "expo-router";
 import { useState } from "react";
+import { useRecarregarSemPerguntar } from "./useVoltarFecha";
 
 /**
  * Segura a saída da tela enquanto há o que perder: a seta do topo, o voltar do navegador e do
@@ -11,7 +12,9 @@ import { useState } from "react";
 export function useSaidaProtegida(temMudanca: boolean, recuar?: () => void) {
   const [liberada, setLiberada] = useState(false);
   const [saidaPedida, setSaidaPedida] = useState<(() => void) | null>(null);
-  const segura = (temMudanca || (recuar !== undefined && router.canGoBack())) && !liberada;
+  const temTelaAtras = useCanGoBack();
+  const segura = (temMudanca || (recuar !== undefined && temTelaAtras)) && !liberada;
+  useRecarregarSemPerguntar(segura && !temMudanca);
   const soltar = usePreventRemove(segura, ({ repeat }) => {
     if (recuar) recuar();
     else setSaidaPedida(() => repeat);
