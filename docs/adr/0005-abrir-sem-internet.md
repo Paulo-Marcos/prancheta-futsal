@@ -5,14 +5,18 @@
 **Decisão.** Um service worker escrito à mão (`public/sw.js`) guarda o app inteiro na primeira visita. Toda
 abertura sai do que está guardado, e antes disso ele pergunta ao site qual é a versão no ar, em `versao.json`:
 
-| O que acontece                                | O que a pessoa vê                                   |
-| --------------------------------------------- | --------------------------------------------------- |
-| Mesma versão, ou sem rede                     | A guardada, na hora                                 |
-| Versão nova, e ela chega inteira em até 2,5 s | A nova, já nesta abertura                           |
-| Rede lenta                                    | A guardada, em até 4 s; a nova termina de baixar    |
-| Rede que conecta e não responde               | A guardada, em 1,5 s                                |
-| Versão nova que não cabe no aparelho          | A nova, direto do site; sem rede, a última guardada |
-| Site sem `versao.json`                        | O que o site mandar: ninguém fica preso na guardada |
+| O que acontece                                 | O que a pessoa vê                                      |
+| ---------------------------------------------- | ------------------------------------------------------ |
+| Mesma versão, ou sem rede                      | A guardada, na hora                                    |
+| Versão nova, e ela chega inteira em até 4 s    | A nova, já nesta abertura                              |
+| Rede lenta                                     | A guardada, em 4 s no máximo; a nova termina de baixar |
+| Rede que conecta e não responde                | A guardada, em 1,5 s                                   |
+| Site recusando ou fora do ar (403, 429, 5xx)   | A guardada                                             |
+| Versão nova que não cabe no aparelho           | A nova, direto do site; sem rede, a última guardada    |
+| Publicação pela metade, página nova sem código | A guardada                                             |
+| Site sem `versao.json`, ou com ele estragado   | O que o site mandar: ninguém fica preso na guardada    |
+
+Os 4 s são o limite de toda a espera, contado do início da abertura.
 
 **Por quê.** Guardar primeiro e atualizar depois, o comum, mostraria a versão velha em toda entrega. Buscar a
 página no site primeiro mostraria a nova, mas com o código dela ainda por baixar: se o sinal caísse ali, a tela
@@ -30,24 +34,40 @@ ficaria em branco com um app inteiro no aparelho. Por isso só se abre versão g
 **Consequências.**
 
 - Arquivo novo na exportação entra na lista sozinho. A exportação reprova se o código citar um que ficou fora.
-- O service worker e a lista são de entregas diferentes por alguns minutos: o `sw.js` antigo lê o `versao.json`
-  novo. Mudar o formato da lista exige que o antigo ainda a entenda.
+- Uma entrega baixa de 427 a 648 KB nas que foram medidas: o que muda sempre é o arquivo de entrada.
+- O `sw.js` antigo lê o `versao.json` novo. Mudar o formato da lista exige que o antigo ainda a entenda.
 - Voltar ao app que ficou em segundo plano não é abrir: para ver a versão nova é preciso fechá-lo e abrir.
 - O domínio é dividido com outros sites: só se mexe em cache que começa por `prancheta:`. As táticas ficam em
   outro lugar, o `localStorage`, que este arquivo não alcança.
+
+**Limites.**
+
 - O endereço sem a barra final, `/prancheta-futsal`, fica fora do alcance do service worker e não abre sem rede.
   O app e o ícone da tela inicial usam o endereço com a barra.
+- Sem espaço para a versão nova, cada abertura com rede tenta baixá-la de novo.
+- Wi-fi que troca a resposta do site pela página de entrada dele mostra essa página. Com HTTPS isso só acontece
+  onde a rede instalou um certificado próprio no aparelho; no resto, vale como falta de rede.
+- O iPhone pode apagar o que um site guardou quando ele fica um tempo sem uso. O navegador embutido de outros
+  aplicativos pode não ter service worker, e aí o app segue como era. Nenhum dos dois foi testado.
 
-**Saída, se ele sair com defeito.** O navegador confere o `sw.js` a cada abertura, mesmo que o guardado esteja
-quebrado. Para desligar em todos os aparelhos, publique `scripts/desligar-sem-internet.js` no lugar dele e tire
-`ligarSemInternet` de `app/_layout.tsx`:
+**Saída, se ele sair com defeito.** Desligue a chave em `src/infraestrutura/aparelho/semInternet.json` e publique:
 
-```bash
-cp scripts/desligar-sem-internet.js public/sw.js
+```json
+{ "ligado": false }
 ```
 
-A abertura seguinte à entrega apaga o que foi guardado, e a outra já vem do site. Não basta apagar o `sw.js`:
-o navegador manteria o antigo.
+A exportação passa a publicar `scripts/desligar-sem-internet.js` no lugar do `sw.js`, e o app deixa de ligá-lo.
+O portão passa nos dois estados. O navegador confere o `sw.js` a cada abertura, mesmo com o guardado quebrado:
+
+- A primeira abertura depois da entrega ainda pode sair do defeituoso, e a seguinte já vem do site.
+- Se o defeito for nunca responder, o navegador leva uns 5 minutos para desistir dele e trocar.
+- O que estava guardado só é apagado numa abertura sem outra página do app, para não tirar o código de baixo de
+  uma edição em curso.
+- Não basta apagar o `sw.js` do site: o navegador manteria o antigo.
+- Enquanto a chave estiver desligada, a tela de tática recebida promete o que não acontece: reveja a frase
+  "abre sem internet" em `TelaRecebida.tsx` se for ficar assim.
+
+Para ligar de novo, volte a chave: quem abrir com internet guarda tudo outra vez.
 
 **Prova no navegador.** Fica fora do portão, porque pede o Playwright instalado na máquina. Rode ao mexer no
 `sw.js`, com duas exportações diferentes, cada uma copiada de `dist` depois de `npm run exportar:web`:
