@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -169,3 +178,31 @@ for (const semInternet of [true, false]) {
     assert.ok(quebrados.includes("tatica/diagonal.html: /app/some.png"));
   });
 }
+
+/** O comando de verdade, num projeto pequeno: é ele que a publicação roda. */
+function rodarComando(t, ligado) {
+  const raiz = mkdtempSync(join(tmpdir(), "prancheta-projeto-"));
+  t.after(() => rmSync(raiz, { recursive: true }));
+  const doProjeto = (nome) => readFileSync(new URL(`../${nome}`, import.meta.url), "utf8");
+  const arquivos = {
+    "app.json": JSON.stringify({ expo: { experiments: { baseUrl: "/app" } } }),
+    "src/infraestrutura/aparelho/semInternet.json": JSON.stringify({ ligado }),
+    "scripts/preparar-web.mjs": doProjeto("scripts/preparar-web.mjs"),
+    "scripts/desligar-sem-internet.js": doProjeto("scripts/desligar-sem-internet.js"),
+  };
+  for (const [nome, conteudo] of Object.entries(arquivos)) {
+    mkdirSync(dirname(join(raiz, nome)), { recursive: true });
+    writeFileSync(join(raiz, nome), conteudo);
+  }
+  const manifest = JSON.stringify({ start_url: "./", scope: "./", icons: [] });
+  const dist = exportar(t, { "+not-found.html": MODELO, "manifest.webmanifest": manifest });
+  cpSync(dist, join(raiz, "dist"), { recursive: true });
+  execFileSync(process.execPath, [join(raiz, "scripts/preparar-web.mjs")], { timeout: 20_000 });
+  return readFileSync(join(raiz, "dist/sw.js"), "utf8");
+}
+
+test("o comando obedece à chave do projeto: ligada mantém o sw.js, desligada põe a saída", (t) => {
+  const saida = new URL("../scripts/desligar-sem-internet.js", import.meta.url);
+  assert.equal(rodarComando(t, true), "código");
+  assert.equal(rodarComando(t, false), readFileSync(saida, "utf8"));
+});
