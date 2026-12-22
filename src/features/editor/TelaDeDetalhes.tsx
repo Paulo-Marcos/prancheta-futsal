@@ -7,8 +7,8 @@ import { SISTEMAS, type Tatica } from "@/dominio/tatica/tatica";
 import type { GrupoDeTipos } from "@/dominio/tatica/tipos";
 import { EscolhaDeTipo } from "./EscolhaDeTipo";
 import { Formulario, Grupo } from "./Formulario";
-import { NaoSalvou, SairSemSalvar } from "./janelas";
-import { useSaidaProtegida } from "./useSaidaProtegida";
+import { JanelasDaGravacao } from "./JanelasDaGravacao";
+import { useGravacao, type Resultado } from "./useGravacao";
 
 type Props = {
   tatica: Tatica;
@@ -27,30 +27,17 @@ export function TelaDeDetalhes(props: Props) {
   const { tatica: original, grupos, aoCriarTipo, volta, aoSalvar, aoConcluir } = props;
   const campo = useRef<ComponentRef<typeof TextInput>>(null);
   const [tatica, setTatica] = useState(original);
-  const [falhou, setFalhou] = useState(false);
   const nome = tatica.nome.trim();
   const mudou = JSON.stringify(tatica) !== JSON.stringify(original);
-  const saida = useSaidaProtegida(mudou);
+  const gravacao = useGravacao({ valor: tatica, mudou, gravar, aoConcluir });
 
-  async function salvar(): Promise<boolean> {
+  async function gravar(): Promise<Resultado> {
     if (!nome) {
       campo.current?.focus();
-      return false;
+      return "falta";
     }
-    const guardou = await aoSalvar({ ...tatica, nome, texto: tatica.texto?.trim() || undefined });
-    setFalhou(!guardou);
-    return guardou;
-  }
-
-  async function concluir() {
-    if (mudou && !(await salvar())) return;
-    saida.liberar();
-    aoConcluir();
-  }
-
-  async function salvarESair() {
-    if (await salvar()) saida.sair();
-    else saida.ficar();
+    const pronta = { ...tatica, nome, texto: tatica.texto?.trim() || undefined };
+    return (await aoSalvar(pronta)) ? "guardou" : "recusou";
   }
 
   return (
@@ -58,7 +45,7 @@ export function TelaDeDetalhes(props: Props) {
       <Formulario
         titulo="Detalhes"
         volta={volta}
-        acao={{ nome: "Salvar tática", aoTocar: () => void concluir() }}
+        acao={{ nome: "Salvar tática", aoTocar: gravacao.concluir }}
       >
         <CampoDeTexto
           ref={campo}
@@ -91,15 +78,10 @@ export function TelaDeDetalhes(props: Props) {
           maxLength={600}
         />
       </Formulario>
-      {saida.pedindo && (
-        <SairSemSalvar
-          perda={`As mudanças em ${original.nome} ainda não foram salvas.`}
-          aoSalvar={() => void salvarESair()}
-          aoFicar={saida.ficar}
-          aoDescartar={saida.sair}
-        />
-      )}
-      {falhou && !saida.pedindo && <NaoSalvou aoFechar={() => setFalhou(false)} />}
+      <JanelasDaGravacao
+        gravacao={gravacao}
+        perda={() => `As mudanças em ${original.nome} ainda não foram salvas.`}
+      />
     </>
   );
 }

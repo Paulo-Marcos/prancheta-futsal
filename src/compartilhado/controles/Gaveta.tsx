@@ -13,6 +13,7 @@ import { alturas, cores, LARGURA_DA_COLUNA } from "../tema/tema";
 import { Botao } from "./Botao";
 import { Icone, type NomeDeIcone } from "./Icone";
 import { Texto } from "./Texto";
+import { useEcoDoToque } from "./useEcoDoToque";
 
 type Props = {
   titulo: string;
@@ -27,6 +28,8 @@ type Props = {
 /** Folha que sobe do pé da tela para uma escolha curta. Prende o foco enquanto está aberta. */
 export function Gaveta({ titulo, apoio, comFechar = false, aoFechar, children }: Props) {
   const margens = useSafeAreaInsets();
+  // A folha cobre o que a abriu: o segundo toque de um toque duplo cai do lado de fora dela.
+  const { ehEco } = useEcoDoToque(true);
   return (
     <Modal transparent statusBarTranslucent onRequestClose={aoFechar} aria-label={titulo}>
       <KeyboardAvoidingView
@@ -38,7 +41,7 @@ export function Gaveta({ titulo, apoio, comFechar = false, aoFechar, children }:
           aria-hidden
           style={StyleSheet.absoluteFill}
           onStartShouldSetResponder={() => true}
-          onResponderRelease={aoFechar}
+          onResponderRelease={() => !ehEco() && aoFechar()}
         />
         <View style={estilos.folha}>
           <View style={estilos.topo}>

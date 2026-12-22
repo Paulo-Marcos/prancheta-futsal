@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { CampoDeTexto } from "@/compartilhado/controles/CampoDeTexto";
 import { Gaveta, LinhaDaGaveta, ParDeBotoes } from "@/compartilhado/controles/Gaveta";
@@ -118,45 +118,3 @@ export function TrocaDeVariante({ variantes, aberta, aoEscolher, aoFechar }: Tro
     </Gaveta>
   );
 }
-
-type SairProps = {
-  /** O que se perde. */
-  perda: string;
-  aoSalvar: () => void;
-  aoFicar: () => void;
-  aoDescartar: () => void;
-};
-
-export function SairSemSalvar({ perda, aoSalvar, aoFicar, aoDescartar }: SairProps) {
-  return (
-    <Gaveta titulo="Sair sem salvar?" apoio={perda} aoFechar={aoFicar}>
-      <View style={estilos.pilha}>
-        <Botao aoTocar={aoSalvar}>Salvar e sair</Botao>
-        <Botao tipo="secundario" aoTocar={aoFicar}>
-          Continuar editando
-        </Botao>
-        <Botao tipo="perigo" aoTocar={aoDescartar}>
-          Descartar mudanças
-        </Botao>
-      </View>
-    </Gaveta>
-  );
-}
-
-export function NaoSalvou({ aoFechar }: { aoFechar: () => void }) {
-  return (
-    <Gaveta
-      titulo="Não foi possível salvar"
-      apoio="O aparelho está sem espaço ou não deixa o app guardar. Suas mudanças continuam aqui. Libere espaço e salve de novo."
-      aoFechar={aoFechar}
-    >
-      <Botao tipo="secundario" aoTocar={aoFechar}>
-        Continuar editando
-      </Botao>
-    </Gaveta>
-  );
-}
-
-const estilos = StyleSheet.create({
-  pilha: { gap: 10 },
-});

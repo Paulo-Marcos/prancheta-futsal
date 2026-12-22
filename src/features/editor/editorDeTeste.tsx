@@ -125,6 +125,19 @@ export function conferirLugar(peca: Peca | "bola" | "alca", [x, y]: Ponto) {
   ]);
 }
 
+/** Um botão que acabou de nascer ignora o toque por um instante: pode ser o eco do anterior. */
+export const passarOEco = () => {
+  const agora = Date.now();
+  jest.spyOn(Date, "now").mockImplementation(() => agora + 1000);
+};
+/** Toque curto, sem o tempo que `userEvent` leva apertando. */
+export const tocarDeRelance = (alvo: ReturnType<typeof botao>) => fireEvent.press(alvo);
+export const tocarForaDaGaveta = () =>
+  fireEvent(
+    screen.getByTestId("fora-da-gaveta", { includeHiddenElements: true }),
+    "responderRelease",
+  );
+
 export async function concluir(): Promise<Tatica> {
   await tocar("Concluir");
   return aoSalvar.mock.lastCall![0];

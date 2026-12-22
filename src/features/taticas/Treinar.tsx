@@ -20,7 +20,7 @@ import type { Ponto } from "@/dominio/quadra/medidas";
 import { Painel, PAINEL_ESSENCIAL, PAINEL_DO_RESULTADO } from "@/compartilhado/controles/Painel";
 import { PassosRespondidos, TituloDoResultado } from "./Resultado";
 import { Selo } from "./Selo";
-import { useEcoDoToque } from "./useEcoDoToque";
+import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
 import { useReproducao } from "./useReproducao";
 
 type Props = {

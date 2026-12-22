@@ -24,10 +24,13 @@ import {
   levantar,
   levar,
   soltar,
+  passarOEco,
   TATICA,
   teclar,
   tentarSair,
   tocar,
+  tocarDeRelance,
+  tocarForaDaGaveta,
   tocarNaPeca,
 } from "./editorDeTeste";
 import { saida } from "./rotasDeTeste";
@@ -56,6 +59,7 @@ async function bloquearComD() {
 const aneis = (peca: string) =>
   camada(peca).queryAll((no) => no.props.r === "1.42" || no.props.r === 1.42).length;
 
+afterEach(() => jest.restoreAllMocks());
 beforeEach(() => {
   jest.clearAllMocks();
   aoSalvar.mockResolvedValue(true);
@@ -461,11 +465,64 @@ describe("sair", () => {
       expect(screen.getByText("Não foi possível salvar")).toBeOnTheScreen();
       expect(aoConcluir).not.toHaveBeenCalled();
       expect(saida.repetir).not.toHaveBeenCalled();
+      passarOEco();
       await tocar("Continuar editando");
+      expect(screen.queryByText("Não foi possível salvar")).toBeNull();
+      expect(screen.queryByText("Sair sem salvar?")).toBeNull();
       expect(saida.segura).toBe(true);
       conferirLugar("D", [12, 12]);
     },
   );
+
+  it.each([
+    ["Concluir", aoConcluir],
+    ["Salvar e sair", saida.repetir],
+  ])("depois da falha em %s, Tentar de novo guarda e segue", async (nome, seguir) => {
+    aoSalvar.mockResolvedValue(false);
+    await abrirEditor();
+    await arrastar([16, 14], [12, 12]);
+    if (nome === "Salvar e sair") await tentarSair();
+    await tocar(nome);
+    passarOEco();
+    await tocar("Tentar de novo");
+    expect(screen.getByText("Não foi possível salvar")).toBeOnTheScreen();
+    expect(seguir).not.toHaveBeenCalled();
+    aoSalvar.mockResolvedValue(true);
+    passarOEco();
+    await tocar("Tentar de novo");
+    expect(screen.queryByText("Não foi possível salvar")).toBeNull();
+    expect(aoSalvar).toHaveBeenCalledTimes(3);
+    expect(seguir).toHaveBeenCalledTimes(1);
+  });
+
+  it("o segundo toque de um toque duplo não esconde a falha", async () => {
+    aoSalvar.mockResolvedValue(false);
+    await abrirEditor();
+    await arrastar([16, 14], [12, 12]);
+    await tocar("Concluir");
+    await tocarForaDaGaveta();
+    await tocarDeRelance(botao("Continuar editando"));
+    expect(screen.getByText("Não foi possível salvar")).toBeOnTheScreen();
+    passarOEco();
+    await tocarForaDaGaveta();
+    expect(screen.queryByText("Não foi possível salvar")).toBeNull();
+  });
+
+  it("o que muda enquanto grava também é guardado antes de fechar", async () => {
+    let responder: (guardou: boolean) => void = () => {};
+    aoSalvar.mockImplementationOnce(() => new Promise((resolve) => (responder = resolve)));
+    await abrirEditor();
+    await arrastar([16, 14], [12, 12]);
+    await tocar("Concluir");
+    await arrastar([10, 5], [8, 4]);
+    await act(async () => responder(true));
+    expect(aoSalvar).toHaveBeenCalledTimes(2);
+    expect(aoSalvar.mock.lastCall![0].variantes[0].desenho.inicio.pecas).toMatchObject({
+      D: [12, 12],
+      P: [8, 4],
+    });
+    expect(aoConcluir).toHaveBeenCalledTimes(1);
+  });
 
   it("dois toques em Concluir salvam uma vez só", async () => {
     let responder: (guardou: boolean) => void = () => {};

@@ -13,15 +13,15 @@ import { acharPassoPerdido, arrematar, semPassosEmBranco } from "@/dominio/tatic
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { FilaDePassos } from "./FilaDePassos";
 import { fraseDaSaida } from "./fraseDaSaida";
-import { NaoSalvou, SairSemSalvar } from "./janelas";
 import { JanelasDaEdicao, type Janela } from "./JanelasDaEdicao";
+import { JanelasDaGravacao } from "./JanelasDaGravacao";
 import { PainelDaBola } from "./PainelDaBola";
 import { PainelDoInicio } from "./PainelDoInicio";
 import { PainelDoPasso } from "./PainelDoPasso";
 import { QuadraDoEditor } from "./QuadraDoEditor";
 import { useEdicao } from "./useEdicao";
 import { useGestos } from "./useGestos";
-import { useSaidaProtegida } from "./useSaidaProtegida";
+import { useGravacao, type Resultado } from "./useGravacao";
 
 type Props = {
   tatica: Tatica;
@@ -44,40 +44,21 @@ export function TelaDoEditor({ tatica: original, nova, volta, aoSalvar, aoConclu
   const { modo, escolhida, agir } = gestos;
   const { tatica, variante, desenho, passo, total } = edicao;
   const [area, setArea] = useState<Area | null>(null);
-  const [janela, setJanela] = useState<Janela | "naoSalvou" | null>(null);
+  const [janela, setJanela] = useState<Janela | null>(null);
   const [peloTeclado, setPeloTeclado] = useState(false);
   const botaoCurvar = useRef<ComponentRef<typeof View>>(null);
   const principal = useRef<ComponentRef<typeof View>>(null);
-  const salvando = useRef(false);
 
   const mudou = nova || feito(tatica) !== feito(original);
-  const saida = useSaidaProtegida(mudou);
+  const gravacao = useGravacao({ valor: tatica, mudou, gravar, aoConcluir });
   const { alturaMaxima, encolheu } = encaixarQuadra(area, PAINEL_DO_EDITOR);
 
-  async function salvar(): Promise<boolean> {
-    if (salvando.current) return false;
+  async function gravar(): Promise<Resultado> {
     const perdido = acharPassoPerdido(tatica);
-    if (perdido) {
-      edicao.abrir(perdido.varianteId, perdido.passo);
-      gestos.recomecar(`O passo ${perdido.passo} só tem ${perdido.so}. Mova uma peça.`);
-      return false;
-    }
-    salvando.current = true;
-    const guardou = await aoSalvar(arrematar(tatica));
-    salvando.current = false;
-    if (!guardou) setJanela("naoSalvou");
-    return guardou;
-  }
-
-  async function concluir() {
-    if (mudou && !(await salvar())) return;
-    saida.liberar();
-    aoConcluir();
-  }
-
-  async function salvarESair() {
-    if (await salvar()) saida.sair();
-    else saida.ficar();
+    if (!perdido) return (await aoSalvar(arrematar(tatica))) ? "guardou" : "recusou";
+    edicao.abrir(perdido.varianteId, perdido.passo);
+    gestos.recomecar(`O passo ${perdido.passo} só tem ${perdido.so}. Mova uma peça.`);
+    return "falta";
   }
 
   function avancar() {
@@ -113,7 +94,7 @@ export function TelaDoEditor({ tatica: original, nova, volta, aoSalvar, aoConclu
               : undefined
           }
           acao={
-            <Pressable role="button" onPress={() => void concluir()} style={estilos.concluir}>
+            <Pressable role="button" onPress={gravacao.concluir} style={estilos.concluir}>
               <Texto peso={700} cor={cores.cartao}>
                 Concluir
               </Texto>
@@ -181,18 +162,11 @@ export function TelaDoEditor({ tatica: original, nova, volta, aoSalvar, aoConclu
           </Painel>
         </ScrollView>
       </Coluna>
-      {janela !== "naoSalvou" && (
-        <JanelasDaEdicao aberta={janela} aoAbrir={setJanela} edicao={edicao} gestos={gestos} />
-      )}
-      {saida.pedindo && (
-        <SairSemSalvar
-          perda={fraseDaSaida(original, semPassosEmBranco(tatica), nova)}
-          aoSalvar={() => void salvarESair()}
-          aoFicar={saida.ficar}
-          aoDescartar={saida.sair}
-        />
-      )}
-      {janela === "naoSalvou" && <NaoSalvou aoFechar={() => setJanela(null)} />}
+      <JanelasDaEdicao aberta={janela} aoAbrir={setJanela} edicao={edicao} gestos={gestos} />
+      <JanelasDaGravacao
+        gravacao={gravacao}
+        perda={() => fraseDaSaida(original, semPassosEmBranco(tatica), nova)}
+      />
     </View>
   );
 }

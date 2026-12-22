@@ -8,7 +8,7 @@ import { taticasNoAparelho } from "@/infraestrutura/aparelho/taticas";
 import { AvisoDeLeitura } from "./AvisoDeLeitura";
 import { comecarTatica } from "./comeco";
 import { EditorDeNova } from "./EditorDeNova";
-import { TATICA, tentarSair } from "./editorDeTeste";
+import { passarOEco, TATICA, tentarSair } from "./editorDeTeste";
 import { saida } from "./rotasDeTeste";
 import { TaticaPropria } from "./TaticaPropria";
 import { TelaDeCopiar } from "./TelaDeCopiar";
@@ -34,6 +34,7 @@ async function escolherTipo(nome: string) {
 }
 const guardou = jest.fn<Promise<boolean>, [unknown]>();
 
+afterEach(() => jest.restoreAllMocks());
 beforeEach(async () => {
   jest.clearAllMocks();
   guardou.mockResolvedValue(true);
@@ -264,6 +265,7 @@ describe("Detalhes", () => {
     await tentarSair();
     await tocar("Salvar e sair");
     expect(screen.getByText("Não foi possível salvar")).toBeOnTheScreen();
+    passarOEco();
     await tocar("Continuar editando");
     expect(botao("Tipo: Marcação. Trocar")).toBeOnTheScreen();
     expect(saida.repetir).not.toHaveBeenCalled();
