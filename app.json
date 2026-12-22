@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "Prancheta",
+    "slug": "prancheta-futsal",
+    "scheme": "prancheta",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icone.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F2F5FA",
+    "ios": { "supportsTablet": true },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#2A6BCC",
+        "foregroundImage": "./assets/icone-mascara.png"
+      }
+    },
+    "web": { "output": "static", "bundler": "metro", "favicon": "./assets/favicon.png" },
+    "plugins": [
+      ["expo-router", { "sitemap": false }],
+      "expo-font",
+      [
+        "expo-splash-screen",
+        { "image": "./assets/abertura.png", "imageWidth": 160, "backgroundColor": "#0D2C63" }
+      ]
+    ],
+    "experiments": { "baseUrl": "/prancheta-futsal" }
+  }
+}

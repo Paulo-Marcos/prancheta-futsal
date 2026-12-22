@@ -1,4 +1,4 @@
-import { QUADRA, type Ponto } from "../quadra/medidas";
+import { PARTES, QUADRA, RECORTES, type Parte, type Ponto } from "../quadra/medidas";
 import { PECAS, VERSAO_DO_DESENHO, ehPosicao, type Bola, type Desenho, type Peca } from "./jogada";
 
 /** Gol e cobrança ficam um pouco fora das linhas. */
@@ -14,7 +14,8 @@ export function problemasDoDesenho(valor: unknown): string[] {
   if (valor.versao !== VERSAO_DO_DESENHO) {
     return [`Versão de desenho desconhecida: ${String(valor.versao)}.`];
   }
-  const inicio = valor.inicio;
+  const { inicio, parte = "ataque" } = valor;
+  if (!ehParte(parte)) return [`Parte da quadra desconhecida: ${String(parte)}.`];
   if (!ehObjeto(inicio) || !ehObjeto(inicio.pecas) || !Array.isArray(valor.passos)) {
     return ["O desenho precisa de início e passos."];
   }
@@ -32,7 +33,26 @@ export function problemasDoDesenho(valor: unknown): string[] {
   valor.passos.forEach((passo, indice) => {
     problemas.push(...problemasDoPasso(passo, indice + 1, emQuadra));
   });
+  if (problemas.length === 0 && saiDaParte(valor as Desenho, parte)) {
+    problemas.push("Há peça ou bola fora da parte da quadra.");
+  }
   return problemas;
+}
+
+/** Só a defesa precisa da conta: o ataque de antes aceitava a quadra toda, e assim continua. */
+function saiDaParte({ inicio, passos }: Desenho, parte: Parte): boolean {
+  if (parte !== "defesa") return false;
+  const [de] = RECORTES.defesa.linhas;
+  const bolas = [inicio.bola, ...passos.map(({ bola }) => bola)].filter(
+    (b) => typeof b !== "string",
+  );
+  const corridas = passos.flatMap(({ movimentos }) => Object.values(movimentos));
+  const pontos = [
+    ...Object.values(inicio.pecas),
+    ...bolas,
+    ...corridas.flatMap(({ ate, via }) => (via ? [ate, via] : [ate])),
+  ];
+  return pontos.some(([, y]) => y < de - MARGEM);
 }
 
 function problemasDoPasso(passo: unknown, numero: number, emQuadra: Set<string>): string[] {
@@ -69,6 +89,10 @@ export function lerDesenho(valor: unknown): Desenho {
 
 function ehObjeto(valor: unknown): valor is Record<string, unknown> {
   return typeof valor === "object" && valor !== null && !Array.isArray(valor);
+}
+
+function ehParte(valor: unknown): valor is Parte {
+  return (PARTES as readonly unknown[]).includes(valor);
 }
 
 function ehPeca(valor: string): valor is Peca {

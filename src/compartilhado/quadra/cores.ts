@@ -1,0 +1,20 @@
+/** Cores da quadra em docs/design.md. Cada uma tem um significado só. */
+export const coresDaQuadra = {
+  entorno: "#0D2C63",
+  piso: "#2E72D6",
+  pisoFundo: "#2564C2",
+  area: "#2159B0",
+  linha: "#FFFFFF",
+  contorno: "#0A1D42",
+  sombra: "#061330",
+  nossa: "#0A1D42",
+  nossaLuz: "#2B4F92",
+  voce: "#FFC928",
+  voceLuz: "#FFE38C",
+  adversario: "#F0603F",
+  adversarioLuz: "#FF8F6E",
+  adversarioBorda: "#5A1708",
+  adversarioMarca: "#4A1206",
+  setaDoAdversario: "#FFB9A3",
+  tinta: "#0C1B33",
+} as const;
