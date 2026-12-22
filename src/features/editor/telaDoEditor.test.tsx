@@ -21,6 +21,7 @@ import {
   escrever,
   gravado,
   interromper,
+  levantar,
   levar,
   soltar,
   TATICA,
@@ -68,6 +69,14 @@ describe("arrastar", () => {
     await soltar([16, 14], [14, 8]);
     conferirLugar("D", [14, 8]);
     expect((await gravado()).passos[0]!.movimentos.D).toEqual({ ate: [14, 8] });
+  });
+
+  it("ao soltar, não pisca no lugar de onde saiu", async () => {
+    await tocar("Passo 1");
+    await encostar([16, 14]);
+    await levar([16, 14], [14, 8]);
+    await levantar([16, 14], [14, 8]);
+    conferirLugar("D", [14, 8]);
   });
 
   it("leva a bola junto com quem está com ela", async () => {

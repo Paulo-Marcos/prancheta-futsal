@@ -6,13 +6,15 @@ import type { Ponto } from "@/dominio/quadra/medidas";
 
 export type Alvo = Peca | "alca";
 /** O que está sendo arrastado e onde ele está agora, em metros. */
-export type EmArrasto = { alvo: Alvo; x: number; y: number };
+export type EmArrasto = { alvo: Alvo; x: number; y: number; vez: number };
 export type Arrasto = SharedValue<EmArrasto | null>;
 
 type Props = {
   id: Alvo | "bola";
   ponto: Ponto;
   arrasto: Arrasto;
+  /** Conta as peças soltas. Um arrasto só vale na sua vez: solto, vale o lugar do desenho. */
+  vez: number;
   pixelsPorMetro: number;
   /** A bola no pé de alguém vai junto quando essa peça é arrastada. */
   presaA?: { peca: Peca; ponto: Ponto };
@@ -20,9 +22,9 @@ type Props = {
 };
 
 /** A peça fica no lugar do desenho até o dedo a levar. No arrasto só o transform dela muda. */
-export function PecaSolta({ id, ponto, arrasto, pixelsPorMetro, presaA, children }: Props) {
+export function PecaSolta({ id, ponto, arrasto, vez, pixelsPorMetro, presaA, children }: Props) {
   const estilo = useAnimatedStyle(() => {
-    const agora = arrasto.value;
+    const agora = arrasto.value?.vez === vez ? arrasto.value : null;
     if (agora && agora.alvo === id) return deslocarAte(agora.x, agora.y, pixelsPorMetro);
     if (agora && presaA && agora.alvo === presaA.peca) {
       const [x, y] = presaA.ponto;

@@ -6,6 +6,7 @@ import type { Alvo, Arrasto } from "./PecaSolta";
 
 type Props = {
   arrasto: Arrasto;
+  vez: number;
   larguraEmPixels: number;
   pixelsPorMetro: number;
   /** O que está debaixo do dedo, e onde. */
@@ -30,7 +31,7 @@ const SEM_ROLAGEM = { touchAction: "none", userSelect: "none" } as ViewStyle;
 
 /** Leva a peça com o dedo. Nada aqui passa pelo estado do React até ela ser solta. */
 export function AreaDeArrasto(props: Props) {
-  const { arrasto, larguraEmPixels, pixelsPorMetro, acharAlvo, aoSoltar, aoTocar } = props;
+  const { arrasto, vez, larguraEmPixels, pixelsPorMetro, acharAlvo, aoSoltar, aoTocar } = props;
   const pegada = useRef<Pegada | null>(null);
 
   function pegar({ nativeEvent }: GestureResponderEvent) {
@@ -59,7 +60,7 @@ export function AreaDeArrasto(props: Props) {
       atual.origem[0] + dx / pixelsPorMetro,
       atual.origem[1] + dy / pixelsPorMetro,
     ]);
-    arrasto.set({ alvo: atual.alvo, x, y });
+    arrasto.set({ alvo: atual.alvo, x, y, vez });
   }
 
   function soltar() {

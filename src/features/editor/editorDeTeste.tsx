@@ -72,8 +72,10 @@ const area = () => screen.getByTestId("area-de-arrasto");
 export const encostar = (de: Ponto) => fireEvent(area(), "responderGrant", toque(de, de));
 export const levar = (de: Ponto, ate: Ponto, dedo?: string) =>
   fireEvent(area(), "responderMove", toque(de, ate, dedo));
+export const levantar = (de: Ponto, ate: Ponto) =>
+  fireEvent(area(), "responderRelease", toque(de, ate));
 export async function soltar(de: Ponto, ate: Ponto) {
-  await fireEvent(area(), "responderRelease", toque(de, ate));
+  await levantar(de, ate);
   await proximoQuadro();
 }
 export const interromper = (de: Ponto) => fireEvent(area(), "responderTerminate", toque(de, de));

@@ -1,4 +1,4 @@
-import { useEffect, useReducer } from "react";
+import { useReducer } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSharedValue } from "react-native-reanimated";
 import { Circle, Path } from "react-native-svg";
@@ -56,7 +56,8 @@ export function QuadraDoEditor(props: Props) {
   const { desenho, passo, modo, escolhida, alturaMaxima, peloTeclado } = props;
   const { aoTocar, aoMover, aoCurvar, aoDarABola, aoTerminarCurva } = props;
   const arrasto: Arrasto = useSharedValue<EmArrasto | null>(null);
-  const [soltas, contarSolta] = useReducer((n: number) => n + 1, 0);
+  // Muda junto com o desenho. Apagar o arrasto à parte faria a peça piscar no lugar antigo.
+  const [vez, passarAVez] = useReducer((n: number) => n + 1, 0);
   const quadro = quadroApos(desenho, passo);
   const quemPassa = passo > 0 ? quadroApos(desenho, passo - 1).bola : null;
   const pecas = Object.entries(quadro.pecas) as Lugar[];
@@ -65,13 +66,10 @@ export function QuadraDoEditor(props: Props) {
   const alca = modo === "curvar" && escolhida ? alcaDaCurva(desenho, passo, escolhida) : null;
   const dono = typeof quadro.bola === "string" ? quadro.bola : null;
 
-  // Só depois que o desenho novo está na tela: antes, a peça piscaria no lugar antigo.
-  useEffect(() => arrasto.set(null), [arrasto, desenho, passo, soltas]);
-
   function soltar(alvo: Alvo, ponto: Ponto) {
     if (alvo === "alca") aoCurvar(ponto, false);
     else aoMover(alvo, ponto, false);
-    contarSolta();
+    passarAVez();
   }
 
   function temAnel(peca: Peca): boolean {
@@ -80,7 +78,7 @@ export function QuadraDoEditor(props: Props) {
   }
 
   const desenharCom = (pixelsPorMetro: number) => {
-    const comum = { arrasto, pixelsPorMetro };
+    const comum = { arrasto, vez, pixelsPorMetro };
     const peca = ([id, ponto]: Lugar) => (
       <PecaSolta key={id} id={id} ponto={ponto} {...comum}>
         <DesenhoDaPeca peca={id} voce={null} />
@@ -173,6 +171,7 @@ export function QuadraDoEditor(props: Props) {
             ) : (
               <AreaDeArrasto
                 arrasto={arrasto}
+                vez={vez}
                 larguraEmPixels={largura}
                 pixelsPorMetro={pixelsPorMetro}
                 acharAlvo={(ponto) => {
