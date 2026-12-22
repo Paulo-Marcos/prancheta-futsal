@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, screen } from "@testing-library/react-native";
+import { router, usePreventRemove } from "expo-router";
 import { StyleSheet } from "react-native";
 import { largar, puxarFora } from "@/compartilhado/controles/arrastoDeTeste";
 import { PROPORCAO } from "@/compartilhado/quadra/enquadramento";
@@ -28,7 +29,8 @@ import { DURACAO_DO_DESLIZE, DURACAO_DO_PASSO, PAUSA_ENTRE_PASSOS } from "./useR
 
 jest.mock("expo-router", () => ({
   Link: ({ children }: { children: unknown }) => children,
-  router: { push: jest.fn() },
+  router: { push: jest.fn(), canGoBack: jest.fn(() => true) },
+  usePreventRemove: jest.fn(),
 }));
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -313,6 +315,27 @@ describe("Opções", () => {
     expect(opcao("Ala esquerda")).toBeChecked();
     expect(opcao("Chuta. Use quando o gol está aberto.")).toBeChecked();
     expect(opcao("Passa. Use quando o goleiro sai.")).not.toBeChecked();
+  });
+
+  it("voltar, no navegador, fecha o painel antes de sair da tática", async () => {
+    const saida = () => jest.mocked(usePreventRemove).mock.lastCall!;
+    await abrir();
+    expect(saida()[0]).toBe(false);
+    await abrirOpcoes();
+    const [segura, voltar] = saida();
+    expect(segura).toBe(true);
+    await act(() => (voltar as () => void)());
+    await respirar();
+    expect(screen.queryByRole("heading", { name: "Opções" })).toBeNull();
+    expect(saida()[0]).toBe(false);
+  });
+
+  it("não segura quem chegou por um link, sem tela atrás", async () => {
+    jest.mocked(router.canGoBack).mockReturnValue(false);
+    await abrir();
+    await abrirOpcoes();
+    expect(jest.mocked(usePreventRemove).mock.lastCall![0]).toBe(false);
+    jest.mocked(router.canGoBack).mockReturnValue(true);
   });
 
   it("a aba conta se o painel está aberto", async () => {

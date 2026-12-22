@@ -27,7 +27,11 @@ import {
 } from "./telaDeTeste";
 import { DURACAO_DO_DESLIZE } from "./useReproducao";
 
-jest.mock("expo-router", () => ({ Link: ({ children }: { children: unknown }) => children }));
+jest.mock("expo-router", () => ({
+  Link: ({ children }: { children: unknown }) => children,
+  router: { canGoBack: () => true },
+  usePreventRemove: jest.fn(),
+}));
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));

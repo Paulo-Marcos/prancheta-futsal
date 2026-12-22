@@ -1,3 +1,4 @@
+import { router, usePreventRemove } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -34,6 +35,8 @@ export function TelaDaTatica({ tatica, editavel = false }: Props) {
   const [varianteId, setVarianteId] = useState(tatica.variantes[0].id);
   const [posicao, escolherPosicao] = usePosicaoEscolhida();
   const painel = usePainelLateral();
+  // Voltar, no navegador, fecha primeiro o painel. Quem chegou por um link não tem tela atrás: sai, como sempre.
+  usePreventRemove(painel.aberto && router.canGoBack(), painel.fechar);
   const quadra = useMedidaDaQuadra();
   const variante = tatica.variantes.find(({ id }) => id === varianteId) ?? tatica.variantes[0];
   const { modo, passo, comFoco } = entrada;

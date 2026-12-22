@@ -67,7 +67,8 @@ As escolhas ficam num painel de 316 px que entra pela direita: "Opções" na tá
 se escolhe vale na hora, com o painel aberto. O toque na aba é o caminho principal, porque no Android o gesto
 da borda é o voltar do sistema. Puxar para a esquerda também abre, na aba ou em qualquer ponto do painel branco
 fora dos botões, longe da borda; o gesto que começa na vertical é da rolagem do texto. Arrastar para a direita
-fecha. Fecha ainda no ✕, no fundo e no Esc. Só transform e opacidade se movem, e nada se move para quem pede menos movimento.
+fecha. Fecha ainda no ✕, no fundo, no Esc e no voltar, do Android ou do navegador: quem chegou por um link, sem tela
+atrás, sai, como antes. Só transform e opacidade se movem, e nada se move para quem pede menos movimento.
 
 ## Editor
 
