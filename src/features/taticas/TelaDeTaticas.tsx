@@ -1,6 +1,7 @@
+import { Link } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useState, type ReactNode } from "react";
-import { ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Aviso } from "@/compartilhado/controles/Aviso";
 import { Chips } from "@/compartilhado/controles/Chips";
@@ -45,6 +46,11 @@ export function TelaDeTaticas(props: Props) {
               Táticas
             </Texto>
           </View>
+          <Link href="/criar" asChild>
+            <Pressable aria-label="Criar tática" style={estilos.criar}>
+              <Icone nome="mais" cor={cores.cartao} espessura={2.4} />
+            </Pressable>
+          </Link>
         </View>
         <View style={estilos.filtros}>
           <View>
@@ -119,6 +125,14 @@ const estilos = StyleSheet.create({
     paddingBottom: 12,
   },
   nomes: { flex: 1 },
+  criar: {
+    width: 48,
+    height: 48,
+    borderRadius: raios.botao,
+    backgroundColor: cores.azul,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   equipe: { lineHeight: 24 },
   titulo: { lineHeight: 33, letterSpacing: -0.6 },
   filtros: { paddingHorizontal: 20, gap: 12 },

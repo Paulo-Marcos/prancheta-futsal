@@ -1,0 +1,258 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { act, fireEvent, render, screen, userEvent } from "@testing-library/react-native";
+import { Redirect } from "expo-router";
+import { Text } from "react-native";
+import { temMarcadores } from "@/dominio/jogada/formacoes";
+import { TIPOS_DE_REFERENCIA } from "@/dominio/tatica/tipos";
+import { taticasNoAparelho } from "@/infraestrutura/aparelho/taticas";
+import { AvisoDeLeitura } from "./AvisoDeLeitura";
+import { comecarTatica } from "./comeco";
+import { EditorDeNova } from "./EditorDeNova";
+import { TATICA, tentarSair } from "./editorDeTeste";
+import { saida } from "./rotasDeTeste";
+import { TaticaPropria } from "./TaticaPropria";
+import { TelaDeCopiar } from "./TelaDeCopiar";
+import { TelaDeCriar } from "./TelaDeCriar";
+import { TelaDeDetalhes } from "./TelaDeDetalhes";
+
+jest.mock("expo-router", () =>
+  jest.requireActual<typeof import("./rotasDeTeste")>("./rotasDeTeste").simularRotas(),
+);
+jest.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+
+const pessoa = userEvent.setup();
+const botao = (name: string | RegExp) => screen.getByRole("button", { name });
+const tocar = (name: string | RegExp) => pessoa.press(botao(name));
+const opcao = (name: string) => screen.getByRole("radio", { name });
+const escrever = (nome: RegExp, texto: string) =>
+  fireEvent.changeText(screen.getByLabelText(nome), texto);
+const guardou = jest.fn<Promise<boolean>, [unknown]>();
+
+beforeEach(async () => {
+  jest.clearAllMocks();
+  guardou.mockResolvedValue(true);
+  await AsyncStorage.clear();
+});
+
+describe("Criar tática", () => {
+  const aoAbrirQuadra = jest.fn();
+  const aoCopiar = jest.fn();
+  beforeEach(() =>
+    render(
+      <TelaDeCriar
+        tipos={TIPOS_DE_REFERENCIA}
+        aoCriarTipo={guardou}
+        aoAbrirQuadra={aoAbrirQuadra}
+        aoCopiar={aoCopiar}
+      />,
+    ),
+  );
+
+  it("exige nome para abrir a quadra", async () => {
+    await escrever(/^Nome/, "   ");
+    await tocar("Abrir a quadra");
+    expect(aoAbrirQuadra).not.toHaveBeenCalled();
+    expect(screen.getByText("Dê um nome à tática.")).toBeOnTheScreen();
+  });
+
+  it("leva nome, tipo e formação", async () => {
+    await escrever(/^Nome/, " Saída ");
+    await pessoa.press(opcao("Saída de pressão"));
+    await pessoa.press(opcao("2-2"));
+    await tocar("Abrir a quadra");
+    expect(aoAbrirQuadra).toHaveBeenCalledWith({
+      nome: "Saída",
+      tipo: "Saída de pressão",
+      formacao: "2-2",
+    });
+  });
+
+  it("oferece as cinco formações e a cópia, que leva o nome já escrito", async () => {
+    for (const nome of ["3-1", "4-0", "2-2", "Escanteio", "Lateral"]) {
+      expect(opcao(nome)).toBeOnTheScreen();
+    }
+    await escrever(/^Nome/, "Minha");
+    await tocar("Copiar pronta");
+    expect(aoCopiar).toHaveBeenCalledWith("Minha");
+  });
+
+  it("cria um tipo e já o deixa marcado", async () => {
+    await tocar("Novo tipo");
+    await escrever(/^Nome do tipo/, "  Contra   ataque ");
+    await tocar("Criar tipo");
+    expect(guardou).toHaveBeenCalledWith("Contra ataque");
+    expect(screen.queryByRole("button", { name: "Criar tipo" })).toBeNull();
+    await escrever(/^Nome/, "Saída");
+    await tocar("Abrir a quadra");
+    expect(aoAbrirQuadra.mock.lastCall![0].tipo).toBe("Contra ataque");
+  });
+
+  it.each([
+    ["", "Dê um nome ao tipo."],
+    ["rotacao", "“Rotação” já está na lista."],
+  ])("não cria o tipo %j", async (nome, recado) => {
+    await tocar("Novo tipo");
+    await escrever(/^Nome do tipo/, nome);
+    await tocar("Criar tipo");
+    expect(screen.getByText(recado)).toBeOnTheScreen();
+    expect(guardou).not.toHaveBeenCalled();
+  });
+
+  it("diz quando o aparelho não guardou o tipo", async () => {
+    guardou.mockResolvedValue(false);
+    await tocar("Novo tipo");
+    await escrever(/^Nome do tipo/, "Quadrante");
+    await tocar("Criar tipo");
+    expect(screen.getByText(/^O aparelho não guardou/)).toBeOnTheScreen();
+    expect(opcao("Rotação")).toBeChecked();
+  });
+});
+
+it("Copiar mostra tipo e tamanho, e entrega a tática tocada", async () => {
+  const aoCopiar = jest.fn();
+  await render(
+    <TelaDeCopiar
+      prontas={[TATICA]}
+      volta={{ para: "/criar", nome: "Voltar" }}
+      aoCopiar={aoCopiar}
+    />,
+  );
+  expect(screen.getByText("Rotação · 2 passos")).toBeOnTheScreen();
+  await tocar(/^Roda/);
+  expect(aoCopiar).toHaveBeenCalledWith(TATICA);
+});
+
+describe("o começo pedido pelo endereço", () => {
+  const pedido = { nome: " Saída ", tipo: "Contra-ataque", formacao: "4-0" };
+
+  it("monta a formação, com o tipo que a pessoa criou", () => {
+    const nova = comecarTatica("n1", pedido, [])!;
+    expect(nova).toMatchObject({ id: "n1", nome: "Saída", tipo: "Contra-ataque", sistema: "4-0" });
+    expect(temMarcadores(nova.variantes[0].desenho)).toBe(true);
+  });
+
+  it("copia a pronta com id próprio", () => {
+    const copia = comecarTatica("n1", { copiar: "roda", nome: "" }, [TATICA]);
+    expect(copia).toEqual({ ...TATICA, id: "n1", nome: "Roda (cópia)" });
+  });
+
+  it.each([
+    ["sem nome", { ...pedido, nome: " " }],
+    ["sem tipo", { ...pedido, tipo: undefined }],
+    ["formação que não existe", { ...pedido, formacao: "5-0" }],
+    ["cópia de quem não existe", { copiar: "sumiu" }],
+  ])("volta a Criar: %s", async (_, ruim) => {
+    expect(comecarTatica("n1", ruim, [TATICA])).toBeNull();
+    await render(<EditorDeNova pedido={ruim} prontas={[TATICA]} aoConcluir={jest.fn()} />);
+    expect(jest.mocked(Redirect).mock.lastCall![0]).toEqual({ href: "/criar" });
+  });
+
+  it("a nova fica no aparelho ao concluir, e abre depois pelo id", async () => {
+    const aoConcluir = jest.fn();
+    await render(<EditorDeNova pedido={pedido} prontas={[]} aoConcluir={aoConcluir} />);
+    await tocar("Concluir");
+    const { taticas } = await taticasNoAparelho.ler();
+    expect(taticas.map(({ nome }) => nome)).toEqual(["Saída"]);
+    expect(aoConcluir).toHaveBeenCalledWith(taticas[0]!.id);
+    await render(
+      <TaticaPropria id={taticas[0]!.id} senao={<Text>Não está aqui</Text>}>
+        {({ nome }, { tipos }) => <Text>{[nome, tipos.at(-1)].join(", ")}</Text>}
+      </TaticaPropria>,
+    );
+    expect(await screen.findByText("Saída, Contra-ataque")).toBeOnTheScreen();
+  });
+});
+
+describe("abrir uma tática da pessoa", () => {
+  const abrir = (id: string) =>
+    render(
+      <TaticaPropria id={id} senao={<Text>Não está aqui</Text>}>
+        {({ nome }) => <Text>{nome}</Text>}
+      </TaticaPropria>,
+    );
+
+  it("diz que não existe só quando não existe", async () => {
+    await abrir("sumiu");
+    expect(await screen.findByText("Não está aqui")).toBeOnTheScreen();
+  });
+
+  it("diz que está danificada", async () => {
+    await AsyncStorage.setItem("prancheta:tatica:ruim", "{");
+    await abrir("ruim");
+    expect(await screen.findByText("Uma tática não abriu")).toBeOnTheScreen();
+  });
+
+  it("tenta de novo quando o aparelho não deixou ler", async () => {
+    await taticasNoAparelho.guardar(TATICA);
+    jest.mocked(AsyncStorage.getAllKeys).mockRejectedValueOnce(new Error("bloqueado"));
+    await abrir("roda");
+    expect(await screen.findByText("Suas táticas não abriram")).toBeOnTheScreen();
+    await tocar("Tentar de novo");
+    expect(await screen.findByText("Roda")).toBeOnTheScreen();
+  });
+
+  it("não avisa nada quando está tudo bem", async () => {
+    const tudo = { taticas: [TATICA], danificadas: [], tipos: [] };
+    await render(<AvisoDeLeitura leitura={tudo} aoTentar={jest.fn()} />);
+    expect(screen.toJSON()).toBeNull();
+  });
+});
+
+describe("Detalhes", () => {
+  const aoConcluir = jest.fn();
+  beforeEach(() =>
+    render(
+      <TelaDeDetalhes
+        tatica={TATICA}
+        tipos={TIPOS_DE_REFERENCIA}
+        aoCriarTipo={guardou}
+        volta={{ para: "/", nome: "Voltar" }}
+        aoSalvar={guardou}
+        aoConcluir={aoConcluir}
+      />,
+    ),
+  );
+
+  it("muda nome, tipo, sistema e orientação sem tocar no desenho", async () => {
+    await escrever(/^Nome/, " Roda 2 ");
+    await pessoa.press(opcao("Defesa"));
+    await pessoa.press(opcao("3-1"));
+    await escrever(/^Orientação/, " Sem pressa. ");
+    await tocar("Salvar tática");
+    expect(guardou).toHaveBeenCalledWith({
+      ...TATICA,
+      nome: "Roda 2",
+      tipo: "Defesa",
+      sistema: undefined,
+      texto: "Sem pressa.",
+    });
+    expect(aoConcluir).toHaveBeenCalledTimes(1);
+  });
+
+  it("não salva sem nome", async () => {
+    await escrever(/^Nome/, " ");
+    await tocar("Salvar tática");
+    expect(screen.getByText("Dê um nome à tática.")).toBeOnTheScreen();
+    expect(guardou).not.toHaveBeenCalled();
+  });
+
+  it("segura a saída com mudança e continua editando se o aparelho recusa", async () => {
+    expect(saida.segura).toBe(false);
+    guardou.mockResolvedValue(false);
+    await pessoa.press(opcao("Defesa"));
+    expect(saida.segura).toBe(true);
+    await tentarSair();
+    await tocar("Salvar e sair");
+    expect(screen.getByText("Não foi possível salvar")).toBeOnTheScreen();
+    await tocar("Continuar editando");
+    expect(opcao("Defesa")).toBeChecked();
+    expect(saida.repetir).not.toHaveBeenCalled();
+    guardou.mockResolvedValue(true);
+    await tentarSair();
+    await tocar("Salvar e sair");
+    await act(async () => {});
+    expect(saida.repetir).toHaveBeenCalledTimes(1);
+  });
+});

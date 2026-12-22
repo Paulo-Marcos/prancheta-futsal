@@ -1,0 +1,130 @@
+import { useRef, useState, type ComponentRef } from "react";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { CampoDeTexto } from "@/compartilhado/controles/CampoDeTexto";
+import { Icone } from "@/compartilhado/controles/Icone";
+import { Texto } from "@/compartilhado/controles/Texto";
+import { useOpcoesPorTeclado } from "@/compartilhado/controles/useOpcoesPorTeclado";
+import { PROPORCAO } from "@/compartilhado/quadra/enquadramento";
+import { Miniatura } from "@/compartilhado/quadra/Miniatura";
+import { cores } from "@/compartilhado/tema/tema";
+import { desenharFormacao, FORMACOES, type Formacao } from "@/dominio/jogada/formacoes";
+import { TIPO_INICIAL } from "@/dominio/tatica/tipos";
+import { EscolhaDeTipo, Formulario, Grupo } from "./Formulario";
+
+export type Comeco = { nome: string; tipo: string; formacao: Formacao };
+
+type Props = {
+  tipos: readonly string[];
+  /** Diz se guardou. */
+  aoCriarTipo: (tipo: string) => Promise<boolean>;
+  aoAbrirQuadra: (comeco: Comeco) => void;
+  /** Leva o nome já escrito. */
+  aoCopiar: (nome: string) => void;
+};
+
+export function TelaDeCriar({ tipos, aoCriarTipo, aoAbrirQuadra, aoCopiar }: Props) {
+  const campo = useRef<ComponentRef<typeof TextInput>>(null);
+  const [nome, setNome] = useState("");
+  const [tipo, setTipo] = useState(TIPO_INICIAL);
+  const [formacao, setFormacao] = useState<Formacao>("3-1");
+  const [conferido, setConferido] = useState(false);
+  const semNome = nome.trim() === "";
+
+  function abrir() {
+    setConferido(true);
+    if (semNome) campo.current?.focus();
+    else aoAbrirQuadra({ nome: nome.trim(), tipo, formacao });
+  }
+
+  return (
+    <Formulario titulo="Criar tática" acao={{ nome: "Abrir a quadra", aoTocar: abrir }}>
+      <CampoDeTexto
+        ref={campo}
+        rotulo="Nome"
+        value={nome}
+        onChangeText={setNome}
+        maxLength={60}
+        erro={conferido && semNome ? "Dê um nome à tática." : null}
+      />
+      <EscolhaDeTipo tipos={tipos} tipo={tipo} aoEscolher={setTipo} aoCriar={aoCriarTipo} />
+      <Grupo nome="Começar de">
+        <Comecos
+          escolhida={formacao}
+          aoEscolher={setFormacao}
+          aoCopiar={() => aoCopiar(nome.trim())}
+        />
+      </Grupo>
+    </Formulario>
+  );
+}
+
+type ComecosProps = {
+  escolhida: Formacao;
+  aoEscolher: (formacao: Formacao) => void;
+  aoCopiar: () => void;
+};
+
+/** As formações são uma escolha só; copiar é outro caminho e abre a lista de prontas. */
+function Comecos({ escolhida, aoEscolher, aoCopiar }: ComecosProps) {
+  const opcao = useOpcoesPorTeclado({ valores: FORMACOES, escolhido: escolhida, aoEscolher });
+  return (
+    <View role="radiogroup" aria-label="Começar de" style={estilos.grade}>
+      {FORMACOES.map((formacao, i) => (
+        <Pressable
+          key={formacao}
+          {...opcao(i)}
+          role="radio"
+          aria-checked={formacao === escolhida}
+          aria-label={formacao}
+          style={[estilos.cartao, formacao === escolhida && estilos.marcado]}
+        >
+          <View style={estilos.quadra}>
+            <Miniatura desenho={desenharFormacao(formacao)} passo={0} />
+          </View>
+          <Texto tamanho={14} peso={700}>
+            {formacao}
+          </Texto>
+        </Pressable>
+      ))}
+      <Pressable role="button" onPress={aoCopiar} style={estilos.cartao}>
+        <View style={[estilos.quadra, estilos.copiar]}>
+          <Icone nome="copiar" cor={cores.marinho} />
+        </View>
+        <Texto tamanho={14} peso={700}>
+          Copiar pronta
+        </Texto>
+      </Pressable>
+    </View>
+  );
+}
+
+const VAO = 8;
+
+const estilos = StyleSheet.create({
+  grade: { flexDirection: "row", flexWrap: "wrap", gap: VAO },
+  cartao: {
+    // Três por linha: um terço da grade menos a sua parte dos dois vãos.
+    flexBasis: "30%",
+    flexGrow: 1,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: cores.linha,
+    paddingHorizontal: 6,
+    paddingTop: 6,
+    paddingBottom: 8,
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: cores.cartao,
+  },
+  // A borda cresce para dentro: o cartão não muda de tamanho ao ser marcado.
+  marcado: {
+    borderColor: cores.azul,
+    borderWidth: 2.5,
+    backgroundColor: cores.azulClaro,
+    paddingHorizontal: 5,
+    paddingTop: 5,
+    paddingBottom: 7,
+  },
+  quadra: { width: "100%", aspectRatio: PROPORCAO, borderRadius: 10, overflow: "hidden" },
+  copiar: { backgroundColor: cores.azulClaro, alignItems: "center", justifyContent: "center" },
+});

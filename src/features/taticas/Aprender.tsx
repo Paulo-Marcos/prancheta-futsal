@@ -41,7 +41,9 @@ export function Aprender(props: Props) {
   const titulo = passo === 0 ? "Posição inicial" : `Passo ${passo} de ${total}`;
   const texto =
     desenho.passos[passo - 1]?.texto ??
-    "Veja onde cada um começa. Toque em Próximo passo para andar.";
+    (total === 0
+      ? "Esta variante ainda não tem passos."
+      : "Veja onde cada um começa. Toque em Próximo passo para andar.");
   const noFim = passo === total;
 
   function andar() {
@@ -75,44 +77,48 @@ export function Aprender(props: Props) {
             {texto}
           </Texto>
         </View>
-        <View style={estilos.botoes}>
-          <BotaoDeIcone
-            icone="volta"
-            rotulo="Voltar um passo"
-            espessura={2.4}
-            desativado={passo === 0}
-            aoTocar={() => !ehEco() && voltar()}
-          />
-          <Botao
-            ref={principal}
-            aoTocar={() => !ehEco() && andar()}
-            comFoco={comFoco}
-            style={estilos.principal}
-          >
-            {noFim ? "Ver de novo" : "Próximo passo"}
-          </Botao>
-          <BotaoDeIcone
-            icone="reproduzir"
-            rotulo="Reproduzir tudo"
-            aoTocar={() => !ehEco() && reproduzirTudo()}
-          />
-        </View>
-        <SeletorDePosicao escolhida={posicao} aoEscolher={aoEscolherPosicao} />
-        <View style={estilos.variantes}>
-          {tatica.variantes.length > 1 && (
-            <Chips
-              rotulo="Variante"
-              opcoes={tatica.variantes.map(({ id, nome }) => ({ valor: id, nome }))}
-              escolhida={variante.id}
-              aoEscolher={(id) => {
-                irPara(0);
-                aoEscolherVariante(id);
-              }}
-              style={estilos.chips}
+        {total > 0 && (
+          <View style={estilos.botoes}>
+            <BotaoDeIcone
+              icone="volta"
+              rotulo="Voltar um passo"
+              espessura={2.4}
+              desativado={passo === 0}
+              aoTocar={() => !ehEco() && voltar()}
             />
-          )}
-          <Texto cor={cores.suave}>{variante.quandoUsar}</Texto>
-        </View>
+            <Botao
+              ref={principal}
+              aoTocar={() => !ehEco() && andar()}
+              comFoco={comFoco}
+              style={estilos.principal}
+            >
+              {noFim ? "Ver de novo" : "Próximo passo"}
+            </Botao>
+            <BotaoDeIcone
+              icone="reproduzir"
+              rotulo="Reproduzir tudo"
+              aoTocar={() => !ehEco() && reproduzirTudo()}
+            />
+          </View>
+        )}
+        <SeletorDePosicao escolhida={posicao} aoEscolher={aoEscolherPosicao} />
+        {(tatica.variantes.length > 1 || variante.quandoUsar !== "") && (
+          <View style={estilos.variantes}>
+            {tatica.variantes.length > 1 && (
+              <Chips
+                rotulo="Variante"
+                opcoes={tatica.variantes.map(({ id, nome }) => ({ valor: id, nome }))}
+                escolhida={variante.id}
+                aoEscolher={(id) => {
+                  irPara(0);
+                  aoEscolherVariante(id);
+                }}
+                style={estilos.chips}
+              />
+            )}
+            {variante.quandoUsar !== "" && <Texto cor={cores.suave}>{variante.quandoUsar}</Texto>}
+          </View>
+        )}
       </Painel>
     </>
   );
