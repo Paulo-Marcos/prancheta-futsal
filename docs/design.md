@@ -98,15 +98,15 @@ que faltarem, e o filtro da lista mostra só os tipos que têm tática.
 
 ## Compartilhar por link
 
-| Tela                | Endereço                               | Desenho                                   |
-| ------------------- | -------------------------------------- | ----------------------------------------- |
-| Compartilhar        | no painel Opções de `/tatica/<id>`     | Compartilhar, CompartilharEnviar          |
-| Tática recebida     | `/recebida#<código>`                   | Recebida, RecebidaIgual, RecebidaQuebrada |
-| Abrir link recebido | no mais da lista, ao lado de criar uma | CriarOuReceber, ColarLink, ColarLinkErro  |
+| Tela                | Endereço                               | Desenho                                                                        |
+| ------------------- | -------------------------------------- | ------------------------------------------------------------------------------ |
+| Compartilhar        | no painel Opções de `/tatica/<id>`     | Compartilhar, CompartilharEnviar                                               |
+| Tática recebida     | `/recebida#<código>`                   | Recebida, RecebidaIgual, RecebidaQuebrada, RecebidaOpcoes, RecebidaOpcoesIgual |
+| Abrir link recebido | no mais da lista, ao lado de criar uma | CriarOuReceber, ColarLink, ColarLinkErro                                       |
 
-Em RecebidaIgual o app acrescenta "Ver a recebida", que ainda não está no canvas. A mesma tela quebrada diz se o link veio cortado, alterado ou de um app mais novo. Depois de "Só ver", o
-painel Opções troca as ações por uma só, "Guardar" (ou "Guardar como cópia"). O formato do link está no
-[ADR 0004](adr/0004-tatica-inteira-no-link.md).
+A mesma tela quebrada diz se o link veio cortado, alterado ou de um app mais novo. Depois de "Só ver" ou
+"Ver a recebida", o painel Opções troca as ações por uma só, "Guardar" ou "Guardar como cópia". O formato do
+link está no [ADR 0004](adr/0004-tatica-inteira-no-link.md).
 
 ## Capturas
 
@@ -139,6 +139,7 @@ O que já virou código, capturado da versão web, ao lado do desenho.
 ![Variantes no editor: desenho e app](design/app/comparacao-editor-variantes.webp)
 ![Compartilhar: desenho e app](design/app/comparacao-compartilhar.webp)
 ![Tática recebida: desenho e app](design/app/comparacao-recebida.webp)
+![Opções da recebida: desenho e app](design/app/comparacao-recebida-opcoes.webp)
 ![Abrir link recebido: desenho e app](design/app/comparacao-colar-link.webp)
 ![Copiado, sem copiar, só ver e link alterado](design/app/estados-do-link.webp)
 

@@ -1,6 +1,6 @@
 # 0004: A tática inteira vai dentro do link
 
-**Situação:** proposta em 22/12/2026.
+**Situação:** aceita em 22/12/2026.
 
 **Decisão.** Compartilhar gera `/recebida#<código>`, e o código é a tática inteira. Não há servidor, conta
 nem prazo. O navegador não envia ao site o que vem depois de `#`.
