@@ -31,19 +31,25 @@ export function ListaQueArrasta<T extends Linha>(props: Props<T>) {
   const { linhas, children, aoMover, aoTocar, aoArrastar } = props;
   const semMovimento = useReducedMotion();
   const [arrasto, setArrasto] = useState<Arrasto | null>(null);
+  // Num gesto rápido, a pessoa solta antes de a tela se redesenhar: quem sabe onde o dedo está é isto.
+  const naMao = useRef<Arrasto | null>(null);
   const destino = arrasto && acharDestino(arrasto, linhas.length);
 
   function levar(de: number, dy: number) {
-    if (arrasto === null) aoArrastar(true);
-    setArrasto({ de, dy });
+    if (naMao.current === null) aoArrastar(true);
+    naMao.current = { de, dy };
+    setArrasto(naMao.current);
   }
 
   /** A ordem muda no mesmo desenho em que a linha deixa de seguir o dedo: nada pula. */
   function soltar(id: string | null) {
-    if (arrasto === null) return;
-    aoArrastar(false);
+    const ultimo = naMao.current;
+    if (ultimo === null) return;
+    naMao.current = null;
     setArrasto(null);
-    if (id !== null && destino !== null && destino !== arrasto.de) aoMover(id, destino);
+    aoArrastar(false);
+    const para = acharDestino(ultimo, linhas.length);
+    if (id !== null && para !== ultimo.de) aoMover(id, para);
   }
 
   return (
