@@ -4,7 +4,7 @@ import type { Tatica } from "@/dominio/tatica/tatica";
 export const TATICA: Tatica = {
   id: "paralela",
   nome: "Paralela",
-  tipo: "Movimento",
+  tipo: "Movimentação",
   sistema: "3-1",
   capa: { passo: 1, canto: [0, 0] },
   variantes: [

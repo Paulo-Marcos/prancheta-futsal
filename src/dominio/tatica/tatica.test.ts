@@ -15,9 +15,9 @@ const tatica = (nome: string, tipo: Tatica["tipo"]): Tatica => ({
   ],
 });
 const taticas = [
-  tatica("Escanteio com bloqueio", "Bola parada"),
+  tatica("Escanteio com bloqueio", "Bola parada ofensiva"),
   tatica("Oito por trás", "Rotação"),
-  tatica("Diagonal", "Movimento"),
+  tatica("Diagonal", "Movimentação"),
 ];
 const nomes = (busca: string, tipo: Tatica["tipo"] | null = null) =>
   filtrarTaticas(taticas, { busca, tipo }).map((t) => t.nome);

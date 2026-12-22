@@ -23,3 +23,27 @@ export function distancia(a: Ponto, b: Ponto): number {
 export function misturar(a: Ponto, b: Ponto, t: number): Ponto {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 }
+
+/** O ponto mais perto dentro das linhas, em centímetros: ninguém é arrastado para fora da quadra. */
+export function dentroDaQuadra([x, y]: Ponto): Ponto {
+  return [emCentimetros(entre(x, 0, QUADRA.largura)), emCentimetros(entre(y, 0, QUADRA.meioCampo))];
+}
+
+/** Fundo da rede até onde um chute pode parar. */
+const FUNDO_DO_GOL = -0.7;
+
+/** A bola ainda pode entrar no gol, que fica depois da linha de fundo. */
+export function prenderBolaNaQuadra([x, y]: Ponto): Ponto {
+  const { esquerda, direita } = QUADRA.gol;
+  const [dentroX, dentroY] = dentroDaQuadra([x, y]);
+  if (y >= 0 || x < esquerda || x > direita) return [dentroX, dentroY];
+  return [dentroX, emCentimetros(Math.max(y, FUNDO_DO_GOL))];
+}
+
+function entre(valor: number, piso: number, teto: number): number {
+  return Math.min(Math.max(valor, piso), teto);
+}
+
+function emCentimetros(valor: number): number {
+  return Math.round(valor * 100) / 100;
+}

@@ -1,16 +1,15 @@
-import { useMemo, useState } from "react";
-import { StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { useMemo } from "react";
+import { StyleSheet, View } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 import { ehAdversario, type Desenho, type Peca, type Posicao } from "@/dominio/jogada/jogada";
 import { animacaoDaJogada } from "@/dominio/jogada/trajetoria";
 import { AreaDeToque, type Toque } from "./AreaDeToque";
 import { Chao } from "./Chao";
-import { coresDaQuadra } from "./cores";
 import { DesenhoDaBola } from "./DesenhoDaBola";
 import { DesenhoDaPeca } from "./DesenhoDaPeca";
-import { METADE_DE_ATAQUE, PROPORCAO } from "./enquadramento";
 import { Folha } from "./Folha";
 import { PontoCombinado, ToqueDoAtleta, type Marca } from "./MarcaDoToque";
+import { MolduraDaQuadra } from "./MolduraDaQuadra";
 import { PecaAnimada } from "./PecaAnimada";
 import { Bloqueio, Setas } from "./Setas";
 
@@ -47,52 +46,46 @@ export function Quadra(props: Props) {
     alturaMaxima,
     toque,
   } = props;
-  const [largura, setLargura] = useState(0);
-  const pixelsPorMetro = largura / METADE_DE_ATAQUE.largura;
-
   const camadas = useMemo(() => camadasDe(desenho), [desenho]);
-  const peca = ({ id, amostras }: Camada) => (
-    <PecaAnimada key={id} amostras={amostras} tempo={tempo} pixelsPorMetro={pixelsPorMetro}>
-      {id === "bola" ? <DesenhoDaBola /> : <DesenhoDaPeca peca={id} voce={voce} />}
-    </PecaAnimada>
-  );
-  const medir = (evento: LayoutChangeEvent) => setLargura(evento.nativeEvent.layout.width);
+  const desenharEm = (pixelsPorMetro: number) => {
+    const peca = ({ id, amostras }: Camada) => (
+      <PecaAnimada key={id} amostras={amostras} tempo={tempo} pixelsPorMetro={pixelsPorMetro}>
+        {id === "bola" ? <DesenhoDaBola /> : <DesenhoDaPeca peca={id} voce={voce} />}
+      </PecaAnimada>
+    );
+    return (
+      <>
+        {camadas.adversarios.map(peca)}
+        <Folha>
+          {comSetas && <Setas desenho={desenho} passo={passo} voce={voce} />}
+          <Bloqueio desenho={desenho} passo={passo} voce={voce} />
+          {marca && <PontoCombinado {...marca} />}
+        </Folha>
+        {camadas.nossas.map(peca)}
+        {peca(camadas.bola)}
+        {marca && (
+          <Folha>
+            <ToqueDoAtleta {...marca} />
+          </Folha>
+        )}
+      </>
+    );
+  };
 
   return (
-    <View style={estilos.entorno}>
-      <View
-        style={[
-          estilos.quadra,
-          alturaMaxima !== undefined && { maxWidth: alturaMaxima * PROPORCAO },
-        ]}
-        onLayout={medir}
-        testID="quadra"
-      >
-        <View accessible role="img" aria-label={rotulo} style={estilos.tudo}>
-          <Folha>
-            <Chao />
-          </Folha>
-          {largura > 0 && (
-            <>
-              {camadas.adversarios.map(peca)}
-              <Folha>
-                {comSetas && <Setas desenho={desenho} passo={passo} voce={voce} />}
-                <Bloqueio desenho={desenho} passo={passo} voce={voce} />
-                {marca && <PontoCombinado {...marca} />}
-              </Folha>
-              {camadas.nossas.map(peca)}
-              {peca(camadas.bola)}
-              {marca && (
-                <Folha>
-                  <ToqueDoAtleta {...marca} />
-                </Folha>
-              )}
-            </>
-          )}
-        </View>
-        {toque && <AreaDeToque larguraEmPixels={largura} {...toque} />}
-      </View>
-    </View>
+    <MolduraDaQuadra alturaMaxima={alturaMaxima}>
+      {({ largura, pixelsPorMetro }) => (
+        <>
+          <View accessible role="img" aria-label={rotulo} style={StyleSheet.absoluteFill}>
+            <Folha>
+              <Chao />
+            </Folha>
+            {largura > 0 && desenharEm(pixelsPorMetro)}
+          </View>
+          {toque && <AreaDeToque larguraEmPixels={largura} {...toque} />}
+        </>
+      )}
+    </MolduraDaQuadra>
   );
 }
 
@@ -107,9 +100,3 @@ function camadasDe(desenho: Desenho) {
     bola: camada("bola"),
   };
 }
-
-const estilos = StyleSheet.create({
-  entorno: { alignItems: "center", backgroundColor: coresDaQuadra.entorno },
-  quadra: { width: "100%", aspectRatio: PROPORCAO, overflow: "hidden" },
-  tudo: { ...StyleSheet.absoluteFill },
-});
