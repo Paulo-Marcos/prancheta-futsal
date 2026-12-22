@@ -23,6 +23,7 @@
         "expo-splash-screen",
         { "image": "./assets/abertura.png", "imageWidth": 160, "backgroundColor": "#0D2C63" }
       ]
-    ]
+    ],
+    "experiments": { "baseUrl": "/prancheta-futsal" }
   }
 }
