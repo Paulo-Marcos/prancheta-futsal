@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, userEvent } from "@testing-library/react-native";
 import type { Component } from "react";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { getAnimatedStyle } from "react-native-reanimated";
 import { DURACAO_DO_PASSO } from "./useReproducao";
 import { TATICA } from "./taticaDeTeste";
@@ -54,7 +54,6 @@ export async function abrirTreino() {
 
 export async function irParaTreinar() {
   await tocar("Treinar");
-  await medirQuadra();
   await respirar();
 }
 
@@ -73,17 +72,21 @@ export async function escolher(...nomes: (string | RegExp)[]) {
   await fecharOpcoes();
 }
 
-/** 22,4 m de quadra em 224 px: 10 px por metro. */
-export async function medirQuadra() {
-  await fireEvent(screen.getByTestId("quadra"), "layout", {
-    nativeEvent: { layout: { x: 0, y: 0, width: 224, height: 236 } },
+/** O espaço da quadra. Sem dizer, 22,4 m de quadra em 224 px: 10 px por metro. */
+export async function medirQuadra(width = 224, height = 240) {
+  await fireEvent(screen.getByTestId("entorno"), "layout", {
+    nativeEvent: { layout: { x: 0, y: 0, width, height } },
   });
 }
+
+const largura = () => StyleSheet.flatten(screen.getByTestId("quadra").props.style).width as number;
+export const larguraDaQuadra = () => Math.round(largura());
 
 /** Toca na quadra, em metros. O dedo pode sair do lugar antes de soltar. */
 export async function tocarNaQuadra(x: number, y: number, arrasto = 0) {
   const area = screen.getByTestId("area-de-toque");
-  const [locationX, locationY] = [(x + 1.2) * 10, (y + 2) * 10];
+  const pixelsPorMetro = largura() / 22.4;
+  const [locationX, locationY] = [(x + 1.2) * pixelsPorMetro, (y + 2) * pixelsPorMetro];
   const evento = (desvio: number) => ({
     nativeEvent: {
       locationX,

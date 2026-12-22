@@ -4,16 +4,21 @@ import { StyleSheet, View } from "react-native";
 import { BarrasDePasso } from "@/compartilhado/controles/BarrasDePasso";
 import { Botao, BotaoDeIcone } from "@/compartilhado/controles/Botao";
 import { Painel } from "@/compartilhado/controles/Painel";
+import { PUXAVEL } from "@/compartilhado/controles/PainelLateral";
 import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
 import { usePeloTeclado } from "@/compartilhado/controles/usePeloTeclado";
+import type { MedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { Quadra } from "@/compartilhado/quadra/Quadra";
 import { descreverAcao } from "@/dominio/jogada/acaoDaPosicao";
 import { Opcoes, type PropsDasOpcoes } from "./Opcoes";
 import { SemPassos } from "./SemPassos";
-import { DicaDaEtapa } from "./TextoDoPasso";
+import { DicaDaEtapa, LUGAR_DO_TEXTO } from "./TextoDoPasso";
 import { useReproducao } from "./useReproducao";
 
 type Props = PropsDasOpcoes & {
+  medida: MedidaDaQuadra;
+  /** Quanto o painel cresce sobre a sobra da quadra, para o texto. */
+  folga: number;
   /** Zero é a posição inicial. Quem vem rever um passo do treino abre nele. */
   passoInicial: number;
   /** Quem veio pelo teclado segue do botão principal. */
@@ -22,8 +27,10 @@ type Props = PropsDasOpcoes & {
   aoTreinar: (peloTeclado: boolean) => void;
 };
 
+export const TEXTO_DO_INICIO = "Veja onde cada um começa.";
+
 /** Abre pausada, na posição inicial: quem estuda decide quando a jogada anda. */
-export function Aprender({ passoInicial, comFoco, aoTreinar, ...opcoes }: Props) {
+export function Aprender({ medida, folga, passoInicial, comFoco, aoTreinar, ...opcoes }: Props) {
   const { tatica, variante, posicao, editavel, guardar } = opcoes;
   const principal = useRef<ComponentRef<typeof View>>(null);
   const { desenho } = variante;
@@ -47,7 +54,7 @@ export function Aprender({ passoInicial, comFoco, aoTreinar, ...opcoes }: Props)
     }
     const { quandoUsar } = variante;
     if (quandoUsar) return { titulo: "Quando usar", texto: quandoUsar };
-    return { titulo, texto: "Veja onde cada um começa." };
+    return { titulo, texto: TEXTO_DO_INICIO };
   }
 
   function andar() {
@@ -66,17 +73,23 @@ export function Aprender({ passoInicial, comFoco, aoTreinar, ...opcoes }: Props)
   return (
     <View style={estilos.tela} {...ouvir}>
       <Quadra
+        medida={medida}
+        coberto={folga}
         desenho={desenho}
         passo={passo}
         tempo={tempo}
         voce={posicao}
         rotulo={`${tatica.nome}, ${titulo.toLowerCase()}. ${dica.texto}`}
       />
-      <Painel>
+      <Painel
+        testID="painel-branco"
+        {...opcoes.painel.arrastos.superficie}
+        style={[PUXAVEL, { marginTop: -folga }]}
+      >
         {total > 0 && <BarrasDePasso total={total} feitos={passo} aoIrPara={deslizarAte} />}
         <View style={estilos.linha}>
           {total > 0 ? (
-            <DicaDaEtapa {...dica} />
+            <DicaDaEtapa altura={LUGAR_DO_TEXTO + folga} {...dica} />
           ) : (
             <SemPassos
               titulo={`Esta ${tatica.variantes.length === 1 ? "tática" : "variante"} ainda não tem passos`}
@@ -129,7 +142,7 @@ export function Aprender({ passoInicial, comFoco, aoTreinar, ...opcoes }: Props)
 const estilos = StyleSheet.create({
   tela: { flexGrow: 1 },
   // Não segura o toque: ele é das barras de passo, cujo alvo desce até aqui.
-  linha: { flexDirection: "row", gap: 12, pointerEvents: "box-none" },
+  linha: { flexDirection: "row", pointerEvents: "box-none" },
   botoes: { flexDirection: "row", gap: 10 },
   principal: { flex: 1 },
 });

@@ -1,5 +1,5 @@
-import { render, screen, userEvent } from "@testing-library/react-native";
-import { router } from "expo-router";
+import { render, screen, userEvent, waitFor } from "@testing-library/react-native";
+import { router, usePreventRemove } from "expo-router";
 import type { Problema } from "@/dominio/link/link";
 import { TATICA } from "../taticaDeTeste";
 import { LinkQuebrado } from "./CascaDaRecebida";
@@ -7,7 +7,8 @@ import { TelaRecebida } from "./TelaRecebida";
 
 jest.mock("expo-router", () => ({
   Link: ({ children }: { children: unknown }) => children,
-  router: { push: jest.fn(), replace: jest.fn() },
+  router: { push: jest.fn(), replace: jest.fn(), canGoBack: () => true },
+  usePreventRemove: jest.fn(),
 }));
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -67,6 +68,15 @@ describe("tática nova", () => {
     expect(botao(/^(Editar|Compartilhar)/)).toBeNull();
     await tocar(/^Guardar/);
     expect(aoGuardar).toHaveBeenCalledTimes(1);
+  });
+
+  it("voltar com as opções abertas fecha as opções, e não a tática", async () => {
+    const segura = () => jest.mocked(usePreventRemove).mock.lastCall![0];
+    expect(segura()).toBe(false);
+    await tocar(/^Abrir opções/);
+    expect(segura()).toBe(true);
+    await tocar("Fechar");
+    await waitFor(() => expect(segura()).toBe(false));
   });
 
   it("guardar depois de ver, com o aparelho cheio, volta para onde se tenta de novo", async () => {

@@ -14,7 +14,9 @@ As capturas abaixo são a referência de quem implementa. Mudou o canvas, atuali
 | Coral `#F0603F`, com X | Adversário: menor, sem letra; o goleiro é quadrado          |
 
 Forma também distingue, para não depender só de cor: corrida contínua, condução ondulada, passe
-tracejado, chute mais grosso, bloqueio em barra.
+tracejado, chute mais grosso, bloqueio em barra. Bola solta até 2 m do gol, à frente ou dos lados, é chute
+("Você finaliza"); em outro lugar é passe no espaço ("Você toca no espaço"). A regra é uma só, em
+`src/dominio/jogada/bolaSolta.ts`, para o texto e para a seta.
 
 ## Cores da interface
 
@@ -51,8 +53,11 @@ lados. O piso é de 180 px, em `src/compartilhado/quadra/MolduraDaQuadra.tsx`: s
 deitado, é a tela que rola. A lista de táticas rola, porque é conteúdo, e o cabeçalho dela fica.
 
 - **A quadra não muda de tamanho** entre passos, pergunta, resposta e resultado: o lugar do texto tem altura
-  fixa (95 px, título e três linhas), e os cartões do resultado tomam o lugar das barras.
-- **Texto comprido** rola sozinho nesse lugar, em letra menor. Os botões não saem de onde estão.
+  fixa (a partir de 95 px, título e três linhas), e os cartões do resultado tomam o lugar das barras. Entre Aprender e
+  Treinar também não: a medida é da tela, e a quadra só aparece depois dela, já no tamanho certo.
+- **Texto comprido** sai em letra menor. Quando sobra altura embaixo da quadra, o lugar cresce até caber o mais
+  comprido da variante, igual em todas as etapas e nos dois modos. Se ainda não couber, só ele rola: a última
+  linha se apaga e uma seta azul para baixo diz que há mais. Os botões não saem de onde estão.
 - **Cada etapa tem a sua dica**: "Quando usar" no início; depois, "Passo 2 de 4" e o que você faz, com o ponto
   amarelo. A frase vem do desenho, em `src/dominio/jogada/acaoDaPosicao.ts`.
 
@@ -60,8 +65,10 @@ deitado, é a tela que rola. A lista de táticas rola, porque é conteúdo, e o 
 
 As escolhas ficam num painel de 316 px que entra pela direita: "Opções" na tática e "Mostrar" na lista. O que
 se escolhe vale na hora, com o painel aberto. O toque na aba é o caminho principal, porque no Android o gesto
-da borda é o voltar do sistema; puxar também abre, e arrastar para a direita fecha. Fecha ainda no ✕, no fundo
-e no Esc. Só transform e opacidade se movem, e nada se move para quem pede menos movimento.
+da borda é o voltar do sistema. Puxar para a esquerda também abre, na aba ou em qualquer ponto do painel branco
+fora dos botões, longe da borda; o gesto que começa na vertical é da rolagem do texto. Arrastar para a direita
+fecha. Fecha ainda no ✕, no fundo, no Esc e no voltar, do Android ou do navegador: quem chegou por um link, sem tela
+atrás, sai, como antes. Só transform e opacidade se movem, e nada se move para quem pede menos movimento.
 
 ## Editor
 

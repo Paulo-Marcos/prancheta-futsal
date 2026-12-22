@@ -5,11 +5,14 @@ import { Coluna } from "@/compartilhado/controles/Coluna";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { Topo } from "@/compartilhado/controles/Topo";
 import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
+import { useMedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { alturas, cores } from "@/compartilhado/tema/tema";
 import type { Tatica } from "@/dominio/tatica/tatica";
-import { Aprender } from "./Aprender";
+import { Aprender, TEXTO_DO_INICIO } from "./Aprender";
 import type { PropsDasOpcoes } from "./Opcoes";
+import { CABECALHO, LUGAR_DO_TEXTO, MedidorDeTextos } from "./TextoDoPasso";
 import { Treinar } from "./Treinar";
+import { usePainelDeOpcoes } from "./usePainelDeOpcoes";
 import { usePosicaoEscolhida } from "./usePosicaoEscolhida";
 
 type Modo = "aprender" | "treinar";
@@ -42,19 +45,30 @@ export function TelaDaTatica(props: Props) {
   });
   const [varianteId, setVarianteId] = useState(varianteInicial ?? tatica.variantes[0].id);
   const [posicao, escolherPosicao] = usePosicaoEscolhida();
+  const painel = usePainelDeOpcoes();
+  const quadra = useMedidaDaQuadra();
   const variante = tatica.variantes.find(({ id }) => id === varianteId) ?? tatica.variantes[0];
   const { modo, passo, comFoco } = entrada;
+
+  // O que sobra embaixo da quadra vai para o texto, na medida do mais comprido da variante.
+  const [textoMaisAlto, setTextoMaisAlto] = useState(0);
+  const textos = variante.desenho.passos.map(({ texto }) => texto);
+  if (textos.length > 0) textos.push(variante.quandoUsar || TEXTO_DO_INICIO);
+  const folga = Math.max(0, Math.min(quadra.sobra, CABECALHO + textoMaisAlto - LUGAR_DO_TEXTO));
 
   const abrir = (novo: Modo, noPasso = 0, levarFoco = false) =>
     setEntrada({ modo: novo, passo: noPasso, comFoco: levarFoco });
 
   const opcoes = {
+    painel,
     tatica,
     variante,
     aoEscolherVariante: setVarianteId,
     aoEscolherPosicao: escolherPosicao,
     editavel,
     guardar,
+    medida: quadra,
+    folga,
   };
 
   return (
@@ -84,6 +98,7 @@ export function TelaDaTatica(props: Props) {
             />
           )}
         </ScrollView>
+        <MedidorDeTextos textos={textos} aoMedir={setTextoMaisAlto} />
       </Coluna>
     </View>
   );

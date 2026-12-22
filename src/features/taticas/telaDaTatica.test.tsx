@@ -1,6 +1,9 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, screen } from "@testing-library/react-native";
+import { router, usePreventRemove } from "expo-router";
 import { StyleSheet } from "react-native";
+import { largar, puxarFora } from "@/compartilhado/controles/arrastoDeTeste";
+import { PROPORCAO } from "@/compartilhado/quadra/enquadramento";
 import { TATICA } from "./taticaDeTeste";
 import { LUGAR_DO_TEXTO } from "./TextoDoPasso";
 import {
@@ -10,9 +13,13 @@ import {
   botao,
   emFoco,
   escolher,
+  fecharOpcoes,
   esperar,
+  larguraDaQuadra,
   lugarDaPecaE,
+  medirQuadra,
   opcao,
+  pecaE,
   respirar,
   teclar,
   tocar,
@@ -22,7 +29,8 @@ import { DURACAO_DO_DESLIZE, DURACAO_DO_PASSO, PAUSA_ENTRE_PASSOS } from "./useR
 
 jest.mock("expo-router", () => ({
   Link: ({ children }: { children: unknown }) => children,
-  router: { push: jest.fn() },
+  router: { push: jest.fn(), canGoBack: jest.fn(() => true) },
+  usePreventRemove: jest.fn(),
 }));
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -210,6 +218,73 @@ describe("textos do técnico", () => {
     }
     expect(new Set(alturas)).toEqual(new Set([LUGAR_DO_TEXTO]));
   });
+
+  /** Mede o espaço da quadra e o texto mais comprido da variante. */
+  async function medir(alturaDoEntorno: number, textoMaisAlto: number) {
+    await medirQuadra(390, alturaDoEntorno);
+    await avisarAltura("medidor-de-textos", textoMaisAlto);
+  }
+  const avisarAltura = (id: string, height: number) =>
+    fireEvent(screen.getByTestId(id, { includeHiddenElements: true }), "layout", {
+      nativeEvent: { layout: { x: 0, y: 0, width: 300, height } },
+    });
+  const estiloDe = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style);
+
+  it("quando sobra altura, cresce igual em toda etapa, sem mexer na quadra", async () => {
+    await abrir(comTexto("palavra ".repeat(25).trim()));
+    await medir(600, 150);
+    const conferir = () => {
+      // O selo da resposta e o respiro, mais o texto inteiro.
+      expect(alturaDoLugar()).toBe(36 + 150);
+      expect(larguraDaQuadra()).toBe(390);
+      // O painel sobe sobre a sobra, e a quadra fica no meio do que resta dela.
+      expect(estiloDe("entorno").paddingBottom).toBe(36 + 150 - LUGAR_DO_TEXTO);
+    };
+    conferir();
+    await tocar("Ver o primeiro passo");
+    conferir();
+    await tocar("Próximo passo");
+    conferir();
+    await respirar();
+    await tocar("Treinar");
+    conferir();
+    await respirar();
+    await tocar("Fico parado");
+    conferir();
+  });
+
+  it.each([
+    ["só até onde sobra", 430, 150, LUGAR_DO_TEXTO + 430 - 390 / PROPORCAO],
+    ["nada, quando a quadra usa tudo", 307, 150, LUGAR_DO_TEXTO],
+    ["nada, quando o texto já cabe", 600, 46, LUGAR_DO_TEXTO],
+  ])("cresce %s", async (_, entorno, texto, altura) => {
+    await abrir();
+    await medir(entorno, texto);
+    expect(alturaDoLugar()).toBeCloseTo(altura);
+  });
+
+  it("mede todos os textos da variante, sem lê-los em voz alta", async () => {
+    await abrir();
+    for (const texto of ["E conduz.", "E chuta.", "Use quando o gol está aberto."]) {
+      const doMedidor = screen
+        .getAllByText(texto, { includeHiddenElements: true })
+        .filter((no) => !screen.queryAllByText(texto).includes(no));
+      expect(doMedidor).toHaveLength(1);
+    }
+  });
+
+  it("mostra que há mais texto até a pessoa chegar ao fim dele", async () => {
+    const pista = () => screen.queryByTestId("tem-mais-texto", { includeHiddenElements: true });
+    await abrir();
+    const texto = () => screen.getByTestId("texto-do-passo");
+    await avisarAltura("texto-do-passo", 73);
+    await fireEvent(texto(), "contentSizeChange", 300, 73);
+    expect(pista()).toBeNull();
+    await fireEvent(texto(), "contentSizeChange", 300, 126);
+    expect(pista()).not.toBeNull();
+    await fireEvent.scroll(texto(), { nativeEvent: { contentOffset: { x: 0, y: 52 } } });
+    expect(pista()).toBeNull();
+  });
 });
 
 describe("Aprender e Treinar", () => {
@@ -242,6 +317,52 @@ describe("Opções", () => {
     expect(opcao("Passa. Use quando o goleiro sai.")).not.toBeChecked();
   });
 
+  it("voltar, no navegador, fecha o painel antes de sair da tática", async () => {
+    const saida = () => jest.mocked(usePreventRemove).mock.lastCall!;
+    await abrir();
+    expect(saida()[0]).toBe(false);
+    await abrirOpcoes();
+    const [segura, voltar] = saida();
+    expect(segura).toBe(true);
+    await act(() => (voltar as () => void)());
+    await respirar();
+    expect(screen.queryByRole("heading", { name: "Opções" })).toBeNull();
+    expect(saida()[0]).toBe(false);
+  });
+
+  it("não segura quem chegou por um link, sem tela atrás", async () => {
+    jest.mocked(router.canGoBack).mockReturnValue(false);
+    await abrir();
+    await abrirOpcoes();
+    expect(jest.mocked(usePreventRemove).mock.lastCall![0]).toBe(false);
+    jest.mocked(router.canGoBack).mockReturnValue(true);
+  });
+
+  it("a aba conta se o painel está aberto", async () => {
+    const aba = () => screen.getByRole("button", { name: /^Abrir/, includeHiddenElements: true });
+    await abrir();
+    expect(aba()).toBeCollapsed();
+    await abrirOpcoes();
+    expect(aba()).toBeExpanded();
+    await fecharOpcoes();
+    expect(aba()).toBeCollapsed();
+  });
+
+  it("puxar o painel branco abre as opções, menos com a resposta na tela", async () => {
+    const branco = () => screen.getByTestId("painel-branco", { includeHiddenElements: true });
+    await abrir();
+    for (const troca of ["Treinar", null]) {
+      await puxarFora(branco(), [-10, 0], [-120, 0]);
+      await largar(branco());
+      await respirar();
+      expect(screen.getByRole("heading", { name: "Opções" })).toBeOnTheScreen();
+      await fecharOpcoes();
+      if (troca) await tocar(troca);
+    }
+    await tocar("Fico parado");
+    expect(branco().props.onResponderGrant).toBeUndefined();
+  });
+
   it("escolher vale na hora e deixa o painel aberto", async () => {
     await abrir();
     await abrirOpcoes();
@@ -262,4 +383,20 @@ describe("Opções", () => {
     expect(opcao("Pivô")).toBeChecked();
     expect(opcao("Ala esquerda")).not.toBeChecked();
   });
+});
+
+it("a quadra troca de modo já no tamanho certo, sem esperar outra medida", async () => {
+  await abrir();
+  await medirQuadra(360, 307);
+  for (const [troca, passo] of [
+    ["Treinar", "Para onde você vai?"],
+    ["Aprender", "Quando usar"],
+  ] as const) {
+    await tocar(troca);
+    expect(screen.getByText(passo)).toBeOnTheScreen();
+    expect(larguraDaQuadra()).toBe(291);
+    // As peças vêm junto com o chão.
+    expect(pecaE()).toBeDefined();
+    await respirar();
+  }
 });

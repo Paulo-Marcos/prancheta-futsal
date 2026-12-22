@@ -762,8 +762,8 @@ it("em tela baixa a quadra encolhe para os botões caberem, e não pula entre os
   await fireEvent(screen.getByTestId("entorno"), "layout", {
     nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 560 - 56 - 316 } },
   });
-  const { maxWidth } = StyleSheet.flatten(screen.getByTestId("quadra").props.style);
-  expect(maxWidth).toBeCloseTo(188 * (22.4 / 23.6), 3);
+  const { width } = StyleSheet.flatten(screen.getByTestId("quadra").props.style);
+  expect(width).toBeCloseTo(188 * (22.4 / 23.6), 3);
   await tocar("Passo 1");
   expect(alturaDoPainel()).toBe(316);
 });

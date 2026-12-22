@@ -44,7 +44,7 @@ export async function abrirEditor(tatica = TATICA, nova = false) {
       <TelaDoEditor tatica={tatica} nova={nova} aoSalvar={aoSalvar} aoConcluir={aoConcluir} />
     </Profiler>,
   );
-  await fireEvent(screen.getByTestId("quadra"), "layout", {
+  await fireEvent(screen.getByTestId("entorno"), "layout", {
     nativeEvent: { layout: { x: 0, y: 0, width: 224, height: 236 } },
   });
 }

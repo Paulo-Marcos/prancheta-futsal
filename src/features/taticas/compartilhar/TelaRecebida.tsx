@@ -5,15 +5,19 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { Coluna } from "@/compartilhado/controles/Coluna";
 import { Painel } from "@/compartilhado/controles/Painel";
+import { PUXAVEL } from "@/compartilhado/controles/PainelLateral";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { Topo } from "@/compartilhado/controles/Topo";
 import { usePeloTeclado } from "@/compartilhado/controles/usePeloTeclado";
+import { useMedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { Quadra } from "@/compartilhado/quadra/Quadra";
 import { cores } from "@/compartilhado/tema/tema";
 import type { Tatica } from "@/dominio/tatica/tatica";
+import { TEXTO_DO_INICIO } from "../Aprender";
 import { Opcoes } from "../Opcoes";
 import { TelaDaTatica } from "../TelaDaTatica";
 import { LUGAR_DO_TEXTO, TextoDoPasso } from "../TextoDoPasso";
+import { usePainelDeOpcoes } from "../usePainelDeOpcoes";
 import { usePosicaoEscolhida } from "../usePosicaoEscolhida";
 
 type Props = {
@@ -34,6 +38,8 @@ export function TelaRecebida({ tatica, aoGuardar, aoAbrirAMinha }: Props) {
   const [posicao, escolherPosicao] = usePosicaoEscolhida();
   const { peloTeclado, ouvir } = usePeloTeclado();
   const inicio = useSharedValue(0);
+  const medida = useMedidaDaQuadra();
+  const painel = usePainelDeOpcoes();
   const variante = tatica.variantes.find(({ id }) => id === varianteId) ?? tatica.variantes[0];
 
   async function guardar() {
@@ -60,7 +66,7 @@ export function TelaRecebida({ tatica, aoGuardar, aoAbrirAMinha }: Props) {
 
   const situacao = variante.quandoUsar
     ? { titulo: "Quando usar", texto: variante.quandoUsar }
-    : { titulo: "Posição inicial", texto: "Veja onde cada um começa." };
+    : { titulo: "Posição inicial", texto: TEXTO_DO_INICIO };
 
   return (
     <View style={estilos.tela} {...ouvir}>
@@ -68,6 +74,7 @@ export function TelaRecebida({ tatica, aoGuardar, aoAbrirAMinha }: Props) {
         <Topo titulo={tatica.nome} apoio="Recebida por link" />
         <ScrollView contentContainerStyle={estilos.conteudo} bounces={false}>
           <Quadra
+            medida={medida}
             desenho={variante.desenho}
             passo={0}
             tempo={inicio}
@@ -93,7 +100,7 @@ export function TelaRecebida({ tatica, aoGuardar, aoAbrirAMinha }: Props) {
               </Botao>
             </Painel>
           ) : (
-            <Painel>
+            <Painel {...painel.arrastos.superficie} style={PUXAVEL}>
               <View style={estilos.linha}>
                 <View aria-live="polite" style={estilos.dica}>
                   <Texto tamanho={14} peso={700} cor={cores.suave}>
@@ -102,6 +109,7 @@ export function TelaRecebida({ tatica, aoGuardar, aoAbrirAMinha }: Props) {
                   <TextoDoPasso>{situacao.texto}</TextoDoPasso>
                 </View>
                 <Opcoes
+                  painel={painel}
                   tatica={tatica}
                   variante={variante}
                   aoEscolherVariante={setVarianteId}
@@ -142,7 +150,7 @@ const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.fundo },
   conteudo: { flexGrow: 1 },
   titulo: { letterSpacing: -0.2 },
-  linha: { flexDirection: "row", alignItems: "center", gap: 12 },
+  linha: { flexDirection: "row", alignItems: "center" },
   dica: { flex: 1, maxHeight: LUGAR_DO_TEXTO },
   botoes: { flexDirection: "row", gap: 10 },
   botao: { flex: 1 },

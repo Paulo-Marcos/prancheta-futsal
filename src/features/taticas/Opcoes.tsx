@@ -7,13 +7,14 @@ import { PainelLateral, PUXAVEL } from "@/compartilhado/controles/PainelLateral"
 import { Letra, SeletorDePosicao } from "@/compartilhado/controles/SeletorDePosicao";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { useOpcoesPorTeclado } from "@/compartilhado/controles/useOpcoesPorTeclado";
-import { usePainelLateral } from "@/compartilhado/controles/usePainelLateral";
+import type { usePainelLateral } from "@/compartilhado/controles/usePainelLateral";
 import { cores } from "@/compartilhado/tema/tema";
 import { NOME_DA_POSICAO, type Posicao, type Variante } from "@/dominio/jogada/jogada";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { FolhaDeCompartilhar } from "./compartilhar/FolhaDeCompartilhar";
 
 export type PropsDasOpcoes = {
+  painel: ReturnType<typeof usePainelLateral>;
   tatica: Tatica;
   variante: Variante;
   aoEscolherVariante: (id: string) => void;
@@ -26,10 +27,14 @@ export type PropsDasOpcoes = {
   guardar?: { aoTocar: () => void; comoCopia: boolean };
 };
 
+const LARGURA_DA_ABA = 68;
+const RESPIRO = { painel: 20, texto: 12 };
+/** Quanto a aba tira da largura do texto ao lado dela. */
+export const ESPACO_DA_ABA = LARGURA_DA_ABA - RESPIRO.painel + RESPIRO.texto;
+
 /** A aba na borda e o painel que ela abre. O que se escolhe vale na hora, com o painel aberto. */
 export function Opcoes(props: PropsDasOpcoes) {
-  const { tatica, variante, aoEscolherVariante, posicao, aoEscolherPosicao } = props;
-  const painel = usePainelLateral();
+  const { painel, tatica, variante, aoEscolherVariante, posicao, aoEscolherPosicao } = props;
   const [compartilhando, setCompartilhando] = useState(false);
 
   return (
@@ -181,9 +186,9 @@ function EscolhaDeVariante({ variantes, escolhida, aoEscolher }: EscolhaProps) {
 
 const estilos = StyleSheet.create({
   // Cola na borda da tela, passando pelo respiro do painel.
-  aba: { alignSelf: "flex-start", marginRight: -20 },
+  aba: { alignSelf: "flex-start", marginRight: -RESPIRO.painel, marginLeft: RESPIRO.texto },
   botaoDaAba: {
-    width: 68,
+    width: LARGURA_DA_ABA,
     minHeight: 60,
     borderTopLeftRadius: 16,
     borderBottomLeftRadius: 16,

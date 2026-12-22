@@ -3,10 +3,12 @@ import { StyleSheet, View } from "react-native";
 import { ALTURA_DA_BARRA, BarrasDePasso } from "@/compartilhado/controles/BarrasDePasso";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { Painel } from "@/compartilhado/controles/Painel";
+import { PUXAVEL } from "@/compartilhado/controles/PainelLateral";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
 import { usePeloTeclado } from "@/compartilhado/controles/usePeloTeclado";
 import type { Marca } from "@/compartilhado/quadra/MarcaDoToque";
+import type { MedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { Quadra } from "@/compartilhado/quadra/Quadra";
 import { alturas, cores } from "@/compartilhado/tema/tema";
 import { NOME_DA_POSICAO, type Desenho, type Posicao } from "@/dominio/jogada/jogada";
@@ -21,6 +23,9 @@ import { LUGAR_DO_TEXTO, TextoDoPasso } from "./TextoDoPasso";
 import { useReproducao } from "./useReproducao";
 
 type Props = PropsDasOpcoes & {
+  medida: MedidaDaQuadra;
+  /** Quanto o painel cresce sobre a sobra da quadra, para o texto. */
+  folga: number;
   posicao: Posicao;
   /** Quem veio pelo teclado segue da mira na quadra. */
   comFoco: boolean;
@@ -31,7 +36,7 @@ type Props = PropsDasOpcoes & {
 type Tentativa = { toque: Ponto; semToque: boolean; resposta: Resposta };
 
 /** O atleta diz para onde vai antes de ver: lembrar fixa mais do que assistir. */
-export function Treinar({ comFoco, aoRever, ...opcoes }: Props) {
+export function Treinar({ medida, folga, comFoco, aoRever, ...opcoes }: Props) {
   const { posicao } = opcoes;
   const { desenho } = opcoes.variante;
   const total = desenho.passos.length;
@@ -99,12 +104,16 @@ export function Treinar({ comFoco, aoRever, ...opcoes }: Props) {
     opcoes.aoEscolherVariante(id);
   }
 
+  // No fim os cartões tomam o lugar das barras: o painel fica com a mesma altura.
+  const lugarDoTexto = LUGAR_DO_TEXTO + folga + (acabou ? ALTURA_DA_BARRA - alturas.toque : 0);
   const marca = tentativa && marcaDe(desenho, feitos + 1, posicao, tentativa);
   const quemSou = `Você é ${posicao}, ${NOME_DA_POSICAO[posicao]}.`;
 
   return (
     <View style={estilos.tela} {...ouvir}>
       <Quadra
+        medida={medida}
+        coberto={folga}
         desenho={desenho}
         passo={passo}
         tempo={tempo}
@@ -123,11 +132,16 @@ export function Treinar({ comFoco, aoRever, ...opcoes }: Props) {
               }
         }
       />
-      <Painel>
+      <Painel
+        testID="painel-branco"
+        // Com a resposta na tela não há aba, nem o que puxar.
+        {...(!tentativa && opcoes.painel.arrastos.superficie)}
+        style={[PUXAVEL, { marginTop: -folga }]}
+      >
         {!acabou && <BarrasDePasso total={total} feitos={respostas.length} />}
         <View
           testID="lugar-do-texto"
-          style={[estilos.linha, total > 0 && (acabou ? estilos.doResultado : estilos.doPasso)]}
+          style={[estilos.linha, total > 0 && { height: lugarDoTexto }]}
         >
           {total === 0 ? (
             <SemPassos
@@ -227,11 +241,8 @@ function descreverMarca(marca: Marca | null): string {
 
 const estilos = StyleSheet.create({
   tela: { flexGrow: 1 },
-  linha: { flexDirection: "row", gap: 12 },
+  linha: { flexDirection: "row" },
   fala: { flex: 1 },
-  doPasso: { height: LUGAR_DO_TEXTO },
-  // Os cartões tomam o lugar das barras: o painel fica com a mesma altura, e a quadra não encolhe.
-  doResultado: { height: LUGAR_DO_TEXTO + ALTURA_DA_BARRA - alturas.toque },
   resposta: { flex: 1, gap: 6 },
   titulo: { letterSpacing: -0.3 },
   apoio: { marginTop: 2 },

@@ -12,7 +12,8 @@ const mockEndereco: { "#"?: string } = {};
 jest.mock("expo-router", () => ({
   Link: ({ children }: { children: unknown }) => children,
   Redirect: jest.fn(() => null),
-  router: { push: jest.fn(), replace: jest.fn() },
+  router: { push: jest.fn(), replace: jest.fn(), canGoBack: () => true },
+  usePreventRemove: jest.fn(),
   useFocusEffect: (efeito: () => void) => jest.requireActual("react").useEffect(efeito, [efeito]),
   useLocalSearchParams: () => mockEndereco,
 }));
