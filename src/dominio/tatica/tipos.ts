@@ -1,3 +1,5 @@
+import { limparLinha } from "./textos";
+
 export type GrupoDeTipos = { nome: string; tipos: readonly string[] };
 
 /**
@@ -25,7 +27,7 @@ export const TIPO_INICIAL = "Rotação";
 
 export const TAMANHO_DO_TIPO = 40;
 
-/** Tira espaço sobrando nas pontas e no meio. */
+/** Tira espaço sobrando nas pontas e no meio. Do que a pessoa escreve, quem cuida é `limparLinha`. */
 export function limparTipo(texto: string): string {
   return texto.trim().replace(/\s+/g, " ");
 }
@@ -39,7 +41,9 @@ export function acharTipo(tipos: readonly string[], nome: string): string | unde
 /** Os de referência e, só quando houver, os da pessoa em ordem alfabética. Nenhum se repete. */
 export function agruparTipos(daPessoa: readonly string[]): readonly GrupoDeTipos[] {
   const criados: string[] = [];
-  for (const tipo of [...daPessoa].sort((a, b) => a.localeCompare(b, "pt-BR"))) {
+  // Um tipo antigo pode ter o que não se vê.
+  const limpos = daPessoa.map(limparLinha).filter((tipo) => tipo !== "");
+  for (const tipo of limpos.sort((a, b) => a.localeCompare(b, "pt-BR"))) {
     if (!acharTipo([...TIPOS_DE_REFERENCIA, ...criados], tipo)) criados.push(tipo);
   }
   if (criados.length === 0) return GRUPOS_DE_REFERENCIA;
@@ -55,7 +59,7 @@ export function ordenarTipos(usados: readonly string[]): readonly string[] {
 
 /** Igual para dois nomes que são o mesmo tipo. */
 export function chaveDoTipo(nome: string): string {
-  return semAcento(limparTipo(nome));
+  return semAcento(limparLinha(nome));
 }
 
 /** Quem escreve no celular raramente digita acento. */

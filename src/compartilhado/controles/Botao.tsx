@@ -8,8 +8,10 @@ import { useFocoAoAbrir } from "./useFocoAoAbrir";
 type Props = {
   children: string;
   aoTocar: () => void;
-  /** Uma ação principal por tela. "perigo" é a que perde trabalho. */
+  /** Uma ação principal por tela. "perigo" é a que perde trabalho; "texto", a que menos pesa. */
   tipo?: keyof typeof COR_DO_TEXTO;
+  /** À esquerda do nome. */
+  icone?: NomeDeIcone;
   /** Nasce em foco, para quem vem pelo teclado. */
   comFoco?: boolean;
   /** Para a tela levar o foco até aqui depois. */
@@ -21,10 +23,11 @@ const COR_DO_TEXTO = {
   principal: cores.cartao,
   secundario: cores.azul,
   perigo: cores.erro,
+  texto: cores.azul,
 } as const;
 
 export function Botao(props: Props) {
-  const { children, aoTocar, tipo = "principal", comFoco = false, ref, style } = props;
+  const { children, aoTocar, tipo = "principal", icone, comFoco = false, ref, style } = props;
   const proprio = useRef<ComponentRef<typeof View>>(null);
   const botao = ref ?? proprio;
   useFocoAoAbrir(botao, comFoco);
@@ -40,6 +43,7 @@ export function Botao(props: Props) {
         style,
       ]}
     >
+      {icone && <Icone nome={icone} cor={COR_DO_TEXTO[tipo]} tamanho={20} />}
       <Texto tamanho={16} peso={700} cor={COR_DO_TEXTO[tipo]} numberOfLines={1}>
         {children}
       </Texto>
@@ -81,11 +85,14 @@ const estilos = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: raios.botao,
     backgroundColor: cores.azul,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: 8,
   },
   secundario: { backgroundColor: cores.cartao, borderWidth: 1.5, borderColor: cores.linha },
   perigo: { backgroundColor: "transparent" },
+  texto: { minHeight: alturas.toque, backgroundColor: "transparent" },
   quadrado: { width: alturas.botao, height: alturas.botao, paddingHorizontal: 0 },
   pressionado: { opacity: 0.8 },
 });

@@ -2,6 +2,7 @@ import { FORMACOES } from "@/dominio/jogada/formacoes";
 import { copiarTatica, criarTatica } from "@/dominio/tatica/criar";
 import { ehTipo } from "@/dominio/tatica/lerTatica";
 import type { Tatica } from "@/dominio/tatica/tatica";
+import { limparLinha } from "@/dominio/tatica/textos";
 
 /** O que chega pelo endereço de `/criar/quadra`. Escrito à mão, um dado pode vir repetido. */
 export type Pedido = Partial<Record<"nome" | "tipo" | "formacao" | "copiar", string | string[]>>;
@@ -14,7 +15,7 @@ export function comecarTatica(id: string, pedido: Pedido, prontas: readonly Tati
     pedido.formacao,
     pedido.copiar,
   ].map(primeiro);
-  const nome = (nomePedido ?? "").trim().slice(0, 60);
+  const nome = limparLinha(nomePedido ?? "").slice(0, 60);
   if (copiar !== undefined) {
     const original = prontas.find((pronta) => pronta.id === copiar);
     return original ? copiarTatica(original, { id, nome }) : null;

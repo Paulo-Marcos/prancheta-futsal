@@ -21,6 +21,17 @@ export function escolherCapa(desenho: Desenho): Tatica["capa"] {
   };
 }
 
+/** A de um passo que existe e que mostra a quadra. Quem confere é quem recebe a tática de fora. */
+export function temCapaValida({ capa: { passo, canto }, variantes }: Tatica): boolean {
+  const [x, y] = canto;
+  return (
+    passo >= 0 &&
+    passo <= variantes[0].desenho.passos.length &&
+    x === entre(x, LIMITES.esquerda, LIMITES.direita - JANELA_DA_CAPA.largura) &&
+    y === entre(y, LIMITES.topo, LIMITES.base - JANELA_DA_CAPA.altura)
+  );
+}
+
 function entre(valor: number, piso: number, teto: number): number {
   return Number(Math.min(Math.max(valor, piso), teto).toFixed(2));
 }

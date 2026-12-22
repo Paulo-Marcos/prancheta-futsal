@@ -6,6 +6,8 @@ export const SISTEMAS = ["3-1", "4-0", "2-2"] as const;
 
 export type Tatica = {
   id: string;
+  /** Id da tática que chegou por link e virou esta. É por ele que se reconhece uma versão nova dela. */
+  origem?: string;
   nome: string;
   /** Um dos de referência ou um que a pessoa criou. */
   tipo: string;

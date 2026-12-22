@@ -123,6 +123,31 @@ describe("Criar tática", () => {
     expect(guardou).not.toHaveBeenCalled();
   });
 
+  it("só manda liberar espaço quando é isso que falta", async () => {
+    await tocar(/^Tipo: /);
+    await tocar("Novo tipo");
+    await escrever(/^Nome do tipo/, "\u200e Quadrante \u200f");
+    guardou.mockRejectedValueOnce(Object.assign(new Error(), { name: "QuotaExceededError" }));
+    await tocar("Criar tipo");
+    expect(screen.getByText(/Libere espaço/)).toBeOnTheScreen();
+    guardou.mockResolvedValueOnce(false);
+    await tocar("Criar tipo");
+    expect(screen.getByText("O aparelho não guardou. Tente de novo.")).toBeOnTheScreen();
+    await tocar("Criar tipo");
+    expect(guardou).toHaveBeenLastCalledWith("Quadrante");
+    expect(botao("Tipo: Quadrante. Trocar")).toBeOnTheScreen();
+  });
+
+  it("não aceita nome só com o que não se vê, e abre a quadra com o nome limpo", async () => {
+    await escrever(/^Nome/, "\u200b\u200e");
+    await tocar("Abrir a quadra");
+    expect(screen.getByText("Dê um nome à tática.")).toBeOnTheScreen();
+    expect(aoAbrirQuadra).not.toHaveBeenCalled();
+    await escrever(/^Nome/, "\u200e Saída \u2066 nossa");
+    await tocar("Abrir a quadra");
+    expect(aoAbrirQuadra).toHaveBeenCalledWith(expect.objectContaining({ nome: "Saída nossa" }));
+  });
+
   it("diz quando o aparelho não guardou o tipo", async () => {
     guardou.mockResolvedValue(false);
     await tocar(/^Tipo: /);
@@ -307,6 +332,13 @@ describe("Detalhes", () => {
 
   it("não salva sem nome", async () => {
     await escrever(/^Nome/, " ");
+    await tocar("Salvar tática");
+    expect(screen.getByText("Dê um nome à tática.")).toBeOnTheScreen();
+    expect(guardou).not.toHaveBeenCalled();
+  });
+
+  it("não salva com nome só do que não se vê", async () => {
+    await escrever(/^Nome/, "\u200b");
     await tocar("Salvar tática");
     expect(screen.getByText("Dê um nome à tática.")).toBeOnTheScreen();
     expect(guardou).not.toHaveBeenCalled();

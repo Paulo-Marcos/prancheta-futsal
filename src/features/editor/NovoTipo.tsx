@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { CampoDeTexto } from "@/compartilhado/controles/CampoDeTexto";
 import { Gaveta, ParDeBotoes } from "@/compartilhado/controles/Gaveta";
-import { acharTipo, limparTipo, TAMANHO_DO_TIPO } from "@/dominio/tatica/tipos";
+import { tentarGuardar } from "@/compartilhado/tentarGuardar";
+import { limparLinha } from "@/dominio/tatica/textos";
+import { acharTipo, TAMANHO_DO_TIPO } from "@/dominio/tatica/tipos";
 
 type Props = {
   existentes: readonly string[];
@@ -15,11 +17,11 @@ export function NovoTipo({ existentes, aoCriar, aoFechar }: Props) {
   const [erro, setErro] = useState<string | null>(null);
 
   async function criar() {
-    const tipo = limparTipo(nome);
+    const tipo = limparLinha(nome);
     const repetido = acharTipo(existentes, tipo);
     if (!tipo) return setErro("Dê um nome ao tipo.");
     if (repetido) return setErro(`“${repetido}” já está na lista.`);
-    if (!(await aoCriar(tipo))) setErro("O aparelho não guardou. Libere espaço e tente de novo.");
+    setErro(await tentarGuardar(() => aoCriar(tipo)));
   }
 
   return (

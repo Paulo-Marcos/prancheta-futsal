@@ -20,8 +20,11 @@ const tocar = (name: string | RegExp) => pessoa.press(screen.getByRole("button",
 
 it("a lista leva a Criar tática pelo mais", async () => {
   await render(<TelaDeTaticas taticas={[TATICA]} />);
-  expect(screen.getByLabelText("Criar tática")).toBeOnTheScreen();
-  expect(JSON.stringify(screen.toJSON())).toContain('"/criar"');
+  await tocar("Criar tática");
+  expect(router.push).not.toHaveBeenCalled();
+  await tocar(/^Criar na quadra/);
+  expect(router.push).toHaveBeenLastCalledWith("/criar");
+  expect(screen.queryByText("Nova tática")).toBeNull();
 });
 
 it("o filtro traz os tipos que a pessoa criou", async () => {
