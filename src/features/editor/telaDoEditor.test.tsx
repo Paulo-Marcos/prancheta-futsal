@@ -1,5 +1,5 @@
 import { act, fireEvent, screen } from "@testing-library/react-native";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View, processColor } from "react-native";
 import { coresDaQuadra } from "@/compartilhado/quadra/cores";
 import { alternarMarcadores } from "@/dominio/jogada/formacoes";
 import { trocarDesenho } from "@/dominio/tatica/criar";
@@ -88,7 +88,10 @@ describe("arrastar", () => {
 
   it("não deixa a peça sair da quadra", async () => {
     await tocar("Passo 1");
-    await arrastar([16, 14], [40, -20]);
+    await encostar([16, 14]);
+    await levar([16, 14], [40, -20]);
+    conferirLugar("D", [20, 0]);
+    await soltar([16, 14], [40, -20]);
     conferirLugar("D", [20, 0]);
     expect((await gravado()).passos[0]!.movimentos.D).toEqual({ ate: [20, 0] });
   });
@@ -140,7 +143,10 @@ describe("escolher a peça", () => {
     expect(aneis("D")).toBe(1);
     expect(aneis("P")).toBe(0);
     conferirLugar("D", [16, 14]);
-    expect(JSON.stringify(screen.toJSON())).not.toContain(coresDaQuadra.voce);
+    // O SVG guarda a cor já convertida em número.
+    const tela = JSON.stringify(screen.toJSON());
+    expect(tela).toContain(String(processColor(coresDaQuadra.linha)));
+    expect(tela).not.toContain(String(processColor(coresDaQuadra.voce)));
     await tocarNaPeca([1, 1]);
     expect(aneis("D")).toBe(0);
   });
