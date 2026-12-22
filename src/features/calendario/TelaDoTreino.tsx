@@ -1,5 +1,5 @@
 import { Link, type Href } from "expo-router";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ComponentRef } from "react";
 import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { Aviso } from "@/compartilhado/controles/Aviso";
 import { Botao } from "@/compartilhado/controles/Botao";
@@ -194,10 +194,17 @@ export function TelaDoTreino(props: Props) {
 /**
  * Diz se falta lugar para o roteiro inteiro. Uma vez apertado, continua: encurtar o resumo abre lugar, e
  * voltar atrás por isso faria a tela piscar entre os dois.
+ *
+ * Mede antes de a tela ser pintada, para ela já nascer no tamanho certo. Os avisos de medida, que chegam
+ * depois, valem para o que muda com ela aberta.
  */
 function useAperto() {
   const [apertado, setApertado] = useState(false);
   const medidas = useRef({ area: 0, conteudo: 0 });
+  const ref = useRef<ComponentRef<typeof ScrollView>>(null);
+  useLayoutEffect(() => {
+    if (ref.current) medir({ area: ref.current.clientHeight, conteudo: ref.current.scrollHeight });
+  }, []);
 
   function medir(nova: Partial<typeof medidas.current>) {
     Object.assign(medidas.current, nova);
@@ -208,6 +215,7 @@ function useAperto() {
 
   return {
     apertado,
+    ref,
     onLayout: ({ nativeEvent }: LayoutChangeEvent) => medir({ area: nativeEvent.layout.height }),
     onContentSizeChange: (_: number, conteudo: number) => medir({ conteudo }),
   };

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, userEvent } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { ScrollView, StyleSheet } from "react-native";
 import { cancelarTreino, type Treino } from "@/dominio/treino/treino";
 import {
   botao,
@@ -108,6 +108,20 @@ describe("textos compridos", () => {
     await fireEvent(roteiro, "layout", { nativeEvent: { layout: { height: area } } });
     await fireEvent(roteiro, "contentSizeChange", 320, conteudo);
   }
+
+  it("faltando lugar já ao abrir, nasce cortada, sem esperar os avisos de medida", async () => {
+    // O que o navegador responde antes de pintar.
+    const tamanhos = { clientHeight: 120, scrollHeight: 200 };
+    Object.assign(ScrollView.prototype, tamanhos);
+    await abrir({ ...TREINO, foco: FOCO, objetivo: OBJETIVO });
+    for (const nome in tamanhos) Reflect.deleteProperty(ScrollView.prototype, nome);
+    expect([linhas(FOCO), linhas(OBJETIVO)]).toEqual([2, 2]);
+  });
+
+  it("sem medida nenhuma, mostra tudo", async () => {
+    await abrir({ ...TREINO, foco: FOCO, objetivo: OBJETIVO });
+    expect([linhas(FOCO), linhas(OBJETIVO)]).toEqual([undefined, undefined]);
+  });
 
   it("havendo lugar para o roteiro, aparecem inteiros e não há o que abrir", async () => {
     await abrir({ ...TREINO, foco: FOCO, objetivo: OBJETIVO });
