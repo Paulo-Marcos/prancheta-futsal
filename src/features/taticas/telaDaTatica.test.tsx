@@ -3,8 +3,19 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 import { TATICA } from "./taticaDeTeste";
 import { TelaDaTatica } from "./TelaDaTatica";
-import { abrir, apertar, botao, emFoco, medirConteudo, opcao, tocar } from "./telaDeTeste";
-import { DURACAO_DO_PASSO, PAUSA_ENTRE_PASSOS } from "./useReproducao";
+import {
+  abrir,
+  apertar,
+  botao,
+  emFoco,
+  esperar,
+  lugarDaPecaE,
+  medirConteudo,
+  opcao,
+  tocar,
+  verAnimacao,
+} from "./telaDeTeste";
+import { DURACAO_DO_DESLIZE, DURACAO_DO_PASSO, PAUSA_ENTRE_PASSOS } from "./useReproducao";
 
 jest.mock("expo-router", () => ({ Link: ({ children }: { children: unknown }) => children }));
 jest.mock("react-native-safe-area-context", () => ({
@@ -49,6 +60,25 @@ describe("Aprender", () => {
     expect(emFoco()).toBe("Próximo passo");
   });
 
+  it("desliza as peças ao voltar, ao ver de novo e pela barra, sem pular", async () => {
+    await abrir();
+    const [inicio, fim] = [lugarDaPecaE().y, lugarDaPecaE().y - 4];
+    const deslizaAte = async (nome: string, y: number, meio = DURACAO_DO_DESLIZE / 2) => {
+      await fireEvent.press(botao(nome));
+      await esperar(meio);
+      expect(lugarDaPecaE().y).toBeGreaterThan(fim);
+      expect(lugarDaPecaE().y).toBeLessThan(inicio);
+      await verAnimacao();
+      expect(lugarDaPecaE().y).toBeCloseTo(y);
+    };
+    await deslizaAte("Ir para o passo 1", fim);
+    await deslizaAte("Voltar um passo", inicio);
+    await tocar("Ir para o passo 2");
+    await verAnimacao();
+    // No segundo passo a peça está parada: só no fim da volta ela refaz o primeiro.
+    await deslizaAte("Ver de novo", inicio, DURACAO_DO_DESLIZE);
+  });
+
   it("leva direto ao passo pela barra", async () => {
     await abrir();
     await tocar("Ir para o passo 2");
@@ -59,8 +89,9 @@ describe("Aprender", () => {
     await abrir();
     await tocar("Ir para o passo 2");
     await tocar("Reproduzir tudo");
+    const volta = DURACAO_DO_DESLIZE * Math.SQRT2;
     expect(screen.getByText("Passo 1 de 2")).toBeOnTheScreen();
-    await act(() => jest.advanceTimersByTime(DURACAO_DO_PASSO + PAUSA_ENTRE_PASSOS));
+    await act(() => jest.advanceTimersByTime(volta + DURACAO_DO_PASSO + PAUSA_ENTRE_PASSOS));
     expect(screen.getByText("Passo 2 de 2")).toBeOnTheScreen();
   });
 

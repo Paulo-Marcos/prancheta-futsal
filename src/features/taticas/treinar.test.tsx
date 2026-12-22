@@ -7,10 +7,14 @@ import {
   apertar,
   botao,
   emFoco,
+  emMetros,
+  esperar,
   irParaTreinar,
+  lugarDaPecaE,
   medirConteudo,
   medirQuadra,
   opcao,
+  pecaE,
   respirar,
   responder,
   seguir,
@@ -19,6 +23,7 @@ import {
   tocarNaQuadra,
   verAnimacao,
 } from "./telaDeTeste";
+import { DURACAO_DO_DESLIZE } from "./useReproducao";
 
 jest.mock("expo-router", () => ({ Link: ({ children }: { children: unknown }) => children }));
 jest.mock("react-native-safe-area-context", () => ({
@@ -55,13 +60,44 @@ describe("Treinar", () => {
     expect(screen.getByText("Certo, você fica parado")).toBeOnTheScreen();
   });
 
-  it("mostra as setas só depois de pedir para ver o movimento", async () => {
+  it("mostra o movimento logo depois da resposta, sem ninguém pedir", async () => {
     await abrirTreino();
-    await responder(9, 10);
     const antes = setas();
-    await tocar("Ver o movimento");
+    await responder(9, 10);
     expect(setas()).toBeGreaterThan(antes);
-    expect(screen.getByText("E conduz.")).toBeOnTheScreen();
+    expect(pecaE()).not.toHaveAnimatedStyle(emMetros(4, 14));
+    expect(pecaE()).not.toHaveAnimatedStyle(emMetros(4, 10));
+    await verAnimacao();
+    expect(pecaE()).toHaveAnimatedStyle(emMetros(4, 10));
+  });
+
+  it("nunca pula: a peça anda pouco de um quadro ao outro, até o fim e de volta", async () => {
+    await abrirTreino();
+    const saltos: number[] = [];
+    // Fica fora da função para pegar também o salto que acontece no próprio toque.
+    let antes = lugarDaPecaE();
+    const seguirPeca = async (ms: number) => {
+      for (let t = 0; t < ms; t += 16) {
+        await esperar(16);
+        const agora = lugarDaPecaE();
+        saltos.push(Math.hypot(agora.x - antes.x, agora.y - antes.y));
+        antes = agora;
+      }
+    };
+    // O toque simulado comum leva alguns quadros; este não gasta tempo nenhum.
+    const tocarNoAto = (nome: string) => fireEvent.press(botao(nome));
+    await tocarNaQuadra(9, 10);
+    await seguirPeca(600);
+    await tocarNoAto("Continuar");
+    await seguirPeca(600);
+    await tocarNaQuadra(4, 10);
+    await seguirPeca(600);
+    await tocarNoAto("Ver resultado");
+    await seguirPeca(600);
+    await tocarNoAto("Treinar de novo");
+    await seguirPeca(700);
+    expect(pecaE()).toHaveAnimatedStyle(emMetros(4, 14));
+    expect(Math.max(...saltos)).toBeLessThan(0.6);
   });
 
   it("conta os acertos no fim e deixa treinar de novo", async () => {
@@ -102,14 +138,14 @@ describe("Treinar", () => {
     expect(screen.getByText("Certo, você fica parado")).toBeOnTheScreen();
   });
 
-  it("mostra sempre o movimento do passo respondido, também no segundo pedido", async () => {
+  it("mostra sempre o movimento do passo respondido, quantas vezes a pessoa pedir", async () => {
     await abrirTreino();
     await responder(4, 10);
-    await tocar("Ver o movimento");
     const primeira = caminhos();
     await verAnimacao();
-    await tocar("Ver o movimento");
+    await tocar("Ver de novo");
     expect(caminhos()).toEqual(primeira);
+    await esperar(DURACAO_DO_DESLIZE + 20);
     expect(pecaE()).not.toHaveAnimatedStyle(emMetros(4, 10));
     await verAnimacao();
     expect(pecaE()).toHaveAnimatedStyle(emMetros(4, 10));
@@ -119,20 +155,19 @@ describe("Treinar", () => {
     await abrirTreino();
     await responder(4, 10);
     await seguir();
-    await responder(4, 10);
     const antes = setas();
-    await tocar("Ver o movimento");
+    await responder(4, 10);
     const primeira = caminhos();
     await verAnimacao();
-    await tocar("Ver o movimento");
+    await tocar("Ver de novo");
     expect(caminhos()).toEqual(primeira);
     expect(setas()).toBeGreaterThan(antes);
   });
 
-  it("leva as peças ao fim do passo ao continuar, mesmo sem ver o movimento", async () => {
+  it("leva as peças ao fim do passo quando a pessoa continua no meio do movimento", async () => {
     await abrirTreino();
     await responder(9, 10);
-    expect(pecaE()).toHaveAnimatedStyle(emMetros(4, 14));
+    expect(pecaE()).not.toHaveAnimatedStyle(emMetros(4, 10));
     await seguir();
     expect(pecaE()).toHaveAnimatedStyle(emMetros(4, 10));
   });
@@ -255,14 +290,14 @@ describe("Treinar", () => {
       expect(screen.getByText("Para onde você vai agora?")).toBeOnTheScreen();
     });
 
-    it("não mostra o movimento nem continua", async () => {
+    it("não recomeça o movimento nem continua", async () => {
       await abrirTreino();
       await tocarNaQuadra(9, 10);
-      const antes = setas();
-      await tocar("Ver o movimento");
-      expect(setas()).toBe(antes);
+      await tocar("Ver de novo");
       await tocar("Continuar");
       expect(screen.getByText("A 5 m do combinado")).toBeOnTheScreen();
+      await verAnimacao();
+      expect(pecaE()).toHaveAnimatedStyle(emMetros(4, 10));
     });
   });
 
@@ -434,20 +469,3 @@ const marcasDeToque = () =>
 /** Todo traço que a tela desenha agora, setas e marcas incluídas. */
 const caminhos = (): string[] =>
   screen.container.queryAll((no) => no.type === "RNSVGPath").map((no) => no.props.d);
-
-const pecaE = () =>
-  screen.container
-    .queryAll(
-      (no) =>
-        no.type === "View" &&
-        no
-          .queryAll((filho) => filho.type === "RNSVGTSpan")
-          .map((letra) => letra.props.content)
-          .join("") === "E",
-    )
-    .at(-1);
-
-/** Onde fica o quadro de 3,2 m da peça, com a quadra a 10 px por metro. */
-const emMetros = (x: number, y: number) => ({
-  transform: [{ translateX: (x + 1.2 - 1.6) * 10 }, { translateY: (y + 2 - 1.6) * 10 }],
-});
