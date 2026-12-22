@@ -7,6 +7,14 @@ jest.mock("expo-font", () => ({ useFonts: () => [false, null] }));
 jest.mock("expo-router", () => ({ Stack: () => null }));
 jest.mock("expo-splash-screen", () => ({ preventAutoHideAsync: jest.fn(), hideAsync: jest.fn() }));
 
+const mockChave = { ligado: true };
+// O teste vale com a chave do projeto ligada ou desligada.
+jest.mock("./semInternet.json", () => ({
+  get ligado() {
+    return mockChave.ligado;
+  },
+}));
+
 const register = jest.fn(() => Promise.resolve());
 const ouvir = jest.fn();
 const dublar = (nome: string, value: unknown) =>
@@ -15,6 +23,7 @@ const originais = { navigator: globalThis.navigator, window: globalThis.window }
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockChave.ligado = true;
   jest.replaceProperty(Platform, "OS", "web");
   dublar("__DEV__", false);
   dublar("document", { readyState: "complete" });
@@ -63,6 +72,12 @@ it.each(["ios", "android"] as const)("no app de %s não faz nada", (sistema) => 
 
 it("em desenvolvimento não faz nada: esconderia o código que acabou de mudar", () => {
   dublar("__DEV__", true);
+  ligarSemInternet();
+  expect(register).not.toHaveBeenCalled();
+});
+
+it("com a chave desligada não faz nada: quem tira o que já existe é a exportação", () => {
+  mockChave.ligado = false;
   ligarSemInternet();
   expect(register).not.toHaveBeenCalled();
 });

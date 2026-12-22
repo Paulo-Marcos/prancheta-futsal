@@ -11,6 +11,7 @@ import {
   esvaziarCasca,
   listarArquivos,
   marcarVersao,
+  prepararPasta,
 } from "../scripts/preparar-web.mjs";
 
 const arquivos = new Set(["/index.html", "/instalar.html", "/icones/a.png"]);
@@ -132,3 +133,39 @@ test("reprova arquivo citado que não abriria sem internet", () => {
   const texto = `"/app/a.js" url("/app/b@2x.png") '/app/some.js' "/outro/c.js" "/app/criar"`;
   assert.deepEqual(acharForaDaLista(texto, "/app", lista), ["/app/some.js"]);
 });
+
+const MODELO =
+  '<div id="root">Não está aqui</div><style id="expo-generated-fonts">f</style>' +
+  "<script>globalThis.__EXPO_ROUTER_HYDRATE__=true;</script>";
+
+/** A exportação inteira, com a chave de `semInternet.json` ligada ou desligada. */
+function preparar(t, semInternet, mudancas) {
+  const manifest = JSON.stringify({ start_url: "./", scope: "./", icons: [] });
+  const dist = exportar(t, {
+    "+not-found.html": MODELO,
+    "manifest.webmanifest": manifest,
+    ...mudancas,
+  });
+  const resultado = prepararPasta(dist, { base: "/app", semInternet });
+  return { ...resultado, ler: (nome) => readFileSync(join(dist, nome), "utf8") };
+}
+
+for (const semInternet of [true, false]) {
+  test(`exportação com a chave ${semInternet ? "ligada" : "desligada"}: sai certa`, (t) => {
+    const { quebrados, paginas, versao, ler } = preparar(t, semInternet);
+    assert.deepEqual(quebrados, []);
+    assert.ok(paginas.includes("404.html"));
+    const lista = JSON.parse(ler("versao.json"));
+    assert.equal(lista.versao, versao);
+    assert.ok(lista.arquivos[`${CODIGO}/${versao}/entrada-1.js`]);
+    const saida = new URL("../scripts/desligar-sem-internet.js", import.meta.url);
+    assert.equal(ler("sw.js"), semInternet ? "código" : readFileSync(saida, "utf8"));
+  });
+
+  test(`a chave ${semInternet ? "ligada" : "desligada"} ainda reprova endereço quebrado`, (t) => {
+    const { quebrados } = preparar(t, semInternet, {
+      "tatica/diagonal.html": '<img src="/app/some.png">',
+    });
+    assert.ok(quebrados.includes("tatica/diagonal.html: /app/some.png"));
+  });
+}

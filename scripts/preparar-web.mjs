@@ -1,6 +1,7 @@
 // Deixa a exportação pronta para o GitHub Pages e reprova link que sairia quebrado.
 import { createHash } from "node:crypto";
 import {
+  copyFileSync,
   existsSync,
   readFileSync,
   readdirSync,
@@ -10,6 +11,8 @@ import {
 } from "node:fs";
 import { dirname, join, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+
+const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** Endereços que a página carrega e que não existem na pasta do site. */
 export function acharQuebrados(html, base, existe) {
@@ -102,17 +105,18 @@ function estaNoSite(url, base, existe) {
   return [dentro, `${dentro}.html`, `${dentro}/index.html`].some((nome) => nome && existe(nome));
 }
 
-function preparar() {
-  const raiz = join(dirname(fileURLToPath(import.meta.url)), "..");
-  const dist = join(raiz, "dist");
+/** Deixa a pasta pronta e diz a versão, as páginas e o que sairia quebrado. */
+export function prepararPasta(dist, { base, semInternet }) {
   const ler = (nome) => readFileSync(join(dist, nome), "utf8");
   const existe = (caminho) => existsSync(join(dist, caminho));
-  const base = JSON.parse(readFileSync(join(raiz, "app.json"), "utf8")).expo.experiments.baseUrl;
 
   writeFileSync(join(dist, "404.html"), esvaziarCasca(ler("+not-found.html")));
+  if (!semInternet)
+    copyFileSync(join(RAIZ, "scripts/desligar-sem-internet.js"), join(dist, "sw.js"));
 
   const versao = marcarVersao(dist);
   const arquivos = listarArquivos(dist);
+  // Vai também com a chave desligada: quem ainda tem o service worker de antes pergunta por ela.
   writeFileSync(join(dist, "versao.json"), JSON.stringify({ versao, arquivos }));
 
   const nomes = listar(dist);
@@ -129,11 +133,21 @@ function preparar() {
       ),
     ...acharQuebradosNoManifesto(manifesto, base, existe).map((url) => `manifesto: ${url}`),
   ];
+  return { versao, paginas, quebrados };
+}
+
+function preparar() {
+  const lerJson = (nome) => JSON.parse(readFileSync(join(RAIZ, nome), "utf8"));
+  const base = lerJson("app.json").expo.experiments.baseUrl;
+  const semInternet = lerJson("src/infraestrutura/aparelho/semInternet.json").ligado;
+  const { versao, paginas, quebrados } = prepararPasta(join(RAIZ, "dist"), { base, semInternet });
   if (quebrados.length > 0) {
     console.error(`Endereço quebrado na exportação:\n${quebrados.join("\n")}`);
     process.exit(1);
   }
   console.log(`${paginas.length} páginas prontas em ${base}/, versão ${versao}`);
+  if (!semInternet)
+    console.log("Sem internet desligado: o que os aparelhos guardaram será apagado.");
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) preparar();
