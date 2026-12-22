@@ -1,4 +1,5 @@
 // Deixa a exportação pronta para o GitHub Pages e reprova link que sairia quebrado.
+import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
 import {
   copyFileSync,
@@ -78,6 +79,17 @@ export function acharForaDaLista(texto, base, arquivos) {
   );
 }
 
+/**
+ * Chave do banco que manda em tudo, posta por engano no lugar da pública. Só diz que achou: escrever a
+ * chave no registro da exportação a mostraria a mais gente.
+ */
+export function temChaveSecreta(texto) {
+  if (/sb_secret_\w/.test(texto)) return true;
+  return [...texto.matchAll(/eyJ[\w-]+\.(eyJ[\w-]+)\.[\w-]+/g)].some(([, dados]) =>
+    /"role"\s*:\s*"service_role"/.test(Buffer.from(dados, "base64url").toString("utf8")),
+  );
+}
+
 const CODIGO = "_expo/static/js";
 
 /**
@@ -120,6 +132,14 @@ export function prepararPasta(dist, { base, semInternet }) {
   writeFileSync(join(dist, "versao.json"), JSON.stringify({ versao, arquivos }));
 
   const nomes = listar(dist);
+  const comChave = nomes.filter((nome) => /\.(html|js)$/.test(nome) && temChaveSecreta(ler(nome)));
+  if (comChave.length > 0) {
+    throw new Error(
+      "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY trouxe uma chave secreta do banco, que dá acesso a tudo. " +
+        "Troque-a pela publicável (sb_publishable_…) e gere uma secreta nova no painel do Supabase. " +
+        `Não publique esta exportação. Onde ela está: ${comChave.join(", ")}`,
+    );
+  }
   const paginas = nomes.filter((nome) => nome.endsWith(".html"));
   const manifesto = JSON.parse(ler("manifest.webmanifest"));
   const quebrados = [
