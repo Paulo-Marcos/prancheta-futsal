@@ -1,6 +1,8 @@
+import { useRef, type ComponentRef } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Icone } from "@/compartilhado/controles/Icone";
 import { Texto } from "@/compartilhado/controles/Texto";
+import { useFocoAoAbrir } from "@/compartilhado/controles/useFocoAoAbrir";
 import { useOpcoesPorTeclado } from "@/compartilhado/controles/useOpcoesPorTeclado";
 import { coresDaQuadra } from "@/compartilhado/quadra/cores";
 import { Miniatura } from "@/compartilhado/quadra/Miniatura";
@@ -17,7 +19,10 @@ type ComecosProps = {
   aoCopiar?: () => void;
 };
 
-/** As formações são uma escolha só; copiar é outro caminho e abre a lista de prontas. */
+/**
+ * As formações são uma escolha só; copiar é outro caminho e abre a lista de prontas. Nasce com o foco:
+ * é uma etapa nova na mesma tela, e quem usa o leitor não veria que ela mudou.
+ */
 export function Comecos({ parte, escolhida, aoEscolher, aoCopiar }: ComecosProps) {
   const formacoes = FORMACOES_DA_PARTE[parte];
   const opcao = useOpcoesPorTeclado<Formacao>({
@@ -25,8 +30,10 @@ export function Comecos({ parte, escolhida, aoEscolher, aoCopiar }: ComecosProps
     escolhido: escolhida,
     aoEscolher,
   });
+  const grupo = useRef<ComponentRef<typeof View>>(null);
+  useFocoAoAbrir(grupo, true);
   return (
-    <View role="radiogroup" aria-label="Começar de" style={estilos.grade}>
+    <View ref={grupo} role="radiogroup" aria-label="Começar de" tabIndex={-1} style={estilos.grade}>
       {formacoes.map((formacao, i) => (
         <Pressable
           key={formacao}

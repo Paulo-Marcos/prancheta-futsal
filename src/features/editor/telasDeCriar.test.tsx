@@ -153,6 +153,14 @@ describe("Criar tática", () => {
     expect(saida.segura).toBe(true);
   });
 
+  it("a etapa nova recebe o foco, para o leitor de tela dizer que mudou", async () => {
+    const focar = jest.spyOn(View.prototype, "focus");
+    await escrever(/^Nome/, "Saída");
+    await continuar();
+    const quem = focar.mock.contexts.at(-1) as unknown as { props: Record<string, unknown> };
+    expect(quem.props["aria-label"] ?? quem.props.accessibilityLabel).toBe("Começar de");
+  });
+
   it("na inteira, o cartão mostra a metade em que a bola começa", async () => {
     await escrever(/^Nome/, "Saída");
     await pessoa.press(opcao("Inteira. Saída, contra-ataque"));
