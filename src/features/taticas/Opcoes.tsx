@@ -1,5 +1,5 @@
 import { router, type Href } from "expo-router";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { LinhaDaGaveta } from "@/compartilhado/controles/Gaveta";
 import { Icone } from "@/compartilhado/controles/Icone";
@@ -11,6 +11,7 @@ import { usePainelLateral } from "@/compartilhado/controles/usePainelLateral";
 import { cores } from "@/compartilhado/tema/tema";
 import { NOME_DA_POSICAO, type Posicao, type Variante } from "@/dominio/jogada/jogada";
 import type { Tatica } from "@/dominio/tatica/tatica";
+import { FolhaDeCompartilhar } from "./compartilhar/FolhaDeCompartilhar";
 
 export type PropsDasOpcoes = {
   tatica: Tatica;
@@ -21,17 +22,15 @@ export type PropsDasOpcoes = {
   aoEscolherPosicao: (posicao: Posicao) => void;
   /** A pessoa criou esta tática e pode mudá-la. As de exemplo só se copiam. */
   editavel: boolean;
+  /** Presente na que chegou por link: antes de ser da pessoa, só se guarda. */
+  aoGuardar?: () => void;
 };
 
 /** A aba na borda e o painel que ela abre. O que se escolhe vale na hora, com o painel aberto. */
 export function Opcoes(props: PropsDasOpcoes) {
-  const { tatica, variante, aoEscolherVariante, posicao, aoEscolherPosicao, editavel } = props;
+  const { tatica, variante, aoEscolherVariante, posicao, aoEscolherPosicao } = props;
   const painel = usePainelLateral();
-
-  function irPara(destino: Href) {
-    painel.sumir();
-    router.push(destino);
-  }
+  const [compartilhando, setCompartilhando] = useState(false);
 
   return (
     <>
@@ -64,33 +63,71 @@ export function Opcoes(props: PropsDasOpcoes) {
             />
           </Secao>
         )}
-        <View style={estilos.acoes}>
-          {editavel ? (
-            <>
-              <LinhaDaGaveta
-                icone="curva"
-                nome="Editar na quadra"
-                apoio="Passos e variantes"
-                aoTocar={() => irPara(`/tatica/${tatica.id}/editar`)}
-              />
-              <LinhaDaGaveta
-                icone="linhas"
-                nome="Editar detalhes"
-                apoio="Nome, tipo, sistema e orientação"
-                aoTocar={() => irPara(`/tatica/${tatica.id}/detalhes`)}
-              />
-            </>
-          ) : (
-            <LinhaDaGaveta
-              icone="lapis"
-              nome="Editar uma cópia"
-              apoio="A original continua igual"
-              aoTocar={() => irPara({ pathname: "/criar/quadra", params: { copiar: tatica.id } })}
-            />
-          )}
-        </View>
+        <Acoes {...props} aoSair={painel.sumir} aoCompartilhar={() => setCompartilhando(true)} />
       </PainelLateral>
+      {compartilhando && (
+        <FolhaDeCompartilhar tatica={tatica} aoFechar={() => setCompartilhando(false)} />
+      )}
     </>
+  );
+}
+
+type AcoesProps = Pick<PropsDasOpcoes, "tatica" | "editavel" | "aoGuardar"> & {
+  /** Fecha o painel, porque a ação leva a outro lugar. */
+  aoSair: () => void;
+  aoCompartilhar: () => void;
+};
+
+function Acoes({ tatica, editavel, aoGuardar, aoSair, aoCompartilhar }: AcoesProps) {
+  const sairPara = (acao: () => void) => () => {
+    aoSair();
+    acao();
+  };
+  const irPara = (destino: Href) => sairPara(() => router.push(destino));
+  if (aoGuardar) {
+    return (
+      <View style={estilos.acoes}>
+        <LinhaDaGaveta
+          icone="baixar"
+          nome="Guardar"
+          apoio="Ela entra na sua lista"
+          aoTocar={sairPara(aoGuardar)}
+        />
+      </View>
+    );
+  }
+  return (
+    <View style={estilos.acoes}>
+      <LinhaDaGaveta
+        icone="compartilhar"
+        nome="Compartilhar"
+        apoio="Manda a tática por link"
+        aoTocar={sairPara(aoCompartilhar)}
+      />
+      {editavel ? (
+        <>
+          <LinhaDaGaveta
+            icone="curva"
+            nome="Editar na quadra"
+            apoio="Passos e variantes"
+            aoTocar={irPara(`/tatica/${tatica.id}/editar`)}
+          />
+          <LinhaDaGaveta
+            icone="linhas"
+            nome="Editar detalhes"
+            apoio="Nome, tipo, sistema e orientação"
+            aoTocar={irPara(`/tatica/${tatica.id}/detalhes`)}
+          />
+        </>
+      ) : (
+        <LinhaDaGaveta
+          icone="lapis"
+          nome="Editar uma cópia"
+          apoio="A original continua igual"
+          aoTocar={irPara({ pathname: "/criar/quadra", params: { copiar: tatica.id } })}
+        />
+      )}
+    </View>
   );
 }
 

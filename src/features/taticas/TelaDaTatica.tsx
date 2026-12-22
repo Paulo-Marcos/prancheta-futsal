@@ -19,16 +19,27 @@ type Props = {
   tatica: Tatica;
   /** A pessoa criou esta tática e pode mudá-la. */
   editavel?: boolean;
+  /** Sem isto, abre na principal. */
+  varianteInicial?: string;
+  /** Quem veio pelo teclado segue do botão principal. */
+  comFoco?: boolean;
+  /** Presente na que chegou por link e ainda não é da pessoa. */
+  aoGuardar?: () => void;
 };
 
 /**
  * Cabe inteira na tela, sem rolar: a quadra fica com a altura que o painel deixa. A variante e a
  * posição valem para os dois modos: treina-se o que se acabou de ver.
  */
-export function TelaDaTatica({ tatica, editavel = false }: Props) {
+export function TelaDaTatica(props: Props) {
+  const { tatica, editavel = false, varianteInicial, aoGuardar } = props;
   const margens = useSafeAreaInsets();
-  const [entrada, setEntrada] = useState<Entrada>({ modo: "aprender", passo: 0, comFoco: false });
-  const [varianteId, setVarianteId] = useState(tatica.variantes[0].id);
+  const [entrada, setEntrada] = useState<Entrada>({
+    modo: "aprender",
+    passo: 0,
+    comFoco: props.comFoco ?? false,
+  });
+  const [varianteId, setVarianteId] = useState(varianteInicial ?? tatica.variantes[0].id);
   const [posicao, escolherPosicao] = usePosicaoEscolhida();
   const variante = tatica.variantes.find(({ id }) => id === varianteId) ?? tatica.variantes[0];
   const { modo, passo, comFoco } = entrada;
@@ -42,6 +53,7 @@ export function TelaDaTatica({ tatica, editavel = false }: Props) {
     aoEscolherVariante: setVarianteId,
     aoEscolherPosicao: escolherPosicao,
     editavel,
+    aoGuardar,
   };
 
   return (
