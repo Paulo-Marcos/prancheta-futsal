@@ -1,5 +1,37 @@
--- Devolve as concessões do schema prancheta ao que as migrações deram, quando conferir.sql
--- acusar diferença. Não mexe em nenhum dado, e pode rodar quantas vezes quiser.
+-- Devolve o schema prancheta ao que as migrações deram, quando conferir.sql acusar diferença:
+-- permissões, proteção por linha (RLS), gatilhos desligados e quais funções rodam com a permissão
+-- do dono do banco. Não recria política nem gatilho apagado: para isso, conferir.sql diz o que
+-- fazer. Não mexe em nenhum dado, e pode rodar quantas vezes quiser.
+
+do $$
+declare
+  v_tabela regclass;
+  v_funcao record;
+begin
+  for v_tabela in
+    select oid from pg_class
+    where relnamespace = 'prancheta'::regnamespace and relkind in ('r', 'p')
+  loop
+    execute format('alter table %s enable row level security, enable trigger user', v_tabela);
+  end loop;
+
+  -- A mesma lista de conferir.sql.
+  for v_funcao in
+    select oid::regprocedure as nome,
+      proname = any (array[
+        'aceitar_convite', 'apagar_tatica', 'criar_convite', 'criar_equipe', 'criar_perfil',
+        'excluir_conta', 'exigir_dono', 'gravar_tatica', 'gravar_treino', 'meu_papel',
+        'mudar_papel', 'revogar_convites', 'segurar_tatica_usada', 'transferir_posse',
+        'ver_convite'
+      ]) as do_dono
+    from pg_proc where pronamespace = 'prancheta'::regnamespace and prokind = 'f'
+  loop
+    execute format('alter function %s security %s', v_funcao.nome,
+      case when v_funcao.do_dono then 'definer' else 'invoker' end);
+  end loop;
+end
+$$;
+
 revoke all on schema prancheta from public, anon, authenticated, service_role;
 revoke all on all tables in schema prancheta from public, anon, authenticated, service_role;
 revoke all on all sequences in schema prancheta from public, anon, authenticated, service_role;

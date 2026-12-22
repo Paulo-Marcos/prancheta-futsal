@@ -1,4 +1,4 @@
-// O que o README manda rodar no painel para conferir e consertar as concessões, e o que segura
+// O que o README manda rodar no painel para conferir e consertar as proteções, e o que segura
 // a equipe se alguém seguir a ajuda do Supabase e der todas elas.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -37,6 +37,16 @@ testar("a conferência acusa o que sobra e o que falta, e o conserto resolve", a
     "uma concessão a menos": "revoke select on prancheta.treino from authenticated",
     "uma função a menos": "revoke execute on function prancheta.ver_convite from anon",
     "o schema fechado": "revoke usage on schema prancheta from anon",
+    "tabela sem RLS": "alter table prancheta.membro disable row level security",
+    "tabela nova sem RLS": "create table prancheta.solta (id integer)",
+    "gatilho desligado": "alter table prancheta.membro disable trigger so_muda_posicao",
+    "todos os gatilhos desligados": "alter table prancheta.tatica disable trigger user",
+    "gatilho que só vale em réplica":
+      "alter table prancheta.membro enable replica trigger um_dono_por_equipe",
+    "leitura com a permissão do dono do banco":
+      "alter function prancheta.montar_tatica security definer",
+    "função que perdeu a permissão do dono do banco":
+      "alter function prancheta.gravar_treino security invoker",
     "só para o que vier": `alter default privileges in schema prancheta
       grant select on tables to anon`,
   };
@@ -46,6 +56,69 @@ testar("a conferência acusa o que sobra e o que falta, e o conserto resolve", a
     await c.noPainel(CONSERTAR);
     assert.deepEqual(await c.noPainel(CONFERIR), [], caso);
   }
+});
+
+testar("o que o conserto não alcança, a conferência diz como resolver", async (c) => {
+  const [{ definicao }] = await c.admin(
+    `select pg_get_triggerdef(oid) as definicao from pg_trigger
+     where tgname = 'rebaixar_revoga_convites'`,
+  );
+  const politica = `create policy "membro vê os membros" on prancheta.membro
+    for select to authenticated using (prancheta.meu_papel(equipe_id) is not null)`;
+  const RECRIAR = /^rode de novo o trecho que cria isto/;
+  const casos = {
+    "política a mais": [
+      `create policy "todos veem" on prancheta.membro for select using (true)`,
+      [["sobrando", "política", /^rode: drop policy "todos veem" on prancheta.membro;$/]],
+    ],
+    "política a menos": [
+      `drop policy "membro vê os membros" on prancheta.membro`,
+      [["faltando", "política", RECRIAR, politica]],
+    ],
+    "política aberta a outro papel": [
+      `alter policy "membro vê os membros" on prancheta.membro to anon`,
+      [
+        ["sobrando", "política", /^rode: drop policy /],
+        ["faltando", "política", RECRIAR, politica],
+      ],
+    ],
+    "gatilho apagado": [
+      "drop trigger rebaixar_revoga_convites on prancheta.membro",
+      [["faltando", "gatilho", RECRIAR, definicao]],
+    ],
+    "gatilho a mais": [
+      `create trigger outro after insert on prancheta.membro
+       for each row execute function prancheta.so_muda('papel')`,
+      [["sobrando", "gatilho", /^rode: drop trigger outro on prancheta.membro;$/]],
+    ],
+  };
+  for (const [caso, [estrago, esperado]] of Object.entries(casos)) {
+    await c.noPainel(estrago);
+    await c.noPainel(CONSERTAR);
+    const linhas = await c.noPainel(CONFERIR);
+    assert.deepEqual(
+      linhas.map(({ problema, tipo }) => [problema, tipo]),
+      esperado.map(([problema, tipo]) => [problema, tipo]),
+      caso,
+    );
+    for (const [i, { como_resolver: resolver }] of linhas.entries()) {
+      const [, , instrucao, trecho] = esperado[i];
+      assert.match(resolver, instrucao, caso);
+      await c.noPainel(trecho ?? resolver.replace("rode: ", ""));
+    }
+    assert.deepEqual(await c.noPainel(CONFERIR), [], `${caso}: resolvido`);
+  }
+});
+
+testar("o gatilho do login desligado também é acusado", async (c) => {
+  await c.admin("alter table auth.users disable trigger prancheta_criar_perfil");
+  await c.noPainel(CONSERTAR);
+  const linhas = await c.noPainel(CONFERIR);
+  assert.deepEqual(
+    linhas.map(({ tipo, item }) => [tipo, item]),
+    [["gatilho desligado", "prancheta_criar_perfil"]],
+  );
+  assert.match(linhas[0].como_resolver, /^consertar.sql não alcança esta tabela/);
 });
 
 testar("com todas as concessões dadas por engano, ninguém ganha poder na equipe", async (c) => {
