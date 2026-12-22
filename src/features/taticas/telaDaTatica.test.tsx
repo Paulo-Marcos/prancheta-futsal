@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 import { TATICA } from "./taticaDeTeste";
 import { TelaDaTatica } from "./TelaDaTatica";
-import { abrir, apertar, botao, medirConteudo, opcao, tocar } from "./telaDeTeste";
+import { abrir, apertar, botao, emFoco, medirConteudo, opcao, tocar } from "./telaDeTeste";
 import { DURACAO_DO_PASSO, PAUSA_ENTRE_PASSOS } from "./useReproducao";
 
 jest.mock("expo-router", () => ({ Link: ({ children }: { children: unknown }) => children }));
@@ -37,6 +37,16 @@ describe("Aprender", () => {
     await tocar("Próximo passo");
     await tocar("Ver de novo");
     expect(screen.getByText("Posição inicial")).toBeOnTheScreen();
+  });
+
+  it("passa o foco a Próximo passo ao chegar no início, onde Voltar se apaga", async () => {
+    await abrir();
+    await tocar("Ir para o passo 2");
+    jest.clearAllMocks();
+    await tocar("Voltar um passo");
+    expect(emFoco()).toBeNull();
+    await tocar("Voltar um passo");
+    expect(emFoco()).toBe("Próximo passo");
   });
 
   it("leva direto ao passo pela barra", async () => {

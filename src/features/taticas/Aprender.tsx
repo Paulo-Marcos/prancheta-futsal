@@ -1,3 +1,4 @@
+import { useRef, type ComponentRef } from "react";
 import { StyleSheet, View } from "react-native";
 import { BarrasDePasso } from "@/compartilhado/controles/BarrasDePasso";
 import { Botao, BotaoDeIcone } from "@/compartilhado/controles/Botao";
@@ -21,13 +22,16 @@ type Props = {
   aoEscolherPosicao: (posicao: Posicao) => void;
   /** Zero é a posição inicial. Quem vem rever um passo do treino abre nele. */
   passoInicial: number;
+  /** Quem veio pelo teclado segue de "Próximo passo". */
+  comFoco: boolean;
   area: Area | null;
 };
 
 /** Abre pausada, na posição inicial: quem estuda decide quando a jogada anda. */
 export function Aprender(props: Props) {
-  const { tatica, variante, aoEscolherVariante, posicao, aoEscolherPosicao, passoInicial, area } =
-    props;
+  const { tatica, variante, aoEscolherVariante, posicao, aoEscolherPosicao } = props;
+  const { passoInicial, comFoco, area } = props;
+  const principal = useRef<ComponentRef<typeof View>>(null);
   const { desenho } = variante;
   const total = desenho.passos.length;
   const { passo, tempo, irPara, avancar, reproduzirTudo } = useReproducao(total, passoInicial);
@@ -43,6 +47,12 @@ export function Aprender(props: Props) {
   function andar() {
     if (noFim) irPara(0);
     else avancar();
+  }
+
+  function voltar() {
+    irPara(passo - 1);
+    // No início este botão se apaga, e o foco cairia na página.
+    if (passo === 1) principal.current?.focus();
   }
 
   return (
@@ -71,9 +81,14 @@ export function Aprender(props: Props) {
             rotulo="Voltar um passo"
             espessura={2.4}
             desativado={passo === 0}
-            aoTocar={() => !ehEco() && irPara(passo - 1)}
+            aoTocar={() => !ehEco() && voltar()}
           />
-          <Botao aoTocar={() => !ehEco() && andar()} style={estilos.principal}>
+          <Botao
+            ref={principal}
+            aoTocar={() => !ehEco() && andar()}
+            comFoco={comFoco}
+            style={estilos.principal}
+          >
             {noFim ? "Ver de novo" : "Próximo passo"}
           </Botao>
           <BotaoDeIcone

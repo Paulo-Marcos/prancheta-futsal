@@ -6,6 +6,7 @@ import {
   abrirTreino,
   apertar,
   botao,
+  emFoco,
   irParaTreinar,
   medirConteudo,
   medirQuadra,
@@ -13,6 +14,7 @@ import {
   respirar,
   responder,
   seguir,
+  teclar,
   tocar,
   tocarNaQuadra,
   verAnimacao,
@@ -24,6 +26,7 @@ jest.mock("react-native-safe-area-context", () => ({
 }));
 
 beforeEach(async () => {
+  jest.clearAllMocks();
   jest.useFakeTimers();
   await AsyncStorage.clear();
 });
@@ -184,6 +187,14 @@ describe("Treinar", () => {
     expect(screen.queryByRole("radio", { name: "Chuta" })).not.toBeOnTheScreen();
   });
 
+  it("mostra no topo a variante que a pessoa escolheu, não a primeira", async () => {
+    await abrir();
+    await apertar(opcao("Passa"));
+    await irParaTreinar();
+    expect(screen.getByText("Passa")).toBeOnTheScreen();
+    expect(screen.queryByText("Chuta")).not.toBeOnTheScreen();
+  });
+
   it("aceita Fico parado, certo ou não, sem marca sobre a peça", async () => {
     await abrirTreino();
     await tocar("Fico parado");
@@ -209,11 +220,97 @@ describe("Treinar", () => {
     const mira = screen.getByRole("slider", { name: "Mira" });
     await fireEvent(mira, "focus");
     expect(screen.getByText("Mova a mira com as setas e confirme com Enter.")).toBeOnTheScreen();
-    const teclar = (key: string) =>
-      fireEvent(mira, "keyDown", { nativeEvent: { key }, preventDefault: jest.fn() });
-    for (let i = 0; i < 6; i++) await teclar("ArrowUp");
-    await teclar("Enter");
+    for (let i = 0; i < 6; i++) await teclar(mira, "ArrowUp");
+    await teclar(mira, "Enter");
     expect(screen.getByText("Certo, a 1 m do combinado")).toBeOnTheScreen();
+  });
+
+  describe("logo depois de a tela mudar", () => {
+    it("não aceita resposta", async () => {
+      await abrirTreino();
+      await responder(4, 10);
+      await tocar("Continuar");
+      await tocar("Fico parado");
+      expect(screen.getByText("Para onde você vai agora?")).toBeOnTheScreen();
+    });
+
+    it("não mostra o movimento nem continua", async () => {
+      await abrirTreino();
+      await tocarNaQuadra(9, 10);
+      const antes = setas();
+      await tocar("Ver o movimento");
+      expect(setas()).toBe(antes);
+      await tocar("Continuar");
+      expect(screen.getByText("A 5 m do combinado")).toBeOnTheScreen();
+    });
+  });
+
+  describe("pelo teclado", () => {
+    const area = () => screen.getByTestId("area-de-toque");
+
+    /** Responde no lugar onde a mira nasce. */
+    async function responderPeloTeclado() {
+      await fireEvent(area(), "focus");
+      await teclar(area(), "Enter");
+      await respirar();
+    }
+    async function apertarPeloTeclado(nome: string) {
+      await teclar(botao(nome), "Enter");
+      await seguir(nome);
+    }
+
+    it("leva o foco da quadra a Continuar e de volta à quadra", async () => {
+      await abrirTreino();
+      await responderPeloTeclado();
+      expect(emFoco()).toBe("Continuar");
+      await fireEvent(botao("Continuar"), "keyDownCapture", { nativeEvent: { key: "Enter" } });
+      await fireEvent.press(botao("Continuar"));
+      await respirar();
+      expect(emFoco()).toBe("Mira");
+    });
+
+    it("leva o foco ao primeiro passo do resultado, e dele a Próximo passo", async () => {
+      await terminarPeloTeclado();
+      expect(emFoco()).toBe("Passo 1: longe. Rever");
+      await apertarPeloTeclado("Passo 1: longe. Rever");
+      expect(emFoco()).toBe("Próximo passo");
+    });
+
+    it("não mexe no foco de quem voltou a usar o dedo", async () => {
+      await abrirTreino();
+      await responderPeloTeclado();
+      jest.clearAllMocks();
+      await fireEvent(botao("Continuar"), "startShouldSetResponderCapture");
+      await seguir();
+      expect(emFoco()).toBeNull();
+    });
+
+    it("troca de posição com duas setas seguidas, sem pular nenhuma", async () => {
+      await abrirTreino();
+      await teclar(opcao("Ala esquerda"), "ArrowLeft");
+      expect(emFoco()).toBe("Ala direita");
+      await teclar(opcao("Ala direita"), "ArrowLeft");
+      expect(emFoco()).toBe("Fixo");
+      expect(opcao("Fixo")).toBeChecked();
+      expect(await AsyncStorage.getItem("prancheta:posicao")).toBe("F");
+    });
+
+    it("deixa o foco na posição escolhida quando a troca sai do resultado", async () => {
+      await terminarPeloTeclado();
+      await teclar(opcao("Ala esquerda"), "ArrowRight");
+      expect(screen.getByText("Para onde você vai agora?")).toBeOnTheScreen();
+      expect(emFoco()).toBe("Pivô");
+      await teclar(opcao("Pivô"), "ArrowRight");
+      expect(opcao("Fixo")).toBeChecked();
+    });
+
+    async function terminarPeloTeclado() {
+      await abrirTreino();
+      await responderPeloTeclado();
+      await apertarPeloTeclado("Continuar");
+      await responderPeloTeclado();
+      await apertarPeloTeclado("Ver resultado");
+    }
   });
 
   describe("resultado", () => {
@@ -255,6 +352,24 @@ describe("Treinar", () => {
       expect(screen.getByText("Passo 1 de 2")).toBeOnTheScreen();
       await respirar();
       await tocar("Próximo passo");
+      expect(screen.getByText("Passo 2 de 2")).toBeOnTheScreen();
+    });
+
+    it("não responde quando o toque na posição sai duplo e cai em Fico parado", async () => {
+      await terminar();
+      await respirar();
+      await apertar(opcao("Pivô"));
+      await tocar("Fico parado");
+      expect(screen.getByText("Para onde você vai agora?")).toBeOnTheScreen();
+    });
+
+    it("não reproduz nem volta quando o toque no cartão sai duplo", async () => {
+      await terminar();
+      await respirar();
+      await tocar("Passo 2: certo. Rever");
+      await tocar("Reproduzir tudo");
+      expect(screen.getByText("Passo 2 de 2")).toBeOnTheScreen();
+      await tocar("Voltar um passo");
       expect(screen.getByText("Passo 2 de 2")).toBeOnTheScreen();
     });
   });

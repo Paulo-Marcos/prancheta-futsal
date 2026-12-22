@@ -1,4 +1,4 @@
-import { useRef, type ComponentRef } from "react";
+import { useRef, type ComponentRef, type RefObject } from "react";
 import { Pressable, StyleSheet, type StyleProp, type View, type ViewStyle } from "react-native";
 import { alturas, cores, raios } from "../tema/tema";
 import { Icone, type NomeDeIcone } from "./Icone";
@@ -12,11 +12,15 @@ type Props = {
   tipo?: "principal" | "secundario";
   /** Nasce em foco, para quem vem pelo teclado. */
   comFoco?: boolean;
+  /** Para a tela levar o foco até aqui depois. */
+  ref?: RefObject<ComponentRef<typeof View> | null>;
   style?: StyleProp<ViewStyle>;
 };
 
-export function Botao({ children, aoTocar, tipo = "principal", comFoco = false, style }: Props) {
-  const botao = useRef<ComponentRef<typeof View>>(null);
+export function Botao(props: Props) {
+  const { children, aoTocar, tipo = "principal", comFoco = false, ref, style } = props;
+  const proprio = useRef<ComponentRef<typeof View>>(null);
+  const botao = ref ?? proprio;
   useFocoAoAbrir(botao, comFoco);
   const secundario = tipo === "secundario";
   return (

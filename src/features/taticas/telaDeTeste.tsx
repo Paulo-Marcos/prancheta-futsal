@@ -1,4 +1,6 @@
 import { act, fireEvent, render, screen, userEvent } from "@testing-library/react-native";
+import type { Component } from "react";
+import { View } from "react-native";
 import { DURACAO_DO_PASSO } from "./useReproducao";
 import { TATICA } from "./taticaDeTeste";
 import { TelaDaTatica } from "./TelaDaTatica";
@@ -11,6 +13,26 @@ export const opcao = (name: string) => screen.getByRole("radio", { name });
 export const apertar = (alvo: Parameters<ReturnType<typeof pessoa>["press"]>[0]) =>
   pessoa().press(alvo);
 export const tocar = (name: string) => apertar(botao(name));
+
+/** Aperta uma tecla no elemento, como quem não usa o dedo. A tela percebe que é teclado. */
+export async function teclar(alvo: Parameters<typeof fireEvent>[0], key: string) {
+  const evento = { nativeEvent: { key }, preventDefault: jest.fn() };
+  await fireEvent(alvo, "keyDownCapture", evento);
+  await fireEvent(alvo, "keyDown", evento);
+}
+
+/**
+ * O nome de quem recebeu o foco por último. Nulo se ninguém recebeu, ou se quem recebeu já saiu da
+ * tela: aí, no navegador, o foco cai na página.
+ */
+export function emFoco(): string | null {
+  const ultimo = jest.mocked(View.prototype.focus).mock.contexts.at(-1) as Component | undefined;
+  const dono = ultimo?.props as { onFocus?: unknown } | undefined;
+  const [no] = screen.container.queryAll((este) => !!dono && este.props.onFocus === dono.onFocus);
+  if (!no) return null;
+  const texto = no.queryAll((filho) => filho.type === "Text").flatMap((filho) => filho.children);
+  return no.props.accessibilityLabel ?? no.props["aria-label"] ?? texto.join("");
+}
 
 export async function esperar(ms: number) {
   await act(() => jest.advanceTimersByTime(ms));

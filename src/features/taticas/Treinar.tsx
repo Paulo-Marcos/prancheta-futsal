@@ -27,8 +27,8 @@ type Props = {
   variante: Variante;
   posicao: Posicao;
   aoEscolherPosicao: (posicao: Posicao) => void;
-  /** Leva ao passo em Aprender. */
-  aoRever: (passo: number) => void;
+  /** Leva ao passo em Aprender, com o foco junto se a pessoa usa o teclado. */
+  aoRever: (passo: number, peloTeclado: boolean) => void;
   area: Area | null;
 };
 
@@ -71,20 +71,30 @@ export function Treinar({ variante, posicao, aoEscolherPosicao, aoRever, area }:
     marcarMudanca();
   }
 
-  function recomecar() {
-    if (ehEco()) return;
+  function voltarAoInicio() {
     setTentativa(null);
     setRespostas([]);
     irPara(0);
+  }
+
+  function recomecar() {
+    if (ehEco()) return;
+    voltarAoInicio();
     marcarMudanca();
   }
 
   function trocarDePosicao(nova: Posicao) {
     if (ehEco()) return;
-    recomecar();
+    voltarAoInicio();
+    // Só ao sair do resultado, e pelo dedo, um botão novo nasce embaixo dele. Nos outros casos, a
+    // próxima escolha pode vir logo: quem usa as setas aperta uma atrás da outra.
+    if (acabou && !peloTeclado) marcarMudanca();
+    // A quadra que nasce agora não pode tirar o foco da posição recém-escolhida.
+    setPeloTeclado(false);
     aoEscolherPosicao(nova);
   }
 
+  const marca = tentativa && marcaDe(desenho, feitos + 1, posicao, tentativa);
   const quemSou = `Você é ${posicao}, ${NOME_DA_POSICAO[posicao]}.`;
 
   return (
@@ -102,7 +112,7 @@ export function Treinar({ variante, posicao, aoEscolherPosicao, aoRever, area }:
         tempo={tempo}
         voce={posicao}
         comSetas={vendo}
-        marca={tentativa && marcaDe(desenho, feitos + 1, posicao, tentativa)}
+        marca={marca}
         rotulo={tentativa ? `${quemSou} Seu toque e o ponto combinado.` : quemSou}
         alturaMaxima={alturaMaxima}
         toque={
@@ -150,7 +160,8 @@ export function Treinar({ variante, posicao, aoEscolherPosicao, aoRever, area }:
             {acabou ? (
               <PassosRespondidos
                 respostas={respostas}
-                aoRever={(escolhido) => !ehEco() && aoRever(escolhido)}
+                aoRever={(escolhido) => !ehEco() && aoRever(escolhido, peloTeclado)}
+                comFoco={peloTeclado}
               />
             ) : (
               <Botao

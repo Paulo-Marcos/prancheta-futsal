@@ -1,6 +1,8 @@
+import { useRef, type ComponentRef } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Icone } from "@/compartilhado/controles/Icone";
 import { Texto } from "@/compartilhado/controles/Texto";
+import { useFocoAoAbrir } from "@/compartilhado/controles/useFocoAoAbrir";
 import { alturas, cores } from "@/compartilhado/tema/tema";
 import { conselhoDoResultado } from "./fraseDaResposta";
 
@@ -23,11 +25,16 @@ export function TituloDoResultado({ respostas }: Props) {
 /** Acima disto, "Passo 6" não cabe no cartão em celular estreito: fica só o número. */
 const CABEM_COM_NOME = 5;
 
+type PassosProps = Props & {
+  aoRever: (passo: number) => void;
+  /** O primeiro cartão nasce em foco, para quem vem pelo teclado. */
+  comFoco: boolean;
+};
+
 /** Um cartão por passo; tocar leva a ele em Aprender. */
-export function PassosRespondidos({
-  respostas,
-  aoRever,
-}: Props & { aoRever: (p: number) => void }) {
+export function PassosRespondidos({ respostas, aoRever, comFoco }: PassosProps) {
+  const primeiro = useRef<ComponentRef<typeof View>>(null);
+  useFocoAoAbrir(primeiro, comFoco);
   return (
     <View role="list" style={estilos.passos}>
       {respostas.map((acertou, i) => {
@@ -36,6 +43,7 @@ export function PassosRespondidos({
         return (
           <View role="listitem" key={passo} style={estilos.item}>
             <Pressable
+              ref={i === 0 ? primeiro : undefined}
               role="button"
               aria-label={`Passo ${passo}: ${acertou ? "certo" : "longe"}. Rever`}
               onPress={() => aoRever(passo)}

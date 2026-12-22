@@ -18,15 +18,15 @@ type Modo = "aprender" | "treinar";
 export function TelaDaTatica({ tatica }: { tatica: Tatica }) {
   const margens = useSafeAreaInsets();
   const [modo, setModo] = useState<Modo>("aprender");
-  const [passoARever, setPassoARever] = useState(0);
+  const [revisao, setRevisao] = useState({ passo: 0, comFoco: false });
   const [varianteId, setVarianteId] = useState(tatica.variantes[0].id);
   const [posicao, escolherPosicao] = usePosicaoEscolhida();
   const [area, setArea] = useState<Area | null>(null);
   const variante = tatica.variantes.find(({ id }) => id === varianteId) ?? tatica.variantes[0];
   const treinando = modo === "treinar" && posicao !== null;
 
-  function abrir(novo: Modo, passo = 0) {
-    setPassoARever(passo);
+  function abrir(novo: Modo, passo = 0, comFoco = false) {
+    setRevisao({ passo, comFoco });
     setModo(novo);
   }
 
@@ -45,7 +45,7 @@ export function TelaDaTatica({ tatica }: { tatica: Tatica }) {
               variante={variante}
               posicao={posicao}
               aoEscolherPosicao={escolherPosicao}
-              aoRever={(passo) => abrir("aprender", passo)}
+              aoRever={(passo, peloTeclado) => abrir("aprender", passo, peloTeclado)}
               area={area}
             />
           ) : (
@@ -55,7 +55,8 @@ export function TelaDaTatica({ tatica }: { tatica: Tatica }) {
               aoEscolherVariante={setVarianteId}
               posicao={posicao}
               aoEscolherPosicao={escolherPosicao}
-              passoInicial={passoARever}
+              passoInicial={revisao.passo}
+              comFoco={revisao.comFoco}
               area={area}
             />
           )}
