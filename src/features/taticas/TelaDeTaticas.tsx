@@ -4,7 +4,6 @@ import { useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Aviso } from "@/compartilhado/controles/Aviso";
-import { Chips } from "@/compartilhado/controles/Chips";
 import { Coluna } from "@/compartilhado/controles/Coluna";
 import { Icone } from "@/compartilhado/controles/Icone";
 import { Texto } from "@/compartilhado/controles/Texto";
@@ -13,17 +12,17 @@ import { filtrarTaticas, type Filtro, type Tatica } from "@/dominio/tatica/tatic
 import { ordenarTipos } from "@/dominio/tatica/tipos";
 import { explicarBuscaVazia } from "./buscaVazia";
 import { CartaoDeTatica } from "./CartaoDeTatica";
+import { FiltroDeTipo } from "./FiltroDeTipo";
 
 const SEM_FILTRO: Filtro = { busca: "", tipo: null };
 
 type Props = {
-  equipe: string;
   taticas: readonly Tatica[];
   /** Abre a lista enquanto ninguém está procurando. */
   convite?: ReactNode;
 };
 
-export function TelaDeTaticas({ equipe, taticas, convite }: Props) {
+export function TelaDeTaticas({ taticas, convite }: Props) {
   const margens = useSafeAreaInsets();
   const [filtro, setFiltro] = useState(SEM_FILTRO);
   const achadas = filtrarTaticas(taticas, filtro);
@@ -40,52 +39,39 @@ export function TelaDeTaticas({ equipe, taticas, convite }: Props) {
       <StatusBar style="dark" />
       <Coluna style={{ paddingTop: margens.top }}>
         <View style={estilos.topo}>
-          <View style={estilos.nomes}>
-            <Texto tamanho={14} peso={600} cor={cores.suave} style={estilos.equipe}>
-              {equipe}
-            </Texto>
-            <Texto role="heading" aria-level={1} tamanho={30} peso={800} style={estilos.titulo}>
+          <View style={estilos.linha}>
+            <Texto role="heading" aria-level={1} tamanho={26} peso={800} style={estilos.titulo}>
               Táticas
             </Texto>
+            <Link href="/criar" asChild>
+              <Pressable aria-label="Criar tática" style={estilos.criar}>
+                <Icone nome="mais" cor={cores.cartao} espessura={2.4} />
+              </Pressable>
+            </Link>
           </View>
-          <Link href="/criar" asChild>
-            <Pressable aria-label="Criar tática" style={estilos.criar}>
-              <Icone nome="mais" cor={cores.cartao} espessura={2.4} />
-            </Pressable>
-          </Link>
-        </View>
-        <View style={estilos.filtros}>
-          <View>
-            <View style={estilos.lupa}>
-              <Icone nome="busca" cor={cores.suave} tamanho={22} />
+          <View style={estilos.linha}>
+            <View style={estilos.busca}>
+              <View style={estilos.lupa}>
+                <Icone nome="busca" cor={cores.suave} tamanho={22} />
+              </View>
+              <TextInput
+                aria-label="Buscar tática"
+                placeholder="Buscar tática"
+                placeholderTextColor={cores.suave}
+                inputMode="search"
+                autoCorrect={false}
+                value={filtro.busca}
+                onChangeText={(busca) => setFiltro({ ...filtro, busca })}
+                style={estilos.campo}
+              />
             </View>
-            <TextInput
-              aria-label="Buscar tática"
-              placeholder="Buscar tática"
-              placeholderTextColor={cores.suave}
-              inputMode="search"
-              autoCorrect={false}
-              value={filtro.busca}
-              onChangeText={(busca) => setFiltro({ ...filtro, busca })}
-              style={estilos.campo}
+            <FiltroDeTipo
+              tipos={tipos}
+              escolhido={filtro.tipo}
+              aoEscolher={(tipo) => setFiltro({ ...filtro, tipo })}
+              contar={(tipo) => filtrarTaticas(taticas, { ...filtro, tipo }).length}
             />
           </View>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={estilos.tipos}
-            contentContainerStyle={estilos.fimDosTipos}
-          >
-            <Chips
-              rotulo="Tipo de tática"
-              opcoes={[
-                { valor: null, nome: "Todas" },
-                ...tipos.map((tipo) => ({ valor: tipo, nome: tipo })),
-              ]}
-              escolhida={filtro.tipo}
-              aoEscolher={(tipo) => setFiltro({ ...filtro, tipo })}
-            />
-          </ScrollView>
         </View>
         <ScrollView
           keyboardShouldPersistTaps="handled"
@@ -117,16 +103,8 @@ export function TelaDeTaticas({ equipe, taticas, convite }: Props) {
 
 const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.fundo },
-  topo: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 12,
-  },
-  nomes: { flex: 1 },
+  topo: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 10, gap: 10 },
+  linha: { flexDirection: "row", alignItems: "center", gap: 10 },
   criar: {
     width: 48,
     height: 48,
@@ -135,9 +113,8 @@ const estilos = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  equipe: { lineHeight: 24 },
-  titulo: { lineHeight: 33, letterSpacing: -0.6 },
-  filtros: { paddingHorizontal: 20, gap: 12 },
+  titulo: { flex: 1, letterSpacing: -0.5 },
+  busca: { flex: 1 },
   lupa: { position: "absolute", left: 14, top: 13, zIndex: 1, pointerEvents: "none" },
   campo: {
     height: alturas.campo,
@@ -151,8 +128,5 @@ const estilos = StyleSheet.create({
     fontSize: 16,
     color: cores.tinta,
   },
-  // A folga vertical dá lugar ao anel de foco, que a rolagem cortaria.
-  tipos: { marginHorizontal: -20, marginVertical: -6, flexGrow: 0 },
-  fimDosTipos: { paddingHorizontal: 20, paddingVertical: 6 },
-  lista: { paddingHorizontal: 20, paddingTop: 16, gap: 12 },
+  lista: { paddingHorizontal: 20, paddingTop: 4, gap: 10 },
 });

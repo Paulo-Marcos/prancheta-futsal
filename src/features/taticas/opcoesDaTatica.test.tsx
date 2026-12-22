@@ -18,15 +18,16 @@ const pessoa = userEvent.setup();
 const tocar = (name: string | RegExp) => pessoa.press(screen.getByRole("button", { name }));
 
 it("a lista leva a Criar tática pelo mais", async () => {
-  await render(<TelaDeTaticas equipe="Equipe" taticas={[TATICA]} />);
+  await render(<TelaDeTaticas taticas={[TATICA]} />);
   expect(screen.getByLabelText("Criar tática")).toBeOnTheScreen();
   expect(JSON.stringify(screen.toJSON())).toContain('"/criar"');
 });
 
 it("o filtro traz os tipos que a pessoa criou", async () => {
   const propria: Tatica = { ...TATICA, id: "ca", nome: "Três contra dois", tipo: "Quadrante" };
-  await render(<TelaDeTaticas equipe="Equipe" taticas={[TATICA, propria]} />);
-  await pessoa.press(screen.getByRole("radio", { name: "Quadrante" }));
+  await render(<TelaDeTaticas taticas={[TATICA, propria]} />);
+  await tocar("Filtrar por tipo");
+  await pessoa.press(screen.getByRole("radio", { name: "Quadrante, 1 tática" }));
   expect(screen.getByText("Três contra dois")).toBeOnTheScreen();
   expect(screen.queryByText("Paralela")).toBeNull();
 });
