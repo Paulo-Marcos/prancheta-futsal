@@ -4,6 +4,8 @@ import { cabeConvidarParaInstalar, dispensarConviteDeInstalar } from "./conviteD
 
 let instalado = false;
 beforeEach(async () => {
+  // Dispensar com o armazenamento livre esquece o que um teste anterior deixou em memória.
+  await dispensarConviteDeInstalar();
   await AsyncStorage.clear();
   instalado = false;
   jest.replaceProperty(Platform, "OS", "web");
@@ -32,5 +34,14 @@ it("reconhece o app instalado no iPhone, que avisa de outro jeito", async () => 
 
 it("não convida dentro do app nativo", async () => {
   jest.replaceProperty(Platform, "OS", "ios");
+  expect(await cabeConvidarParaInstalar()).toBe(false);
+});
+
+it("não volta nesta visita quando o aparelho recusa guardar", async () => {
+  const bloqueado = new Error("bloqueado");
+  jest.spyOn(AsyncStorage, "getItem").mockRejectedValue(bloqueado);
+  jest.spyOn(AsyncStorage, "setItem").mockRejectedValue(bloqueado);
+  expect(await cabeConvidarParaInstalar()).toBe(true);
+  await dispensarConviteDeInstalar();
   expect(await cabeConvidarParaInstalar()).toBe(false);
 });

@@ -9,11 +9,13 @@ export async function ler(chave: string): Promise<string | null> {
   }
 }
 
-/** Não conseguir guardar só custa escolher de novo na próxima vez; não interrompe o estudo. */
-export async function guardar(chave: string, valor: string): Promise<void> {
+/** Diz se guardou. Não conseguir só custa escolher de novo depois; não interrompe o estudo. */
+export async function guardar(chave: string, valor: string): Promise<boolean> {
   try {
     await AsyncStorage.setItem(chave, valor);
+    return true;
   } catch {
     // Navegação privada pode recusar a gravação.
+    return false;
   }
 }

@@ -2,14 +2,16 @@ import { Platform } from "react-native";
 import { guardar, ler } from "./memoria";
 
 const CHAVE = "prancheta:convite-de-instalar";
+/** Com o armazenamento bloqueado, ao menos não insiste até a página ser recarregada. */
+let dispensadoNestaVisita = false;
 
 /** Só vale convidar quem está no navegador e ainda não dispensou o convite neste aparelho. */
 export async function cabeConvidarParaInstalar(): Promise<boolean> {
-  return !abertoComoApp() && (await ler(CHAVE)) === null;
+  return !abertoComoApp() && !dispensadoNestaVisita && (await ler(CHAVE)) === null;
 }
 
 export async function dispensarConviteDeInstalar(): Promise<void> {
-  await guardar(CHAVE, "dispensado");
+  dispensadoNestaVisita = !(await guardar(CHAVE, "dispensado"));
 }
 
 function abertoComoApp(): boolean {
