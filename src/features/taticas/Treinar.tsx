@@ -163,7 +163,7 @@ export function Treinar({ medida, folga, comFoco, aoRever, ...opcoes }: Props) {
             </View>
           )}
           {!tentativa && (
-            <View style={acabou && estilos.abaNoMeio}>
+            <View style={acabou && total > 0 && estilos.abaNoMeio}>
               <Opcoes
                 {...opcoes}
                 aoEscolherPosicao={trocarDePosicao}

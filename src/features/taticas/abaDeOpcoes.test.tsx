@@ -96,6 +96,15 @@ it("em 360 px, “Você corre e bloqueia” cabe ao lado do passo, com sobra", a
   expect(360 - 20 - 20 - ESPACO_DA_ABA - pedido).toBeGreaterThan(8);
 });
 
+it("sem passos, a aba de Treinar fica na altura da de Aprender", async () => {
+  const [principal] = TATICA.variantes;
+  const vazia = { ...principal, desenho: { ...principal.desenho, passos: [] } };
+  await abrir({ ...TATICA, variantes: [vazia] });
+  await tocar("Treinar");
+  expect(screen.getByText("Ainda não há o que treinar")).toBeOnTheScreen();
+  expect(screen.getByTestId("aba-de-opcoes").parent).not.toHaveStyle({ alignSelf: "center" });
+});
+
 it("a letra diminui antes de o texto passar de três linhas", async () => {
   const [principal] = TATICA.variantes;
   const letraDe = async (tamanho: number) => {
