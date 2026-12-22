@@ -152,6 +152,16 @@ describe("o começo pedido pelo endereço", () => {
     expect(temMarcadores(nova.variantes[0].desenho)).toBe(true);
   });
 
+  it("abre com o primeiro de cada quando o endereço repete um dado", async () => {
+    const repetido = { ...pedido, nome: ["Saída", "Outra"], formacao: ["2-2", "4-0"] };
+    await render(<EditorDeNova pedido={repetido} prontas={[]} aoConcluir={jest.fn()} />);
+    expect(screen.getByText("Saída")).toBeOnTheScreen();
+    expect(comecarTatica("n1", repetido, [])).toMatchObject({ nome: "Saída", sistema: "2-2" });
+    expect(comecarTatica("n1", { copiar: ["roda", "x"], nome: ["", "b"] }, [TATICA])!.nome).toBe(
+      "Roda (cópia)",
+    );
+  });
+
   it("copia a pronta com id próprio", () => {
     const copia = comecarTatica("n1", { copiar: "roda", nome: "" }, [TATICA]);
     expect(copia).toEqual({ ...TATICA, id: "n1", nome: "Roda (cópia)" });
