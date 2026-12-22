@@ -12,6 +12,7 @@ import { usePeloTeclado } from "@/compartilhado/controles/usePeloTeclado";
 import { useMedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { Quadra } from "@/compartilhado/quadra/Quadra";
 import { cores } from "@/compartilhado/tema/tema";
+import { tentarGuardar } from "@/compartilhado/tentarGuardar";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { TEXTO_DO_INICIO } from "../Aprender";
 import { Opcoes } from "../Opcoes";
@@ -32,7 +33,7 @@ type Props = {
 export function TelaRecebida({ tatica, aoGuardar, aoAbrirAMinha }: Props) {
   const margens = useSafeAreaInsets();
   const [soVer, setSoVer] = useState(false);
-  const [falhou, setFalhou] = useState(false);
+  const [falha, setFalha] = useState<string | null>(null);
   const guardando = useRef(false);
   const [varianteId, setVarianteId] = useState(tatica.variantes[0].id);
   const [posicao, escolherPosicao] = usePosicaoEscolhida();
@@ -46,9 +47,10 @@ export function TelaRecebida({ tatica, aoGuardar, aoAbrirAMinha }: Props) {
     // Dois toques seguidos guardariam duas. Depois de guardar, quem recebe os toques é a outra tela.
     if (guardando.current) return;
     guardando.current = true;
-    if (await aoGuardar()) return;
+    const recusa = await tentarGuardar(aoGuardar);
+    if (recusa === null) return;
     guardando.current = false;
-    setFalhou(true);
+    setFalha(recusa);
     // A recusa aparece junto dos botões de tentar de novo.
     setSoVer(false);
   }
@@ -87,7 +89,7 @@ export function TelaRecebida({ tatica, aoGuardar, aoAbrirAMinha }: Props) {
                 <Texto role="heading" aria-level={2} tamanho={20} peso={800} style={estilos.titulo}>
                   Você já tem esta tática
                 </Texto>
-                <Recado falhou={falhou}>
+                <Recado falha={falha}>
                   A do link é diferente da sua. A sua não muda sem você pedir.
                 </Recado>
               </View>
@@ -119,7 +121,7 @@ export function TelaRecebida({ tatica, aoGuardar, aoAbrirAMinha }: Props) {
                   guardar={{ aoTocar: () => void guardar(), comoCopia: false }}
                 />
               </View>
-              <Recado falhou={falhou}>Guardada, ela entra na sua lista e abre sem internet.</Recado>
+              <Recado falha={falha}>Guardada, ela entra na sua lista e abre sem internet.</Recado>
               <View style={estilos.botoes}>
                 <Botao tipo="secundario" aoTocar={() => setSoVer(true)} style={estilos.botao}>
                   Só ver
@@ -137,11 +139,11 @@ export function TelaRecebida({ tatica, aoGuardar, aoAbrirAMinha }: Props) {
 }
 
 /** O que muda ao guardar ou, depois de uma recusa, por que não guardou. */
-function Recado({ falhou, children }: { falhou: boolean; children: string }) {
-  if (!falhou) return <Texto cor={cores.suave}>{children}</Texto>;
+function Recado({ falha, children }: { falha: string | null; children: string }) {
+  if (falha === null) return <Texto cor={cores.suave}>{children}</Texto>;
   return (
     <Texto role="alert" peso={600} cor={cores.erro}>
-      O aparelho não guardou. Libere espaço e tente de novo.
+      {falha}
     </Texto>
   );
 }

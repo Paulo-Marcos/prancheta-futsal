@@ -55,6 +55,15 @@ describe("tática nova", () => {
     expect(aoGuardar).toHaveBeenCalledTimes(2);
   });
 
+  it("só manda liberar espaço quando é isso que falta", async () => {
+    aoGuardar.mockRejectedValueOnce(Object.assign(new Error(), { name: "QuotaExceededError" }));
+    await tocar("Guardar");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Libere espaço/);
+    aoGuardar.mockResolvedValueOnce(false);
+    await tocar("Guardar");
+    expect(await screen.findByText("O aparelho não guardou. Tente de novo.")).toBeOnTheScreen();
+  });
+
   it("só ver traz Aprender, Treinar e a variante escolhida, sem guardar nem editar", async () => {
     await tocar(/^Abrir opções/);
     await pessoa.press(screen.getByRole("radio", { name: /^Passa/ }));

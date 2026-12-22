@@ -4,6 +4,7 @@ import type { TextInput } from "react-native";
 import { CampoDeTexto } from "@/compartilhado/controles/CampoDeTexto";
 import { Chips } from "@/compartilhado/controles/Chips";
 import { SISTEMAS, type Tatica } from "@/dominio/tatica/tatica";
+import { limparLinha } from "@/dominio/tatica/textos";
 import type { GrupoDeTipos } from "@/dominio/tatica/tipos";
 import { EscolhaDeTipo } from "./EscolhaDeTipo";
 import { Formulario, Grupo } from "./Formulario";
@@ -27,7 +28,7 @@ export function TelaDeDetalhes(props: Props) {
   const { tatica: original, grupos, aoCriarTipo, volta, aoSalvar, aoConcluir } = props;
   const campo = useRef<ComponentRef<typeof TextInput>>(null);
   const [tatica, setTatica] = useState(original);
-  const nome = tatica.nome.trim();
+  const nome = limparLinha(tatica.nome);
   const mudou = JSON.stringify(tatica) !== JSON.stringify(original);
   const gravacao = useGravacao({ valor: tatica, mudou, gravar, aoConcluir });
 

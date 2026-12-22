@@ -7,6 +7,7 @@ import { Icone } from "@/compartilhado/controles/Icone";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { cores } from "@/compartilhado/tema/tema";
 import type { Variante } from "@/dominio/jogada/jogada";
+import { limparLinha, limparTexto } from "@/dominio/tatica/textos";
 
 type OpcoesProps = {
   passo: number;
@@ -46,23 +47,24 @@ type NovaProps = {
 };
 
 export function NovaVariante({ ate, existentes, aoCriar, aoFechar }: NovaProps) {
-  const [nome, setNome] = useState("");
-  const [quandoUsar, setQuandoUsar] = useState("");
+  const [escrito, setEscrito] = useState({ nome: "", quandoUsar: "" });
+  const nome = limparLinha(escrito.nome);
+  const quandoUsar = limparTexto(escrito.quandoUsar).trim();
   const [conferido, setConferido] = useState(false);
-  const repetido = existentes.some((variante) => variante.nome === nome.trim());
+  const repetido = existentes.some((variante) => limparLinha(variante.nome) === nome);
   const erros = {
-    nome: !nome.trim()
+    nome: !nome
       ? "Dê um nome à variante."
       : repetido
         ? "Já existe uma variante com esse nome."
         : null,
-    quandoUsar: quandoUsar.trim() ? null : "Diga em que situação ela é a escolha certa.",
+    quandoUsar: quandoUsar ? null : "Diga em que situação ela é a escolha certa.",
   };
 
   function criar() {
     setConferido(true);
     if (erros.nome || erros.quandoUsar) return;
-    aoCriar({ nome: nome.trim(), quandoUsar: quandoUsar.trim() });
+    aoCriar({ nome, quandoUsar });
   }
 
   return (
@@ -73,15 +75,15 @@ export function NovaVariante({ ate, existentes, aoCriar, aoFechar }: NovaProps) 
     >
       <CampoDeTexto
         rotulo="Nome"
-        value={nome}
-        onChangeText={setNome}
+        value={escrito.nome}
+        onChangeText={(novo) => setEscrito({ ...escrito, nome: novo })}
         maxLength={60}
         erro={conferido ? erros.nome : null}
       />
       <CampoDeTexto
         rotulo="Quando usar"
-        value={quandoUsar}
-        onChangeText={setQuandoUsar}
+        value={escrito.quandoUsar}
+        onChangeText={(novo) => setEscrito({ ...escrito, quandoUsar: novo })}
         alto={76}
         maxLength={200}
         erro={conferido ? erros.quandoUsar : null}

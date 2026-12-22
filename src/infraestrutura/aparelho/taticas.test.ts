@@ -1,6 +1,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { escreverLink, lerLink } from "@/dominio/link/link";
+import { procurarRecebida } from "@/dominio/link/recebida";
 import { criarTatica } from "@/dominio/tatica/criar";
 import type { Tatica } from "@/dominio/tatica/tatica";
+import { agruparTipos } from "@/dominio/tatica/tipos";
+import { faltaEspaco } from "./memoria";
 import { sortearId, taticasNoAparelho } from "./taticas";
 
 const tatica = (id: string): Tatica =>
@@ -64,6 +68,18 @@ it("avisa que não guardou quando o aparelho recusa ou está cheio", async () =>
   expect(await taticasNoAparelho.guardar(tatica("m1"))).toBe(false);
 });
 
+it.each(["QuotaExceededError", "NS_ERROR_DOM_QUOTA_REACHED"])(
+  "conta à tela quando o que falta é espaço: %s",
+  async (name) => {
+    const cheio = Object.assign(new Error("cheio"), { name });
+    jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(cheio).mockRejectedValueOnce(cheio);
+    await expect(taticasNoAparelho.guardar(tatica("m1"))).rejects.toBe(cheio);
+    await expect(taticasNoAparelho.guardarTipo("Quadrante")).rejects.toBe(cheio);
+    expect(faltaEspaco(cheio)).toBe(true);
+    expect(faltaEspaco(new Error("bloqueado"))).toBe(false);
+  },
+);
+
 it("não guarda o que não conseguiria ler depois", async () => {
   expect(await taticasNoAparelho.guardar(comPecaFora())).toBe(false);
   expect(await AsyncStorage.getAllKeys()).toEqual([]);
@@ -82,6 +98,51 @@ it("guarda cada tipo criado sem mexer nos outros, e ignora o que não é tipo", 
   const { tipos, danificadas } = await taticasNoAparelho.ler();
   expect([...tipos].sort()).toEqual(["Contra-ataque", "Quadrante"]);
   expect(danificadas).toEqual([]);
+});
+
+/** Colar o nome de uma conversa traz estas marcas junto, e o app já guardou tática assim. */
+describe("tática antiga com o que não se vê nos textos", () => {
+  const nova = tatica("m1");
+  const [variante] = nova.variantes;
+  const comNomes = (nome: string, tipo = nome, dela = nome): Tatica => ({
+    ...nova,
+    nome,
+    tipo,
+    variantes: [{ ...variante, nome: dela }],
+  });
+
+  it.each([
+    ["marca no começo", "\u200e Saída nossa", "Saída nossa", "Saída nossa", "Saída nossa"],
+    ["marca no meio", "Saída \u2066 nossa", "Saída nossa", "Saída nossa", "Saída nossa"],
+    ["marca no fim", "Saída nossa \u200f", "Saída nossa", "Saída nossa", "Saída nossa"],
+    ["controles", "\u0007Saída\u0000 nossa\u001b", "Saída nossa", "Saída nossa", "Saída nossa"],
+    ["só marca", "\u200e", "Sem nome", "Sem tipo", "Principal"],
+    ["só espaço de largura zero", "\u200b\u200b", "Sem nome", "Sem tipo", "Principal"],
+  ])(
+    "%s: abre como está, compartilha e, ao salvar, sai limpa",
+    async (_, sujo, nome, tipo, dela) => {
+      const antiga = comNomes(sujo);
+      const limpa = comNomes(nome, tipo, dela);
+      await AsyncStorage.setItem("prancheta:tatica:m1", JSON.stringify(antiga));
+      expect(await taticasNoAparelho.ler()).toMatchObject({ taticas: [antiga], danificadas: [] });
+
+      const recebida = lerLink(escreverLink(antiga).split("#")[1]!);
+      expect(recebida).toEqual({ tatica: limpa });
+      expect(procurarRecebida(limpa, [antiga])).toEqual({ id: "m1", igual: true });
+
+      expect(await taticasNoAparelho.guardar(antiga)).toBe(true);
+      expect((await taticasNoAparelho.ler()).taticas).toEqual([limpa]);
+    },
+  );
+
+  it("o tipo criado assim continua na escolha, e um novo é guardado limpo", async () => {
+    await AsyncStorage.setItem("prancheta:tipo:antigo", "\u200e Antigo");
+    expect(await taticasNoAparelho.guardarTipo("\u200e Saída \u2066 nossa")).toBe(true);
+    expect(await taticasNoAparelho.guardarTipo("\u200b")).toBe(false);
+    const { tipos } = await taticasNoAparelho.ler();
+    expect([...tipos].sort()).toEqual(["Saída nossa", "\u200e Antigo"]);
+    expect(agruparTipos(tipos).at(-1)!.tipos).toEqual(["Antigo", "Saída nossa"]);
+  });
 });
 
 it("pede ao navegador para não apagar as táticas sozinho", async () => {

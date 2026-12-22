@@ -35,13 +35,17 @@ function SairSemSalvar({ gravacao, perda }: { gravacao: Gravacao; perda: string 
   );
 }
 
-function NaoSalvou({ gravacao: { tentarDeNovo, ficar } }: { gravacao: Gravacao }) {
+function NaoSalvou({ gravacao: { falhou, tentarDeNovo, ficar } }: { gravacao: Gravacao }) {
   // "Salvar tática" fica onde nasce "Continuar editando": o toque duplo fecharia sem ninguém ler.
   const { ehEco } = useEcoDoToque(true);
+  const conselho =
+    falhou === "sem espaço"
+      ? "O aparelho está sem espaço. Libere espaço e tente de novo."
+      : "Tente de novo.";
   return (
     <Gaveta
       titulo="Não foi possível salvar"
-      apoio="O aparelho está sem espaço. Libere espaço e tente de novo. Se sair agora, você perde as mudanças."
+      apoio={`${conselho} Se sair agora, você perde as mudanças.`}
       aoFechar={ficar}
     >
       <View style={estilos.pilha}>

@@ -5,6 +5,7 @@ import { Gaveta } from "@/compartilhado/controles/Gaveta";
 import { Icone } from "@/compartilhado/controles/Icone";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { alturas, cores, raios } from "@/compartilhado/tema/tema";
+import { limparLinha } from "@/dominio/tatica/textos";
 import type { GrupoDeTipos } from "@/dominio/tatica/tipos";
 import { NovoTipo } from "./NovoTipo";
 
@@ -20,6 +21,7 @@ type Props = {
 export function EscolhaDeTipo({ grupos, tipo, aoEscolher, aoCriar }: Props) {
   const [folha, setFolha] = useState<"escolher" | "criar" | null>(null);
   const fechar = () => setFolha(null);
+  const marcado = limparLinha(tipo);
 
   function escolher(novo: string) {
     aoEscolher(novo);
@@ -60,9 +62,9 @@ export function EscolhaDeTipo({ grupos, tipo, aoEscolher, aoCriar }: Props) {
                   <Ficha
                     key={este}
                     role="button"
-                    aria-label={este === tipo ? `${este}, marcado` : este}
+                    aria-label={este === marcado ? `${este}, marcado` : este}
                     nome={este}
-                    marcada={este === tipo}
+                    marcada={este === marcado}
                     onPress={() => escolher(este)}
                   />
                 ))}

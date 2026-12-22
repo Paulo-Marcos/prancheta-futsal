@@ -1,8 +1,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ehDeVersaoFutura, ehTipo, lerTatica } from "@/dominio/tatica/lerTatica";
+import { limparTatica } from "@/dominio/tatica/limparTatica";
 import type { Tatica } from "@/dominio/tatica/tatica";
+import { limparLinha } from "@/dominio/tatica/textos";
 import { chaveDoTipo } from "@/dominio/tatica/tipos";
-import { guardar } from "./memoria";
+import { guardarOuFalhar } from "./memoria";
 
 /** Uma chave por tática: uma danificada não leva as outras junto. */
 const PREFIXO = "prancheta:tatica:";
@@ -24,9 +26,9 @@ export type Guardadas = {
 export type RepositorioDeTaticas = {
   /** Falha quando não dá para ler nada, para ninguém confundir com "nenhuma tática". */
   ler: () => Promise<Guardadas>;
-  /** Diz se guardou. */
+  /** Diz se guardou. Só falha quando falta espaço, para a tela poder dizer isso. */
   guardar: (tatica: Tatica) => Promise<boolean>;
-  /** Diz se guardou. */
+  /** Como `guardar`. */
   guardarTipo: (tipo: string) => Promise<boolean>;
 };
 
@@ -54,16 +56,17 @@ export const taticasNoAparelho: RepositorioDeTaticas = {
   },
 
   async guardar(tatica) {
-    const valor = JSON.stringify(tatica);
+    const valor = JSON.stringify(limparTatica(tatica));
     // O que não se consegue ler de volta não conta como guardado.
     if (conferir(lerJson(valor), tatica.id) === null) return false;
-    const guardou = await guardar(PREFIXO + tatica.id, valor);
+    const guardou = await guardarOuFalhar(PREFIXO + tatica.id, valor);
     if (guardou) pedirPermanencia();
     return guardou;
   },
 
   async guardarTipo(tipo) {
-    return ehTipo(tipo) && guardar(PREFIXO_DO_TIPO + chaveDoTipo(tipo), tipo);
+    const limpo = limparLinha(tipo);
+    return ehTipo(limpo) && guardarOuFalhar(PREFIXO_DO_TIPO + chaveDoTipo(limpo), limpo);
   },
 };
 
