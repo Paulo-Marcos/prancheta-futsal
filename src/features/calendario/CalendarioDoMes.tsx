@@ -20,15 +20,17 @@ type Props = {
   mes: Mes;
   aoTrocarMes: (mes: Mes) => void;
   hoje: Dia;
-  /** O dia que a tela está mostrando, cheio de azul. */
+  /** O dia escolhido ou à mostra, cheio de azul. */
   marcado: Dia | null;
+  /** O que o marcado é nesta tela, para quem não vê o azul. */
+  dizerMarcado: string;
   treinos: readonly Treino[];
   aoTocar: (dia: Dia) => void;
 };
 
 /** Um mês inteiro, de segunda a domingo. Ponto é treino; xis é treino cancelado. */
 export function CalendarioDoMes(props: Props) {
-  const { mes, aoTrocarMes, hoje, marcado, treinos, aoTocar } = props;
+  const { mes, aoTrocarMes, hoje, marcado, dizerMarcado, treinos, aoTocar } = props;
   const inicial = [marcado, hoje].find((dia) => dia !== null && mesDe(dia) === mes);
   const noTeclado = useDiasPorTeclado({ mes, inicial: inicial ?? `${mes}-01`, aoTrocarMes });
   return (
@@ -59,6 +61,7 @@ export function CalendarioDoMes(props: Props) {
                 dia={dia}
                 ehHoje={dia === hoje}
                 marcado={dia === marcado}
+                dizerMarcado={dizerMarcado}
                 treinos={treinos.filter((treino) => treino.dia === dia)}
                 aoTocar={() => aoTocar(dia)}
               />
@@ -84,18 +87,20 @@ type CasaProps = ReturnType<ReturnType<typeof useDiasPorTeclado>> & {
   dia: Dia;
   ehHoje: boolean;
   marcado: boolean;
+  dizerMarcado: string;
   treinos: readonly Treino[];
   aoTocar: () => void;
 };
 
-function CasaDoDia({ dia, ehHoje, marcado, treinos, aoTocar, ...noTeclado }: CasaProps) {
+function CasaDoDia(props: CasaProps) {
+  const { dia, ehHoje, marcado, dizerMarcado, treinos, aoTocar, ...noTeclado } = props;
   const valendo = treinos.some(({ cancelado }) => !cancelado);
   const cancelado = treinos.some((treino) => treino.cancelado);
   return (
     <Pressable
       {...noTeclado}
       role="button"
-      aria-label={descreverDia({ dia, ehHoje, marcado, treinos })}
+      aria-label={descreverDia({ dia, ehHoje, marcado, dizerMarcado, treinos })}
       onPress={aoTocar}
       style={[estilos.casa, estilos.dia, ehHoje && estilos.hoje, marcado && estilos.marcado]}
     >
@@ -124,14 +129,14 @@ function CasaDoDia({ dia, ehHoje, marcado, treinos, aoTocar, ...noTeclado }: Cas
   );
 }
 
-type Descricao = Pick<CasaProps, "dia" | "ehHoje" | "marcado" | "treinos">;
+type Descricao = Pick<CasaProps, "dia" | "ehHoje" | "marcado" | "dizerMarcado" | "treinos">;
 
 /** O dia inteiro numa frase, para quem não vê a grade. */
-function descreverDia({ dia, ehHoje, marcado, treinos }: Descricao): string {
+function descreverDia({ dia, ehHoje, marcado, dizerMarcado, treinos }: Descricao): string {
   return [
     `${nomearDia(dia)} de ${dia.slice(0, 4)}`,
     ...(ehHoje ? ["hoje"] : []),
-    ...(marcado ? ["mostrado abaixo"] : []),
+    ...(marcado ? [dizerMarcado] : []),
     ...treinos.map(
       ({ foco, cancelado }) => `${cancelado ? "treino cancelado" : "treino"}: ${foco}`,
     ),

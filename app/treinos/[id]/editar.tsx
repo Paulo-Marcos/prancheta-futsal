@@ -1,16 +1,17 @@
 import { router, useLocalSearchParams } from "expo-router";
 import Head from "expo-router/head";
+import { manterCancelamento } from "@/dominio/treino/treino";
 import { EditorDeTreino } from "@/features/calendario/EditorDeTreino";
 import { TreinoGuardado } from "@/features/calendario/TreinoGuardado";
 import { useRelogio } from "@/features/calendario/useRelogio";
 import { useTreinosGuardados } from "@/features/calendario/useTreinosGuardados";
 import { useTaticasGuardadas } from "@/features/editor/useTaticasGuardadas";
 import { juntarTaticas } from "@/features/exemplo/juntarTaticas";
-import { treinosNoAparelho } from "@/infraestrutura/aparelho/treinos";
+import { mudarTreino } from "@/infraestrutura/aparelho/treinos";
 
 export default function RotaDeEditarTreino() {
   const { id, etapa } = useLocalSearchParams<{ id: string; etapa?: string }>();
-  const { leitura, tentarDeNovo } = useTreinosGuardados();
+  const { leitura, tentarDeNovo } = useTreinosGuardados({ emEdicao: true });
   const taticas = juntarTaticas(useTaticasGuardadas().leitura);
   const agora = useRelogio();
   return (
@@ -32,7 +33,9 @@ export default function RotaDeEditarTreino() {
             treinos={treinos}
             taticas={taticas!}
             volta={{ para: `/treinos/${id}`, nome: "Voltar para o treino" }}
-            aoSalvar={treinosNoAparelho.guardar}
+            aoSalvar={(editado) =>
+              mudarTreino(editado, (guardado) => manterCancelamento(editado, guardado))
+            }
             aoConcluir={() => router.dismissTo(`/treinos/${id}`)}
           />
         </>

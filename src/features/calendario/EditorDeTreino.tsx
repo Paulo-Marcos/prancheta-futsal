@@ -2,9 +2,10 @@ import { useRef, useState, type ComponentRef } from "react";
 import type { TextInput } from "react-native";
 import { JanelasDaGravacao } from "@/compartilhado/gravacao/JanelasDaGravacao";
 import { useGravacao, type Resultado } from "@/compartilhado/gravacao/useGravacao";
+import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import type { Dia } from "@/dominio/treino/dia";
-import { colocarTaticas } from "@/dominio/treino/roteiro";
+import { colocarTaticas, type Escolha } from "@/dominio/treino/roteiro";
 import {
   acharFaltas,
   arrematarTreino,
@@ -45,21 +46,44 @@ export function EditorDeTreino(props: Props) {
   const [folha, setFolha] = useState<Folha>(null);
   const [conferido, setConferido] = useState(false);
   const [recuou, setRecuou] = useState(false);
+  /** As táticas marcadas e ainda não colocadas: também se perdem ao sair. */
+  const [marcadas, setMarcadas] = useState<Escolha[]>([]);
+  const { marcarMudanca, ehEco } = useEcoDoToque();
   const campoDoFoco = useRef<ComponentRef<typeof TextInput>>(null);
   const campoDoLocal = useRef<ComponentRef<typeof TextInput>>(null);
 
-  const mudou = mudouTreino(original, treino);
-  const gravacao = useGravacao({ valor: treino, mudou, gravar, aoConcluir, recuar: recuo() });
+  const mudou = mudouTreino(original, treino) || marcadas.length > 0;
+  const recuar = recuo();
+  const gravacao = useGravacao({ valor: treino, mudou, gravar, aoConcluir, recuar });
 
-  /** O que a seta do topo e o voltar do aparelho fecham antes de sair do editor. */
+  /** O que o voltar do aparelho e a seta das etapas de dentro fecham antes de sair do editor. */
   function recuo(): (() => void) | undefined {
-    if (folha !== null) return () => setFolha(null);
+    if (folha !== null) return () => mudarFolha(null);
+    if (etapa === "taticas" && marcadas.length > 0) return () => setFolha("marcadas");
     if (etapa === "taticas") return () => setEtapa("roteiro");
     if (etapa === etapaInicial || etapa === "dados") return undefined;
     return () => {
       setRecuou(true);
       setEtapa("dados");
     };
+  }
+
+  /** Fechar uma folha descobre os botões que ela cobria: o segundo toque de um toque duplo não vale. */
+  function mudarFolha(nova: Folha) {
+    if (nova === null) marcarMudanca();
+    else if (ehEco()) return;
+    setFolha(nova);
+  }
+
+  /** Volta ao roteiro com o que foi marcado, ou sem nada. */
+  function encerrarEscolha(colocadas: readonly Escolha[]) {
+    marcarMudanca();
+    if (colocadas.length > 0) {
+      setTreino({ ...treino, roteiro: colocarTaticas(treino.roteiro, colocadas) });
+    }
+    setMarcadas([]);
+    setFolha(null);
+    setEtapa("roteiro");
   }
 
   async function gravar(): Promise<Resultado> {
@@ -78,6 +102,12 @@ export function EditorDeTreino(props: Props) {
     return false;
   }
 
+  /** Dentro do editor, a seta volta uma etapa sem passar pelo endereço, que é o mesmo em todas. */
+  const voltarPara = (etapaAnterior: string): Volta => ({
+    nome: `Voltar para ${etapaAnterior}`,
+    aoTocar: () => recuar?.(),
+  });
+
   return (
     <>
       {etapa === "dados" && (
@@ -92,21 +122,21 @@ export function EditorDeTreino(props: Props) {
           volta={volta}
           comFoco={recuou}
           folha={folha}
-          aoAbrirFolha={setFolha}
+          aoMudarFolha={mudarFolha}
           aoMudar={setTreino}
           aoSalvar={gravacao.concluir}
-          aoSeguir={() => conferir() && setEtapa("roteiro")}
+          aoSeguir={() => !ehEco() && conferir() && setEtapa("roteiro")}
         />
       )}
       {etapa === "roteiro" && (
         <EtapaDoRoteiro
           treino={treino}
           taticas={taticas}
-          volta={etapaInicial === "roteiro" ? volta : { ...volta, nome: "Voltar para os dados" }}
+          volta={etapaInicial === "roteiro" ? volta : voltarPara("os dados")}
           folha={folha}
-          aoAbrirFolha={setFolha}
+          aoMudarFolha={mudarFolha}
           aoMudar={setTreino}
-          aoEscolherTaticas={() => setEtapa("taticas")}
+          aoEscolherTaticas={() => !ehEco() && setEtapa("taticas")}
           aoSalvar={gravacao.concluir}
         />
       )}
@@ -114,11 +144,12 @@ export function EditorDeTreino(props: Props) {
         <EtapaDasTaticas
           taticas={taticas}
           roteiro={treino.roteiro}
-          volta={{ ...volta, nome: "Voltar para o roteiro" }}
-          aoColocar={(escolhas) => {
-            setTreino({ ...treino, roteiro: colocarTaticas(treino.roteiro, escolhas) });
-            setEtapa("roteiro");
-          }}
+          escolhas={marcadas}
+          aoMarcar={setMarcadas}
+          volta={voltarPara("o roteiro")}
+          perguntando={folha === "marcadas"}
+          aoFicar={() => setFolha(null)}
+          aoEncerrar={encerrarEscolha}
         />
       )}
       <JanelasDaGravacao

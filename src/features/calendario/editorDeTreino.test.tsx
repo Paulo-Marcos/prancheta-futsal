@@ -1,17 +1,19 @@
-import { fireEvent, render, screen, userEvent } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { act, fireEvent, render, screen, userEvent } from "@testing-library/react-native";
+import { StyleSheet, View } from "react-native";
 import { mostrarQuemTemFoco } from "@/compartilhado/controles/mostrarQuemTemFoco";
 import type { Treino } from "@/dominio/treino/treino";
 import { criarTreino } from "@/dominio/treino/treino";
 import {
   botao,
   escrever,
+  focados,
   rotas,
   saida,
   TATICAS,
   teclar,
   tentarSair,
   tocar,
+  tocarNoEco,
   TREINO,
 } from "./calendarioDeTeste";
 import { EditorDeTreino } from "./EditorDeTreino";
@@ -88,17 +90,53 @@ describe("marcar um treino", () => {
     await tocar("Montar o roteiro");
     expect(screen.getByText("Diga o foco do treino.")).toBeOnTheScreen();
     expect(screen.getByText("Diga onde vai ser.")).toBeOnTheScreen();
+    expect(focados().at(-1)).toMatch(/^Foco do treino/);
     await escrever(/^Foco do treino/, "Físico");
     expect(screen.queryByText("Diga o foco do treino.")).toBeNull();
+    await tocar("Montar o roteiro");
+    expect(focados().at(-1)).toMatch(/^Local/);
+  });
+
+  it("o segundo toque de Pronto não vai para o roteiro", async () => {
+    await abrir({ treino: TREINO });
+    await tocar(/^Começa/);
+    await tocar("Pronto");
+    await tocarNoEco("Montar o roteiro");
+    expect(screen.queryByTestId("lista-do-roteiro")).toBeNull();
+    await tocar("Montar o roteiro");
+    expect(screen.getByTestId("lista-do-roteiro")).toBeOnTheScreen();
+  });
+
+  it("a hora abre com o foco na escolhida, e as setas andam pela grade", async () => {
+    await abrir();
+    const focos = jest.mocked(View.prototype.focus);
+    await tocar(/^Começa/);
+    const hora = (name: string) => screen.getByRole("radio", { name });
+    expect(focos).toHaveBeenCalledTimes(1);
+    expect((focos.mock.contexts[0] as unknown as { props: object }).props).toMatchObject({
+      role: "radio",
+      accessibilityState: { checked: true },
+    });
+    await teclar(hora("20h"), "ArrowUp");
+    expect(hora("14h")).toBeChecked();
+    await teclar(hora("14h"), "ArrowRight");
+    expect(hora("15h")).toBeChecked();
+    await teclar(hora("15h"), "ArrowDown");
+    await teclar(hora("21h"), "ArrowDown");
+    expect(hora("3h")).toBeChecked();
+    await teclar(hora("00"), "ArrowDown");
+    expect(hora("15")).toBeChecked();
   });
 
   it("troca o dia pelo calendário, que mostra os já marcados", async () => {
     await abrir();
     await tocar("Dia: Quarta, 23 de dezembro. Trocar");
+    // "Mostrado abaixo" é só da tela de Treinos: na folha não há nada abaixo.
+    expect(botao("Quarta, 23 de dezembro de 2026, escolhido")).toBeOnTheScreen();
     expect(botao(/^Terça, 22 de dezembro.*treino: Bola parada$/)).toBeOnTheScreen();
     await tocar("Próximo mês");
     await tocar(/^Segunda, 4 de janeiro/);
-    expect(botao("Dia: Segunda, 4 de janeiro. Trocar")).toBeOnTheScreen();
+    expect(botao("Dia: Segunda, 4 de janeiro de 2027. Trocar")).toBeOnTheScreen();
   });
 
   it("mudar o começo leva o fim, e avisa quando ele cai no dia seguinte", async () => {
@@ -165,6 +203,24 @@ describe("o roteiro", () => {
     expect(screen.getByText("95 de 90 min · 5 a mais")).toBeOnTheScreen();
   });
 
+  it("os minutos vão de 5 a 180, e param ali", async () => {
+    const [item] = TREINO.roteiro;
+    await screen.unmount();
+    await abrir({
+      treino: { ...TREINO, roteiro: [{ ...item!, minutos: 10 }] },
+      etapaInicial: "roteiro",
+    });
+    await tocar(/^Aquecimento/);
+    await tocar("Menos 5 minutos");
+    await tocar("Menos 5 minutos");
+    expect(screen.getAllByText("5 min").length).toBeGreaterThan(0);
+    expect(botao("Menos 5 minutos")).toBeDisabled();
+    for (let i = 0; i < 36; i++) await tocarNoEco("Mais 5 minutos");
+    expect(screen.getAllByText("180 min").length).toBeGreaterThan(0);
+    expect(botao("Mais 5 minutos")).toBeDisabled();
+    expect(botao("Menos 5 minutos")).toBeEnabled();
+  });
+
   it("sobe, desce e tira pela folha do item", async () => {
     await tocar(/^Roda, Na ala/);
     await tocar("Subir");
@@ -202,6 +258,54 @@ describe("o roteiro", () => {
       await fireEvent(alca, "responderRelease", dedo(180));
       expect(ordem()).toEqual(["Roda", "Aquecimento", "Canto"]);
       expect(screen.getByTestId("lista-do-roteiro").props.scrollEnabled).toBe(true);
+    });
+
+    describe("num gesto rápido, em que a tela não se redesenha entre um evento e outro", () => {
+      const conferirSolta = () => {
+        for (const id of ["item-1", "item-2", "item-3"]) expect(y(id)).toEqual([{ translateY: 0 }]);
+        expect(screen.getByTestId("lista-do-roteiro").props.scrollEnabled).toBe(true);
+      };
+
+      it("mover e soltar juntos põe a linha onde o dedo soltou", async () => {
+        const { props } = botao("Mover Aquecimento");
+        await act(() => {
+          props.onResponderGrant(dedo(100));
+          props.onResponderMove(dedo(236));
+          props.onResponderRelease(dedo(236));
+        });
+        expect(ordem()).toEqual(["Roda", "Canto", "Aquecimento"]);
+        conferirSolta();
+      });
+
+      it("vale o último lugar do dedo, não o último desenhado", async () => {
+        const alca = botao("Mover Aquecimento");
+        await fireEvent(alca, "responderGrant", dedo(100));
+        await fireEvent(alca, "responderMove", dedo(170));
+        const { props } = botao("Mover Aquecimento");
+        await act(() => {
+          props.onResponderMove(dedo(236));
+          props.onResponderRelease(dedo(236));
+        });
+        expect(ordem()).toEqual(["Roda", "Canto", "Aquecimento"]);
+        conferirSolta();
+      });
+
+      it("cancelado logo depois de mover, volta e solta a lista", async () => {
+        const { props } = botao("Mover Aquecimento");
+        await act(() => {
+          props.onResponderGrant(dedo(100));
+          props.onResponderMove(dedo(236));
+          props.onResponderTerminate(dedo(236));
+        });
+        expect(ordem()).toEqual(["Aquecimento", "Roda", "Canto"]);
+        conferirSolta();
+      });
+    });
+
+    it("a alça não cede o gesto, nem deixa o navegador rolar com ele", () => {
+      const { props } = botao("Mover Aquecimento");
+      expect(StyleSheet.flatten(props.style)).toMatchObject({ touchAction: "none" });
+      expect(props.onResponderTerminationRequest()).toBe(false);
     });
 
     it("longe demais para na ponta, e um segundo dedo não puxa a linha", async () => {
@@ -286,6 +390,54 @@ describe("sair", () => {
     expect(screen.getByDisplayValue("Outro")).toBeOnTheScreen();
   });
 
+  it("a seta das etapas de dentro volta uma etapa, mesmo sem tela atrás", async () => {
+    rotas.temTelaAtras = false;
+    await abrir({ treino: TREINO });
+    await tocar("Montar o roteiro");
+    await tocar("Colocar tática");
+    await tocar("Voltar para o roteiro");
+    expect(screen.getByTestId("lista-do-roteiro")).toBeOnTheScreen();
+    await tocar("Voltar para os dados");
+    expect(screen.getByTestId("dados-do-treino")).toBeOnTheScreen();
+    expect(rotas.navegar).not.toHaveBeenCalled();
+    rotas.temTelaAtras = true;
+  });
+
+  describe("com táticas marcadas e não colocadas", () => {
+    beforeEach(async () => {
+      await abrir({ treino: TREINO, etapaInicial: "roteiro" });
+      await tocar("Colocar tática");
+      await escolher("checkbox", /^Na ala/);
+      expect(saida.segura).toBe(true);
+    });
+
+    it.each<[string, () => Promise<unknown>]>([
+      ["a seta", () => tocar("Voltar para o roteiro")],
+      ["o voltar do aparelho", tentarSair],
+    ])("%s pergunta antes de perdê-las", async (_, voltar) => {
+      await voltar();
+      expect(screen.getByText("Voltar sem colocar a tática?")).toBeOnTheScreen();
+      expect(screen.getByText("1 variante marcada ainda não entrou no roteiro.")).toBeOnTheScreen();
+      await tocar("Continuar escolhendo");
+      expect(screen.getByRole("checkbox", { name: /^Na ala/ })).toBeChecked();
+    });
+
+    it("dali mesmo as coloca", async () => {
+      await tocar("Voltar para o roteiro");
+      await userEvent.setup().press(screen.getAllByText("Colocar 1 no roteiro").at(-1)!);
+      expect(ordem()).toEqual(["Aquecimento", "Roda", "Canto", "Roda"]);
+    });
+
+    it("ou volta sem elas, e então não há o que salvar", async () => {
+      await tocar("Voltar para o roteiro");
+      await tocar("Voltar sem colocar");
+      expect(ordem()).toEqual(["Aquecimento", "Roda", "Canto"]);
+      expect(saida.segura).toBe(false);
+      await tocar("Colocar tática");
+      expect(screen.getByRole("checkbox", { name: /^Na ala/ })).not.toBeChecked();
+    });
+  });
+
   it("voltar com uma folha aberta fecha só a folha", async () => {
     await abrir({ treino: TREINO, etapaInicial: "roteiro" });
     expect(saida.segura).toBe(false);
@@ -305,10 +457,7 @@ describe("sair", () => {
     expect(screen.getByText("Não foi possível salvar")).toBeOnTheScreen();
     expect(aoConcluir).not.toHaveBeenCalled();
     aoSalvar.mockResolvedValue(true);
-    // A janela ignora o segundo toque de um toque duplo.
-    const agora = jest.spyOn(Date, "now").mockReturnValue(Date.now() + 1000);
     await tocar("Tentar de novo");
     expect(aoConcluir).toHaveBeenCalled();
-    agora.mockRestore();
   });
 });

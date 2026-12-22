@@ -26,7 +26,7 @@ type Props = {
   taticas: readonly Tatica[];
   volta: Volta;
   folha: Folha;
-  aoAbrirFolha: (folha: Folha) => void;
+  aoMudarFolha: (folha: Folha) => void;
   aoMudar: (treino: Treino) => void;
   aoEscolherTaticas: () => void;
   aoSalvar: () => void;
@@ -34,7 +34,7 @@ type Props = {
 
 export function EtapaDoRoteiro(props: Props) {
   const { treino, taticas, volta, aoMudar, aoEscolherTaticas, aoSalvar } = props;
-  const { folha, aoAbrirFolha: setFolha } = props;
+  const { folha, aoMudarFolha: setFolha } = props;
   const { roteiro } = treino;
   const [arrastando, setArrastando] = useState(false);
   const [movido, setMovido] = useState<string | null>(null);

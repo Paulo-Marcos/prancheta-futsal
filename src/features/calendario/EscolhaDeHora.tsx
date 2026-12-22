@@ -28,6 +28,7 @@ export function EscolhaDeHora({ titulo, apoio, hora, aoEscolher, aoFechar }: Pro
         nome="Hora"
         valores={HORAS}
         escolhido={horas}
+        comFoco
         nomear={(valor) => `${valor}h`}
         aoEscolher={(valor) => aoEscolher(montarHora(valor, minutos))}
       />
@@ -49,11 +50,15 @@ type GradeProps = {
   escolhido: number;
   nomear: (valor: number) => string;
   aoEscolher: (valor: number) => void;
+  /** Abre com o foco na escolhida. */
+  comFoco?: boolean;
 };
 
-function Grade({ nome, valores, escolhido, nomear, aoEscolher }: GradeProps) {
-  const opcao = useOpcoesPorTeclado({ valores, escolhido, aoEscolher });
+function Grade(props: GradeProps) {
+  const { nome, valores, escolhido, nomear, aoEscolher, comFoco = false } = props;
   const linhas = Array.from({ length: Math.ceil(valores.length / POR_LINHA) }, (_, i) => i);
+  const porLinha = linhas.length > 1 ? POR_LINHA : 1;
+  const opcao = useOpcoesPorTeclado({ valores, escolhido, aoEscolher, porLinha, comFoco });
   return (
     <View role="radiogroup" aria-label={nome} style={estilos.grade}>
       <Texto tamanho={14} peso={700} cor={cores.suave}>

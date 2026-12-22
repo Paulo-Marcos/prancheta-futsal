@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import { Icone } from "@/compartilhado/controles/Icone";
+import { pararNaPonta } from "@/compartilhado/controles/pararNaPonta";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { cores, raios } from "@/compartilhado/tema/tema";
 import { MINUTOS } from "@/dominio/treino/roteiro";
@@ -35,11 +36,10 @@ type TeclaProps = { sinal: "mais" | "menos"; nome: string; noLimite: boolean; ao
 function Tecla({ sinal, nome, noLimite, aoTocar }: TeclaProps) {
   return (
     <Pressable
+      {...pararNaPonta(noLimite, aoTocar)}
       role="button"
       aria-label={nome}
-      disabled={noLimite}
-      onPress={aoTocar}
-      style={({ pressed }) => [estilos.tecla, pressed && estilos.pressionada]}
+      style={({ pressed }) => [estilos.tecla, pressed && !noLimite && estilos.pressionada]}
     >
       <Icone nome={sinal} cor={noLimite ? cores.contorno : cores.azul} />
     </Pressable>

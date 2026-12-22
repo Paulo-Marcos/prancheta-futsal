@@ -4,6 +4,7 @@ import type { Volta } from "@/compartilhado/controles/Topo";
 import { alternarComEspaco } from "@/compartilhado/controles/alternarComEspaco";
 import { Aviso } from "@/compartilhado/controles/Aviso";
 import { Botao } from "@/compartilhado/controles/Botao";
+import { Gaveta } from "@/compartilhado/controles/Gaveta";
 import { Icone } from "@/compartilhado/controles/Icone";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { useFocoAoAbrir } from "@/compartilhado/controles/useFocoAoAbrir";
@@ -18,19 +19,29 @@ import { Quadro } from "./Quadro";
 type Props = {
   taticas: readonly Tatica[];
   roteiro: readonly Item[];
+  escolhas: readonly Escolha[];
+  aoMarcar: (escolhas: Escolha[]) => void;
   volta: Volta;
-  aoColocar: (escolhas: Escolha[]) => void;
+  /** A pessoa quis voltar com táticas marcadas. */
+  perguntando: boolean;
+  aoFicar: () => void;
+  /** Volta ao roteiro com estas. */
+  aoEncerrar: (colocadas: readonly Escolha[]) => void;
 };
 
 /** Marca variantes de quantas táticas quiser. Entram na ordem em que foram marcadas. */
-export function EtapaDasTaticas({ taticas, roteiro, volta, aoColocar }: Props) {
+export function EtapaDasTaticas(props: Props) {
+  const { taticas, roteiro, escolhas, aoMarcar, volta, perguntando, aoFicar, aoEncerrar } = props;
   const [busca, setBusca] = useState("");
-  const [escolhas, setEscolhas] = useState<Escolha[]>([]);
+  const colocar = {
+    nome: `Colocar ${escolhas.length} no roteiro`,
+    aoTocar: () => aoEncerrar(escolhas),
+  };
   const achadas = filtrarTaticas(taticas, { busca, tipo: null });
 
   function alternar(escolha: Escolha) {
     const semEla = escolhas.filter((esta) => !ehAMesma(esta, escolha));
-    setEscolhas(semEla.length < escolhas.length ? semEla : [...escolhas, escolha]);
+    aoMarcar(semEla.length < escolhas.length ? semEla : [...escolhas, escolha]);
   }
 
   return (
@@ -40,9 +51,7 @@ export function EtapaDasTaticas({ taticas, roteiro, volta, aoColocar }: Props) {
       comBarra
       rodape={
         escolhas.length > 0 ? (
-          <Botao
-            aoTocar={() => aoColocar(escolhas)}
-          >{`Colocar ${escolhas.length} no roteiro`}</Botao>
+          <Botao aoTocar={colocar.aoTocar}>{colocar.nome}</Botao>
         ) : (
           <View style={estilos.semEscolha}>
             <Texto cor={cores.suave}>Marque as variantes que entram no treino.</Texto>
@@ -100,6 +109,27 @@ export function EtapaDasTaticas({ taticas, roteiro, volta, aoColocar }: Props) {
           )}
         </View>
       </ScrollView>
+      {perguntando && (
+        <Gaveta
+          titulo={`Voltar sem colocar ${escolhas.length === 1 ? "a tática" : "as táticas"}?`}
+          apoio={
+            escolhas.length === 1
+              ? "1 variante marcada ainda não entrou no roteiro."
+              : `${escolhas.length} variantes marcadas ainda não entraram no roteiro.`
+          }
+          aoFechar={aoFicar}
+        >
+          <View style={estilos.pilha}>
+            <Botao aoTocar={colocar.aoTocar}>{colocar.nome}</Botao>
+            <Botao tipo="secundario" aoTocar={aoFicar}>
+              Continuar escolhendo
+            </Botao>
+            <Botao tipo="perigo" aoTocar={() => aoEncerrar([])}>
+              Voltar sem colocar
+            </Botao>
+          </View>
+        </Gaveta>
+      )}
     </Quadro>
   );
 }
@@ -221,5 +251,6 @@ const estilos = StyleSheet.create({
     justifyContent: "center",
   },
   caixaMarcada: { backgroundColor: cores.azul, borderColor: cores.azul },
+  pilha: { gap: 10 },
   semEscolha: { minHeight: alturas.botao, alignItems: "center", justifyContent: "center" },
 });

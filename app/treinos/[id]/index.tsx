@@ -10,9 +10,12 @@ import { useTaticasGuardadas } from "@/features/editor/useTaticasGuardadas";
 import { juntarTaticas } from "@/features/exemplo/juntarTaticas";
 import { sortearId } from "@/infraestrutura/aparelho/registros";
 
+/** A cópia que o último "Copiar" abriu. Fica fora da tela porque quem a lê é a tela seguinte. */
+let ultimaCopia: string | null = null;
+
 export default function RotaDoTreino() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { leitura, guardar, tentarDeNovo } = useTreinosGuardados();
+  const { leitura, guardar, mudar, tentarDeNovo } = useTreinosGuardados();
   const taticas = juntarTaticas(useTaticasGuardadas().leitura);
   const agora = useRelogio();
   const enderecar = ({ tatica, variante }: Achada): Href => ({
@@ -36,16 +39,20 @@ export default function RotaDoTreino() {
             hoje={agora!.dia}
             treinos={treinos}
             taticas={taticas!}
+            recemCopiado={id === ultimaCopia}
             enderecar={enderecar}
             aoAbrirTatica={(achada) => router.push(enderecar(achada))}
             aoEditar={(etapa) =>
               router.push({ pathname: "/treinos/[id]/editar", params: { id, etapa } })
             }
-            aoGuardar={guardar}
+            aoMudar={(mudanca) => mudar(treino, mudanca)}
             aoCopiar={async (dia) => {
               const copia = copiarTreino(treino, { id: sortearId(), dia });
               const guardou = await guardar(copia);
-              if (guardou) router.push(`/treinos/${copia.id}`);
+              if (guardou) {
+                ultimaCopia = copia.id;
+                router.push(`/treinos/${copia.id}`);
+              }
               return guardou;
             }}
           />

@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { Gaveta } from "@/compartilhado/controles/Gaveta";
 import { Texto } from "@/compartilhado/controles/Texto";
+import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
 import { cores } from "@/compartilhado/tema/tema";
 import { mesDe, nomearData, type Dia } from "@/dominio/treino/dia";
 import type { Treino } from "@/dominio/treino/treino";
@@ -25,6 +26,7 @@ export function EscolhaDeDia({ dia, hoje, treinos, aoEscolher, aoFechar }: Props
         aoTrocarMes={setMes}
         hoje={hoje}
         marcado={dia}
+        dizerMarcado="escolhido"
         treinos={treinos}
         aoTocar={aoEscolher}
       />
@@ -42,13 +44,16 @@ export function CopiaParaOutroDia({ dia, hoje, treinos, aoCopiar, aoFechar }: Co
   const [mes, setMes] = useState(mesDe(dia));
   const [escolhido, setEscolhido] = useState<Dia | null>(null);
   const [falhou, setFalhou] = useState(false);
-  const [copiando, setCopiando] = useState(false);
+  const copiando = useRef(false);
+  // "Cancelar" nasce onde estava o "Copiar para outro dia" do treino cancelado.
+  const { ehEco } = useEcoDoToque(true);
 
   async function copiar(para: Dia) {
-    if (copiando) return;
-    setCopiando(true);
+    // Num toque duplo, o segundo chega antes de a tela se redesenhar.
+    if (copiando.current) return;
+    copiando.current = true;
     setFalhou(!(await aoCopiar(para)));
-    setCopiando(false);
+    copiando.current = false;
   }
 
   return (
@@ -58,6 +63,7 @@ export function CopiaParaOutroDia({ dia, hoje, treinos, aoCopiar, aoFechar }: Co
         aoTrocarMes={setMes}
         hoje={hoje}
         marcado={escolhido}
+        dizerMarcado="escolhido"
         treinos={treinos}
         aoTocar={setEscolhido}
       />
@@ -66,9 +72,9 @@ export function CopiaParaOutroDia({ dia, hoje, treinos, aoCopiar, aoFechar }: Co
       {escolhido ? (
         <Botao
           aoTocar={() => void copiar(escolhido)}
-        >{`Copiar para ${nomearData(escolhido)}`}</Botao>
+        >{`Copiar para ${nomearData(escolhido, hoje)}`}</Botao>
       ) : (
-        <Botao tipo="secundario" aoTocar={aoFechar}>
+        <Botao tipo="secundario" aoTocar={() => !ehEco() && aoFechar()}>
           Cancelar
         </Botao>
       )}

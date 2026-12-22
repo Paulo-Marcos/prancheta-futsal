@@ -66,6 +66,8 @@ function Agenda({ guardados, agora, aoMarcar }: AgendaProps) {
   const [mes, setMes] = useState(mesDe(agora.dia));
   const [tocado, setTocado] = useState<Dia | null>(null);
   const proximos = acharProximos(treinos, agora);
+  // Um que não abriu pode ser o próximo: com ele no aparelho, a tela não diz que não há nenhum.
+  const haFechados = guardados.danificados.length + guardados.futuros.length > 0;
   const listados = tocado ? acharDoDia(treinos, tocado) : proximos;
 
   function trocarMes(novo: string) {
@@ -81,13 +83,18 @@ function Agenda({ guardados, agora, aoMarcar }: AgendaProps) {
           aoTrocarMes={trocarMes}
           hoje={agora.dia}
           marcado={tocado ?? proximos[0]?.dia ?? null}
+          dizerMarcado="mostrado abaixo"
           treinos={treinos}
           aoTocar={setTocado}
         />
       </View>
       <View style={estilos.titulos} aria-live="polite">
         <Texto role="heading" aria-level={2} tamanho={17} peso={800} style={estilos.titulo}>
-          {tocado ? nomearDia(tocado) : proximos.length > 0 ? "Próximos" : SEM_NENHUM.titulo}
+          {tocado
+            ? nomearDia(tocado, agora.dia)
+            : proximos.length > 0 || haFechados
+              ? "Próximos"
+              : SEM_NENHUM.titulo}
         </Texto>
         {tocado !== null && (
           <Pressable role="button" onPress={() => setTocado(null)} style={estilos.proximos}>
@@ -113,7 +120,7 @@ function Agenda({ guardados, agora, aoMarcar }: AgendaProps) {
             texto={SEM_NENHUM.texto}
             acao={
               <Botao aoTocar={() => aoMarcar()}>
-                {treinos.length === 0 ? "Marcar o primeiro treino" : "Marcar treino"}
+                {treinos.length === 0 && !haFechados ? "Marcar o primeiro treino" : "Marcar treino"}
               </Botao>
             }
           />

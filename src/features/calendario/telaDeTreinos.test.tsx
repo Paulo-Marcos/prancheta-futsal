@@ -2,7 +2,7 @@ import { render, screen, userEvent, within } from "@testing-library/react-native
 import { StyleSheet } from "react-native";
 import type { Agora } from "@/dominio/treino/agenda";
 import { cancelarTreino, type Treino } from "@/dominio/treino/treino";
-import { botao, rotas, teclar, tocar, TREINO } from "./calendarioDeTeste";
+import { botao, focados, rotas, teclar, tocar, TREINO } from "./calendarioDeTeste";
 import { TelaDeTreinos } from "./TelaDeTreinos";
 import type { Leitura } from "./useTreinosGuardados";
 
@@ -166,6 +166,13 @@ describe("pelo teclado", () => {
     expect(noTab()).toEqual(["Segunda, 4 de janeiro de 2027"]);
   });
 
+  it("o foco segue as setas, também para o outro mês", async () => {
+    jest.clearAllMocks();
+    await teclar(dia("Segunda, 21 de dezembro"), "ArrowRight");
+    await teclar(dia("Terça, 22 de dezembro"), "PageDown");
+    expect(focados()).toEqual(["Terça, 22 de dezembro de 2026", "Sexta, 22 de janeiro de 2027"]);
+  });
+
   it("andar não escolhe, e outras teclas seguem para o navegador", async () => {
     await teclar(dia("Segunda, 21 de dezembro"), "ArrowRight");
     expect(screen.queryByText("Nenhum treino neste dia.")).toBeNull();
@@ -180,6 +187,15 @@ describe("a leitura do aparelho", () => {
     expect(screen.queryByText("Nenhum treino marcado")).toBeNull();
     await tocar("Tentar de novo");
     expect(aoTentar).toHaveBeenCalled();
+  });
+
+  it("só com treinos que não abriram, não diz que não há nenhum", async () => {
+    await abrir({ bons: [], danificados: ["a"], futuros: [] });
+    expect(screen.queryByText("Nenhum treino marcado")).toBeNull();
+    expect(screen.getByText("Próximos")).toBeOnTheScreen();
+    expect(screen.getByText("1 treino não abriu")).toBeOnTheScreen();
+    expect(botao("Marcar treino")).toBeOnTheScreen();
+    expect(screen.queryByText("Marcar o primeiro treino")).toBeNull();
   });
 
   it("avisa dos que não abriram, sem esconder os outros", async () => {

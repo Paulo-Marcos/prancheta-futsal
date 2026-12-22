@@ -1,4 +1,4 @@
-import { Link, router, usePreventRemove, type Href } from "expo-router";
+import { Link, type Href } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Aviso } from "@/compartilhado/controles/Aviso";
@@ -6,6 +6,8 @@ import { Botao } from "@/compartilhado/controles/Botao";
 import { Gaveta, LinhaDaGaveta } from "@/compartilhado/controles/Gaveta";
 import { Icone, type NomeDeIcone } from "@/compartilhado/controles/Icone";
 import { Texto } from "@/compartilhado/controles/Texto";
+import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
+import { useVoltarFecha } from "@/compartilhado/gravacao/useVoltarFecha";
 import { Miniatura } from "@/compartilhado/quadra/Miniatura";
 import { alturas, cores, raios } from "@/compartilhado/tema/tema";
 import type { Tatica } from "@/dominio/tatica/tatica";
@@ -32,32 +34,44 @@ type Props = {
   /** Todos os marcados, para a escolha do dia da cópia. */
   treinos: readonly Treino[];
   taticas: readonly Tatica[];
+  /** Abriu agora, pelo toque que copiou outro treino. */
+  recemCopiado?: boolean;
   /** O endereço de uma tática na variante certa. */
   enderecar: (achada: Achada) => Href;
   aoAbrirTatica: (achada: Achada) => void;
   aoEditar: (etapa: "dados" | "roteiro") => void;
-  /** Diz se guardou. */
-  aoGuardar: (treino: Treino) => Promise<boolean>;
+  /** Aplica a mudança ao treino que está guardado agora. Diz se guardou. */
+  aoMudar: (mudar: (guardado: Treino) => Treino) => Promise<boolean>;
   /** Diz se guardou. */
   aoCopiar: (dia: Dia) => Promise<boolean>;
 };
 
 export function TelaDoTreino(props: Props) {
-  const { treino, hoje, treinos, taticas, enderecar } = props;
-  const { aoAbrirTatica, aoEditar, aoGuardar, aoCopiar } = props;
+  const { treino, hoje, treinos, taticas, recemCopiado = false, enderecar } = props;
+  const { aoAbrirTatica, aoEditar, aoMudar, aoCopiar } = props;
   const [folha, setFolha] = useState<"opcoes" | "copia" | null>(null);
   const [falhou, setFalhou] = useState(false);
   const { roteiro, cancelado } = treino;
   const primeira = acharPrimeiraTatica(roteiro, taticas);
-  const fechar = () => setFolha(null);
-  // Como na tática: voltar, no navegador, fecha primeiro o que está por cima.
-  usePreventRemove(folha !== null && router.canGoBack(), fechar);
+  // O botão que copia fica onde a tela da cópia põe os dela, e fechar uma folha descobre os do pé.
+  const { marcarMudanca, ehEco } = useEcoDoToque(recemCopiado);
+  useVoltarFecha(folha !== null, fechar);
 
-  async function guardar(novo: Treino) {
-    const guardou = await aoGuardar(novo);
+  function fechar() {
+    marcarMudanca();
+    setFolha(null);
+  }
+
+  async function mudar(mudanca: (guardado: Treino) => Treino) {
+    const guardou = await aoMudar(mudanca);
     setFalhou(!guardou);
     if (guardou) fechar();
   }
+
+  /** O segundo toque de um toque duplo cairia num botão que a pessoa nem viu. */
+  const semEco = (agir: () => void) => () => {
+    if (!ehEco()) agir();
+  };
 
   function abrirFolha(nova: typeof folha) {
     setFalhou(false);
@@ -66,7 +80,7 @@ export function TelaDoTreino(props: Props) {
 
   return (
     <Quadro
-      titulo={nomearDia(treino.dia)}
+      titulo={nomearDia(treino.dia, hoje)}
       volta={VOLTA_AOS_TREINOS}
       acao={
         <Pressable
@@ -82,15 +96,17 @@ export function TelaDoTreino(props: Props) {
         cancelado ? (
           <>
             {falhou && folha === null && <NaoGuardou />}
-            <Botao aoTocar={() => abrirFolha("copia")}>Copiar para outro dia</Botao>
-            <Botao tipo="secundario" aoTocar={() => void guardar(reativarTreino(treino))}>
+            <Botao aoTocar={semEco(() => abrirFolha("copia"))}>Copiar para outro dia</Botao>
+            <Botao tipo="secundario" aoTocar={semEco(() => void mudar(reativarTreino))}>
               Reativar treino
             </Botao>
           </>
         ) : roteiro.length === 0 ? (
-          <Botao aoTocar={() => aoEditar("roteiro")}>Montar o roteiro</Botao>
+          <Botao aoTocar={semEco(() => aoEditar("roteiro"))}>Montar o roteiro</Botao>
         ) : (
-          primeira && <Botao aoTocar={() => aoAbrirTatica(primeira)}>Estudar antes do treino</Botao>
+          primeira && (
+            <Botao aoTocar={semEco(() => aoAbrirTatica(primeira))}>Estudar antes do treino</Botao>
+          )
         )
       }
     >
@@ -118,12 +134,13 @@ export function TelaDoTreino(props: Props) {
               key={item.id}
               item={descrito}
               para={descrito.achada && enderecar(descrito.achada)}
+              ehEco={ehEco}
             />
           );
         })}
       </ScrollView>
       {folha === "opcoes" && (
-        <Gaveta titulo={treino.foco} apoio={nomearDia(treino.dia)} aoFechar={fechar}>
+        <Gaveta titulo={treino.foco} apoio={nomearDia(treino.dia, hoje)} aoFechar={fechar}>
           <View>
             <LinhaDaGaveta
               icone="lapis"
@@ -144,7 +161,7 @@ export function TelaDoTreino(props: Props) {
                 icone="fechar"
                 nome="Cancelar treino"
                 apoio="Ele continua no calendário como cancelado"
-                aoTocar={() => void guardar(cancelarTreino(treino))}
+                aoTocar={() => void mudar(cancelarTreino)}
                 perigo
               />
             )}
@@ -172,8 +189,17 @@ export function TelaDoTreino(props: Props) {
   );
 }
 
-/** Na mesma faixa marinho do topo: o que é, para quê, quando e onde. */
+/** Até aqui, duas linhas bastam em qualquer celular. */
+const OBJETIVO_CURTO = 60;
+
+/**
+ * Na mesma faixa marinho do topo: o que é, para quê, quando e onde. O foco e o objetivo compridos
+ * param em duas linhas, para o roteiro caber. Tocar no objetivo mostra os dois inteiros, e o leitor de
+ * tela sempre os lê inteiros.
+ */
 function Resumo({ treino }: { treino: Treino }) {
+  const [inteiro, setInteiro] = useState(false);
+  const linhas = inteiro ? undefined : 2;
   const { foco, objetivo, comeca, termina, local, cancelado } = treino;
   const seguinte = terminaNoDiaSeguinte(treino) ? " do dia seguinte" : "";
   return (
@@ -185,13 +211,29 @@ function Resumo({ treino }: { treino: Treino }) {
           tamanho={24}
           peso={800}
           cor={cores.cartao}
+          numberOfLines={linhas}
           style={estilos.foco}
         >
           {foco}
         </Texto>
         {cancelado && <SeloDeCancelado />}
       </View>
-      {objetivo && <Texto cor={cores.suaveNoMarinho}>{objetivo}</Texto>}
+      {objetivo && objetivo.length <= OBJETIVO_CURTO && (
+        <Texto cor={cores.suaveNoMarinho}>{objetivo}</Texto>
+      )}
+      {objetivo && objetivo.length > OBJETIVO_CURTO && (
+        <Pressable
+          role="button"
+          aria-label={`Objetivo: ${objetivo}`}
+          aria-expanded={inteiro}
+          onPress={() => setInteiro(!inteiro)}
+          style={estilos.objetivo}
+        >
+          <Texto cor={cores.suaveNoMarinho} numberOfLines={linhas}>
+            {objetivo}
+          </Texto>
+        </Pressable>
+      )}
       <View style={estilos.detalhes}>
         <Detalhe
           icone="relogio"
@@ -214,8 +256,10 @@ function Detalhe({ icone, texto }: { icone: NomeDeIcone; texto: string }) {
   );
 }
 
+type LinhaProps = { item: ItemDescrito; para: Href | null; ehEco: () => boolean };
+
 /** Tática que abre é um link. Atividade e tática que sumiu só se leem. */
-function LinhaDoRoteiro({ item: descrito, para }: { item: ItemDescrito; para: Href | null }) {
+function LinhaDoRoteiro({ item: descrito, para, ehEco }: LinhaProps) {
   const { item, nome, apoio, achada, indisponivel } = descrito;
   const conteudo = (
     <>
@@ -237,7 +281,7 @@ function LinhaDoRoteiro({ item: descrito, para }: { item: ItemDescrito; para: Hr
   );
   if (para === null) return <View style={estilos.item}>{conteudo}</View>;
   return (
-    <Link href={para} asChild>
+    <Link href={para} onPress={(evento) => ehEco() && evento.preventDefault()} asChild>
       <Pressable style={estilos.item}>{conteudo}</Pressable>
     </Link>
   );
@@ -259,6 +303,7 @@ const estilos = StyleSheet.create({
   },
   nome: { flexDirection: "row", alignItems: "center", gap: 10 },
   foco: { flexShrink: 1, letterSpacing: -0.4 },
+  objetivo: { minHeight: alturas.toque, justifyContent: "center" },
   detalhes: { flexDirection: "row", flexWrap: "wrap", columnGap: 18, rowGap: 4, paddingTop: 2 },
   detalhe: { flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "100%" },
   textoDoDetalhe: { flexShrink: 1 },
@@ -280,7 +325,7 @@ const estilos = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: cores.linha,
   },
-  minutos: { width: 54 },
+  minutos: { minWidth: 62 },
   textos: { flex: 1 },
   nomeDoItem: { lineHeight: 20 },
   miniatura: { width: 48, height: 46, borderRadius: 10, overflow: "hidden" },

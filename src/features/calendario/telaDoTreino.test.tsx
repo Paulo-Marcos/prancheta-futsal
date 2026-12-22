@@ -1,6 +1,16 @@
-import { render, screen, userEvent } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, userEvent } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import { cancelarTreino, type Treino } from "@/dominio/treino/treino";
-import { rotas, saida, TATICAS, tentarSair, tocar, TREINO } from "./calendarioDeTeste";
+import {
+  botao,
+  rotas,
+  saida,
+  TATICAS,
+  tentarSair,
+  tocar,
+  tocarNoEco,
+  TREINO,
+} from "./calendarioDeTeste";
 import { TelaDoTreino } from "./TelaDoTreino";
 import { TreinoGuardado } from "./TreinoGuardado";
 import type { Leitura } from "./useTreinosGuardados";
@@ -14,26 +24,27 @@ jest.mock("react-native-safe-area-context", () => ({
 
 const aoAbrirTatica = jest.fn();
 const aoEditar = jest.fn();
-const aoGuardar = jest.fn<Promise<boolean>, [Treino]>();
+const aoMudar = jest.fn<Promise<boolean>, [(guardado: Treino) => Treino]>();
 const aoCopiar = jest.fn<Promise<boolean>, [string]>();
-const abrir = (treino: Treino, taticas = TATICAS) =>
-  render(
-    <TelaDoTreino
-      treino={treino}
-      hoje="2026-12-21"
-      treinos={[treino]}
-      taticas={taticas}
-      enderecar={({ tatica, variante }) => `/tatica/${tatica.id}?variante=${variante.id}`}
-      aoAbrirTatica={aoAbrirTatica}
-      aoEditar={aoEditar}
-      aoGuardar={aoGuardar}
-      aoCopiar={aoCopiar}
-    />,
-  );
+const tela = (treino: Treino, taticas = TATICAS, recemCopiado = false) => (
+  <TelaDoTreino
+    recemCopiado={recemCopiado}
+    treino={treino}
+    hoje="2026-12-21"
+    treinos={[treino]}
+    taticas={taticas}
+    enderecar={({ tatica, variante }) => `/tatica/${tatica.id}?variante=${variante.id}`}
+    aoAbrirTatica={aoAbrirTatica}
+    aoEditar={aoEditar}
+    aoMudar={aoMudar}
+    aoCopiar={aoCopiar}
+  />
+);
+const abrir = (treino: Treino, taticas = TATICAS) => render(tela(treino, taticas));
 
 beforeEach(() => {
   jest.clearAllMocks();
-  aoGuardar.mockResolvedValue(true);
+  aoMudar.mockResolvedValue(true);
   aoCopiar.mockResolvedValue(true);
 });
 
@@ -87,6 +98,39 @@ describe("o treino", () => {
   });
 });
 
+describe("textos compridos", () => {
+  const OBJETIVO = "Sair do bloqueio na hora certa, sem adiantar a corrida. ".repeat(2).trim();
+  const linhas = (texto: string) => screen.getByText(texto).props.numberOfLines;
+
+  it("foco e objetivo param em duas linhas, e tocar mostra os dois inteiros", async () => {
+    await abrir({ ...TREINO, objetivo: OBJETIVO });
+    expect([linhas("Bola parada"), linhas(OBJETIVO)]).toEqual([2, 2]);
+    // O leitor de tela lê o objetivo inteiro, aberto ou não.
+    const objetivo = botao(`Objetivo: ${OBJETIVO}`);
+    expect(objetivo).toBeCollapsed();
+    await tocar(`Objetivo: ${OBJETIVO}`);
+    expect([linhas("Bola parada"), linhas(OBJETIVO)]).toEqual([undefined, undefined]);
+    expect(botao(`Objetivo: ${OBJETIVO}`)).toBeExpanded();
+  });
+
+  it("objetivo curto não vira botão", async () => {
+    await abrir({ ...TREINO, objetivo: "Sair do bloqueio" });
+    expect(screen.queryByRole("button", { name: /^Objetivo/ })).toBeNull();
+  });
+
+  it("três algarismos de minutos cabem na coluna, que cresce se precisar", async () => {
+    await abrir({ ...TREINO, roteiro: [{ ...TREINO.roteiro[0]!, minutos: 180 }] });
+    const { width, minWidth } = StyleSheet.flatten(screen.getByText("180 min").props.style);
+    expect(width).toBeUndefined();
+    expect(minWidth).toBe(62);
+  });
+});
+
+it("diz o ano quando o treino não é deste", async () => {
+  await abrir({ ...TREINO, dia: "2027-01-05" });
+  expect(screen.getByText("Terça, 5 de janeiro de 2027")).toBeOnTheScreen();
+});
+
 describe("as opções", () => {
   it("editar abre os dados", async () => {
     await abrir(TREINO);
@@ -120,20 +164,20 @@ describe("as opções", () => {
     await abrir(TREINO);
     await tocar("Opções do treino");
     await tocar(/^Cancelar treino/);
-    expect(aoGuardar).toHaveBeenCalledWith({ ...TREINO, cancelado: true });
+    expect(aoMudar.mock.lastCall![0](TREINO)).toEqual({ ...TREINO, cancelado: true });
   });
 
   it("cancelado diz que está, e reativar o devolve como era", async () => {
     await abrir(cancelarTreino(TREINO));
     expect(screen.getByText("Cancelado")).toBeOnTheScreen();
     await tocar("Reativar treino");
-    expect(aoGuardar).toHaveBeenCalledWith(TREINO);
+    expect(aoMudar.mock.lastCall![0](cancelarTreino(TREINO))).toEqual(TREINO);
     await tocar("Opções do treino");
     expect(screen.queryByRole("button", { name: /^Cancelar treino/ })).toBeNull();
   });
 
   it("avisa quando o aparelho não guarda o cancelamento nem a cópia", async () => {
-    aoGuardar.mockResolvedValue(false);
+    aoMudar.mockResolvedValue(false);
     aoCopiar.mockResolvedValue(false);
     await abrir(TREINO);
     await tocar("Opções do treino");
@@ -144,6 +188,77 @@ describe("as opções", () => {
     await tocar(/^Terça, 29 de dezembro/);
     await tocar("Copiar para 29 de dezembro");
     expect(screen.getByRole("alert")).toHaveTextContent(/não guardou/);
+  });
+
+  it("avisa também quando o aparelho não guarda a reativação", async () => {
+    aoMudar.mockResolvedValue(false);
+    await abrir(cancelarTreino(TREINO));
+    await tocar("Reativar treino");
+    expect(screen.getByRole("alert")).toHaveTextContent(/não guardou/);
+    expect(screen.getByText("Cancelado")).toBeOnTheScreen();
+  });
+
+  it("o dia da cópia se diz escolhido: nada aparece abaixo dele", async () => {
+    await abrir(TREINO);
+    await tocar("Opções do treino");
+    await tocar(/^Copiar para outro dia/);
+    await tocar(/^Terça, 29 de dezembro/);
+    expect(botao("Terça, 29 de dezembro de 2026, escolhido")).toBeOnTheScreen();
+  });
+});
+
+describe("num toque duplo, o segundo não aciona o que apareceu embaixo dele", () => {
+  const abrirCom = async (treino: Treino) => {
+    const { rerender } = await abrir(treino);
+    return (novo: Treino) => rerender(tela(novo));
+  };
+
+  it("abrir a cópia não estuda", async () => {
+    await render(tela(TREINO, TATICAS, true));
+    await tocarNoEco("Estudar antes do treino");
+    await fireEvent.press(screen.getByText("Tática · Na ala"));
+    expect(aoAbrirTatica).not.toHaveBeenCalled();
+    expect(rotas.navegar).not.toHaveBeenCalled();
+  });
+
+  it("cancelar não abre a tática, nem reativa", async () => {
+    const redesenhar = await abrirCom(TREINO);
+    await tocar("Opções do treino");
+    await tocar(/^Cancelar treino/);
+    await redesenhar(cancelarTreino(TREINO));
+    await fireEvent.press(screen.getByText("Tática · Na ala"));
+    await tocarNoEco("Reativar treino");
+    await tocarNoEco("Copiar para outro dia");
+    expect(rotas.navegar).not.toHaveBeenCalled();
+    expect(aoMudar).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("O roteiro, a hora e o local vão junto.")).toBeNull();
+  });
+
+  it("reativar não estuda", async () => {
+    const redesenhar = await abrirCom(cancelarTreino(TREINO));
+    await tocar("Reativar treino");
+    await redesenhar(TREINO);
+    await tocarNoEco("Estudar antes do treino");
+    expect(aoAbrirTatica).not.toHaveBeenCalled();
+  });
+
+  it("copiar copia uma vez só, e abrir a folha não a fecha", async () => {
+    let guardar = (_: boolean) => {};
+    aoCopiar.mockReturnValue(new Promise((resolver) => (guardar = resolver)));
+    await abrir(cancelarTreino(TREINO));
+    await tocar("Copiar para outro dia");
+    await tocarNoEco("Cancelar");
+    await tocar(/^Terça, 29 de dezembro/);
+    const copiar = botao("Copiar para 29 de dezembro");
+    await act(() => {
+      copiar.props.onClick({});
+      copiar.props.onClick({});
+    });
+    await tocarNoEco("Copiar para 29 de dezembro");
+    expect(aoCopiar).toHaveBeenCalledTimes(1);
+    await act(async () => guardar(true));
+    await tocarNoEco("Reativar treino");
+    expect(aoMudar).not.toHaveBeenCalled();
   });
 });
 

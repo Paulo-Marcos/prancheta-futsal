@@ -35,7 +35,7 @@ type Props = {
   /** Voltou do roteiro: quem está no teclado continua de onde saiu. */
   comFoco: boolean;
   folha: Folha;
-  aoAbrirFolha: (folha: Folha) => void;
+  aoMudarFolha: (folha: Folha) => void;
   aoMudar: (treino: Treino) => void;
   aoSalvar: () => void;
   aoSeguir: () => void;
@@ -43,7 +43,7 @@ type Props = {
 
 export function EtapaDosDados(props: Props) {
   const { treino, novo, hoje, treinos, faltas, campoDoFoco, campoDoLocal, volta, comFoco } = props;
-  const { folha, aoAbrirFolha: setFolha, aoMudar, aoSalvar, aoSeguir } = props;
+  const { folha, aoMudarFolha: setFolha, aoMudar, aoSalvar, aoSeguir } = props;
   const fechar = () => setFolha(null);
   const viraODia = terminaNoDiaSeguinte(treino);
 
@@ -74,7 +74,7 @@ export function EtapaDosDados(props: Props) {
         />
         <CampoQueAbre
           rotulo="Dia"
-          valor={nomearDia(treino.dia)}
+          valor={nomearDia(treino.dia, hoje)}
           icone="calendario"
           aoTocar={() => setFolha("dia")}
         />
