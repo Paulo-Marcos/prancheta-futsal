@@ -1,0 +1,36 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import type { Marcas } from "@/dominio/tatica/lista";
+import { guardarOuFalhar } from "./memoria";
+import { acharChaves } from "./registros";
+
+/**
+ * Uma chave por marca, fora da tática: a chave existir é a marca. Assim a de exemplo também se marca,
+ * o formato da tática não muda e marcar uma nunca regrava outra (ADR 0006).
+ */
+const PREFIXOS = { estudo: "prancheta:estudo:" } as const;
+export type Marca = keyof typeof PREFIXOS;
+
+export const marcasNoAparelho = {
+  /** Falha quando não dá para ler nada, para ninguém confundir com "nenhuma". */
+  async ler(): Promise<Marcas> {
+    return { estudadas: await lerIds("estudo") };
+  },
+
+  /** Diz se guardou. Só falha quando falta espaço, para a tela poder dizer isso. */
+  async marcar(marca: Marca, idDaTatica: string, ligar: boolean): Promise<boolean> {
+    const chave = PREFIXOS[marca] + idDaTatica;
+    // O valor é a hora. Quem lê só olha se a chave existe.
+    if (ligar) return guardarOuFalhar(chave, new Date().toISOString());
+    try {
+      await AsyncStorage.removeItem(chave);
+      return true;
+    } catch {
+      return false;
+    }
+  },
+};
+
+async function lerIds(marca: Marca): Promise<ReadonlySet<string>> {
+  const prefixo = PREFIXOS[marca];
+  return new Set((await acharChaves(prefixo)).map((chave) => chave.slice(prefixo.length)));
+}

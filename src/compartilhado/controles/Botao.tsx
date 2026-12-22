@@ -8,12 +8,17 @@ import { useFocoAoAbrir } from "./useFocoAoAbrir";
 type Props = {
   children: string;
   aoTocar: () => void;
-  /** Uma ação principal por tela. "perigo" é a que perde trabalho; "texto", a que menos pesa. */
+  /**
+   * Uma ação principal por tela. "perigo" é a que perde trabalho; "texto", a que menos pesa; "feito",
+   * a que já valeu.
+   */
   tipo?: keyof typeof COR_DO_TEXTO;
   /** À esquerda do nome. */
   icone?: NomeDeIcone;
   /** Seta à direita do nome, para quem leva adiante. */
   comSeta?: boolean;
+  /** Presente no botão que liga e desliga: o leitor de tela ouve se está ligado. */
+  ligado?: boolean;
   /** Nasce em foco, para quem vem pelo teclado. */
   comFoco?: boolean;
   /** Para a tela levar o foco até aqui depois. */
@@ -26,6 +31,7 @@ const COR_DO_TEXTO = {
   secundario: cores.azul,
   perigo: cores.erro,
   texto: cores.azul,
+  feito: cores.ok,
 } as const;
 
 export function Botao(props: Props) {
@@ -35,6 +41,7 @@ export function Botao(props: Props) {
     tipo = "principal",
     icone,
     comSeta,
+    ligado,
     comFoco = false,
     ref,
     style,
@@ -46,6 +53,7 @@ export function Botao(props: Props) {
     <Pressable
       ref={botao}
       role="button"
+      {...(ligado !== undefined && dizerLigado(ligado))}
       onPress={aoTocar}
       style={({ pressed }) => [
         estilos.botao,
@@ -54,7 +62,14 @@ export function Botao(props: Props) {
         style,
       ]}
     >
-      {icone && <Icone nome={icone} cor={COR_DO_TEXTO[tipo]} tamanho={20} />}
+      {icone && (
+        <Icone
+          nome={icone}
+          cor={COR_DO_TEXTO[tipo]}
+          tamanho={20}
+          espessura={tipo === "feito" ? 3 : undefined}
+        />
+      )}
       <Texto tamanho={16} peso={700} cor={COR_DO_TEXTO[tipo]} numberOfLines={1}>
         {children}
       </Texto>
@@ -62,6 +77,10 @@ export function Botao(props: Props) {
     </Pressable>
   );
 }
+
+/** `aria-pressed` só existe na web, e os tipos do React Native não o conhecem. */
+const dizerLigado = (ligado: boolean) =>
+  ({ accessibilityState: { selected: ligado }, "aria-pressed": ligado }) as object;
 
 type BotaoDeIconeProps = {
   icone: NomeDeIcone;
@@ -105,6 +124,7 @@ const estilos = StyleSheet.create({
   secundario: { backgroundColor: cores.cartao, borderWidth: 1.5, borderColor: cores.linha },
   perigo: { backgroundColor: "transparent" },
   texto: { minHeight: alturas.toque, backgroundColor: "transparent" },
+  feito: { backgroundColor: cores.okFundo },
   quadrado: { width: alturas.botao, height: alturas.botao, paddingHorizontal: 0 },
   pressionado: { opacity: 0.8 },
 });

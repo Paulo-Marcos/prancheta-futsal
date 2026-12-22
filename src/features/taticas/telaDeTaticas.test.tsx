@@ -18,7 +18,7 @@ const user = userEvent.setup();
 const tocar = (name: string) => user.press(screen.getByRole("button", { name }));
 const opcao = (name: string | RegExp) => screen.getByRole("radio", { name });
 async function mostrar(tipo: RegExp) {
-  await tocar("Filtrar por tipo");
+  await tocar("Filtrar");
   await esperarOPainelOuvir();
   await user.press(opcao(tipo));
 }
@@ -68,15 +68,21 @@ it("explica o tipo sem nenhuma tática", async () => {
 });
 
 it("o painel só traz os tipos que têm tática, com quantas são", async () => {
-  await tocar("Filtrar por tipo");
+  await tocar("Filtrar");
   await esperarOPainelOuvir();
   const nomes = screen.getAllByRole("radio").map(({ props }) => props.accessibilityLabel);
-  expect(nomes).toEqual(["Todas, 2 táticas", "Rotação, 1 tática", "Movimentação, 1 tática"]);
+  expect(nomes).toEqual([
+    "Todas, 2 táticas",
+    "Falta estudar, 2 táticas",
+    "Já estudei, 0 táticas",
+    "Rotação, 1 tática",
+    "Movimentação, 1 tática",
+  ]);
 });
 
 it("a contagem segue o que está escrito na busca", async () => {
   await user.type(screen.getByLabelText("Buscar tática"), "oito");
-  await tocar("Filtrar por tipo");
+  await tocar("Filtrar");
   await esperarOPainelOuvir();
   expect(opcao("Todas, 1 tática")).toBeOnTheScreen();
   expect(opcao("Movimentação, 0 táticas")).toBeOnTheScreen();
@@ -85,9 +91,9 @@ it("a contagem segue o que está escrito na busca", async () => {
 it("com filtro ligado, o botão diz qual é e muda de cor", async () => {
   const cor = (name: string) =>
     StyleSheet.flatten(screen.getByRole("button", { name }).props.style).backgroundColor;
-  const desligado = cor("Filtrar por tipo");
+  const desligado = cor("Filtrar");
   await mostrar(/^Rotação/);
-  expect(cor("Filtrar por tipo. Mostrando Rotação")).not.toBe(desligado);
+  expect(cor("Filtrar. Mostrando Rotação")).not.toBe(desligado);
   // Escolher vale na hora, com o painel aberto.
   expect(opcao(/^Rotação/)).toBeChecked();
 });

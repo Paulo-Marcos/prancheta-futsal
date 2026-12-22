@@ -3,6 +3,8 @@ import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { LinhaDaGaveta } from "@/compartilhado/controles/Gaveta";
 import { Icone, type NomeDeIcone } from "@/compartilhado/controles/Icone";
+import { Interruptor } from "@/compartilhado/controles/Interruptor";
+import { NaoGuardou } from "@/compartilhado/controles/NaoGuardou";
 import { PainelLateral, PUXAVEL } from "@/compartilhado/controles/PainelLateral";
 import { Letra, SeletorDePosicao } from "@/compartilhado/controles/SeletorDePosicao";
 import { Texto } from "@/compartilhado/controles/Texto";
@@ -12,6 +14,7 @@ import {
   type usePainelLateral,
 } from "@/compartilhado/controles/usePainelLateral";
 import { cores } from "@/compartilhado/tema/tema";
+import { tentarGuardar } from "@/compartilhado/tentarGuardar";
 import { NOME_DA_POSICAO, type Posicao, type Variante } from "@/dominio/jogada/jogada";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { FolhaDeCompartilhar } from "./compartilhar/FolhaDeCompartilhar";
@@ -28,8 +31,17 @@ export type PropsDasOpcoes = {
   /** A pessoa criou esta tática e pode mudá-la. As de exemplo só se copiam. */
   editavel: boolean;
   origem?: Origem;
+  /** Ausente na que chegou por link: só se marca a que está na lista. */
+  estudo?: Estudo;
   /** Presente na que chegou por link: antes de ser da pessoa, só se guarda. */
   guardar?: { aoTocar: () => void; comoCopia: boolean };
+};
+
+/** O "Já estudei" desta tática, que vale para todas as variantes dela. */
+export type Estudo = {
+  marcado: boolean;
+  /** Diz se guardou. */
+  aoMarcar: (marcado: boolean) => Promise<boolean>;
 };
 
 type Props = PropsDasOpcoes & {
@@ -94,14 +106,14 @@ export function Opcoes({ aoSair, ...props }: Props) {
   );
 }
 
-type AcoesProps = Pick<PropsDasOpcoes, "tatica" | "editavel" | "origem" | "guardar"> & {
+type AcoesProps = Pick<PropsDasOpcoes, "tatica" | "editavel" | "origem" | "estudo" | "guardar"> & {
   /** Fecha o painel, porque a ação leva a outro lugar. */
   aoSair: () => void;
   aoCompartilhar: () => void;
 };
 
 function Acoes(props: AcoesProps) {
-  const { tatica, editavel, origem, guardar, aoSair, aoCompartilhar } = props;
+  const { tatica, editavel, origem, estudo, guardar, aoSair, aoCompartilhar } = props;
   const sairPara = (acao: () => void) => () => {
     aoSair();
     acao();
@@ -121,6 +133,7 @@ function Acoes(props: AcoesProps) {
   }
   return (
     <View style={estilos.acoes}>
+      {estudo && <ChaveDoEstudo {...estudo} />}
       <View testID="acoes-da-tatica" style={estilos.grade}>
         <Acao icone="compartilhar" nome="Compartilhar" aoTocar={sairPara(aoCompartilhar)} />
         {editavel ? (
@@ -147,6 +160,17 @@ function Acoes(props: AcoesProps) {
           />
         )}
       </View>
+    </View>
+  );
+}
+
+function ChaveDoEstudo({ marcado, aoMarcar }: Estudo) {
+  const [falha, setFalha] = useState<string | null>(null);
+  const trocar = async () => setFalha(await tentarGuardar(() => aoMarcar(!marcado)));
+  return (
+    <View>
+      <Interruptor nome="Já estudei" ligado={marcado} aoTocar={() => void trocar()} />
+      <NaoGuardou falha={falha} />
     </View>
   );
 }

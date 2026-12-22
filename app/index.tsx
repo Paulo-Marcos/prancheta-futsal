@@ -7,7 +7,7 @@ import { ConviteDeInstalar } from "@/features/instalar/ConviteDeInstalar";
 import { TelaDeTaticas } from "@/features/taticas/TelaDeTaticas";
 
 export default function Inicio() {
-  const { leitura, tentarDeNovo } = useTaticasGuardadas();
+  const { leitura, marcas, tentarDeNovo } = useTaticasGuardadas();
   const proprias = typeof leitura === "string" ? [] : leitura.taticas;
   return (
     <>
@@ -17,6 +17,7 @@ export default function Inicio() {
       <ComAbas aberta="taticas">
         <TelaDeTaticas
           taticas={[...proprias, ...TATICAS_DE_EXEMPLO]}
+          marcas={marcas}
           convite={
             <>
               <AvisoDeLeitura leitura={leitura} aoTentar={tentarDeNovo} />

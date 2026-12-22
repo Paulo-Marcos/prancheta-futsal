@@ -10,7 +10,7 @@ export default function RotaDosDetalhes() {
   const { id, variante, treino } = useLocalSearchParams<{ id: string } & Origem>();
   const daTatica = enderecarTatica(id, { variante, treino });
   return (
-    <TaticaPropria id={id} senao={<TelaNaoEncontrada />}>
+    <TaticaPropria id={id} emEdicao senao={<TelaNaoEncontrada />}>
       {(tatica, { grupos, criarTipo }) => (
         <>
           <Head>

@@ -101,6 +101,27 @@ pede menos movimento.
 Por 0,4 s depois do toque que abre, o painel não ouve outro: o segundo de um toque duplo cairia numa opção que a
 pessoa nem viu. Arrastar para fechar vale desde o começo, e quem abriu puxando pode tocar logo.
 
+As ações de Opções são botões com ícone e nome, dois por linha, sem explicação. Em tela com menos de 640 px de
+altura útil o painel aperta os espaços: duas variantes, com a descrição em duas linhas, cabem em 360 × 560.
+
+## Já estudei
+
+A marca é da tática inteira e só deste aparelho ([ADR 0006](adr/0006-marcas-fora-da-tatica.md)). Liga e desliga na
+chave de Opções e no fim de Treinar, no botão ao lado de "Treinar de novo", que fica verde com ✓. A recebida por
+link só tem a marca depois de guardada.
+
+- **A lista** diz "✓ Já estudei" no cartão. O painel "Mostrar" é uma escolha só, com quantas são: a situação ou um
+  tipo, nunca os dois. Com filtro ligado, a etiqueta embaixo da busca diz o que está na lista, e tocar nela volta a
+  todas sem perder a palavra buscada.
+- **Se o aparelho não grava**, a marca não muda na tela e o aviso aparece ali mesmo; no resultado, no lugar do
+  conselho, para a quadra não pular.
+
+| Tela          | Desenho                                                                     |
+| ------------- | --------------------------------------------------------------------------- |
+| Opções        | CurtoOpcoes (exemplo), OpcoesMinha (da pessoa), OpcoesPequeno (360 × 560)   |
+| Resultado     | CurtoResultado, ResultadoEstudada                                           |
+| Lista, filtro | CurtoLista, CurtoFiltro, ListaFalta, ListaEstudouTudo, ListaNenhumaEstudada |
+
 ## Editor
 
 A peça escolhida tem anel branco tracejado; amarelo continua sendo só "você", e no editor ninguém é você. A
@@ -118,7 +139,7 @@ A orientação que não cabe ali fica nas opções do passo. Cada ida à folha d
 | Copiar tática      | `/criar/copiar`                     | EditorCopiar                                                                                                                                  |
 | Quadra de uma nova | `/criar/quadra`                     | EditorInicio, EditorSemPeca, Editor, EditorBola, EditorTeclado, EditorPasso; na inteira, EditorInteira, EditorInteiraPeca, EditorInteiraTexto |
 | Editar e detalhes  | `/tatica/<id>/editar`, `…/detalhes` | EditorVariante, EditorVariantes, EditorSair, EditorNaoSalvou, EditorDetalhes                                                                  |
-| Ações de editar    | no painel Opções de `/tatica/<id>`  | CurtoOpcoes; na de exemplo, só "Editar uma cópia"                                                                                             |
+| Ações de editar    | no painel Opções de `/tatica/<id>`  | OpcoesMinha; na de exemplo, "Editar cópia"                                                                                                    |
 
 O editor abre na variante que estava na tela, e concluir volta para ela; a cópia de uma tática de exemplo também.
 Se a variante do endereço não existe mais, vale a principal.

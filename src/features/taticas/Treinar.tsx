@@ -11,11 +11,12 @@ import type { Marca } from "@/compartilhado/quadra/MarcaDoToque";
 import type { MedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { Quadra } from "@/compartilhado/quadra/Quadra";
 import { alturas, cores } from "@/compartilhado/tema/tema";
+import { tentarGuardar } from "@/compartilhado/tentarGuardar";
 import { NOME_DA_POSICAO, type Desenho, type Posicao } from "@/dominio/jogada/jogada";
 import { quadroApos } from "@/dominio/jogada/quadro";
 import { conferirToque, type Resposta } from "@/dominio/jogada/treinarPosicao";
 import type { Ponto } from "@/dominio/quadra/medidas";
-import { Opcoes, type PropsDasOpcoes } from "./Opcoes";
+import { Opcoes, type Estudo, type PropsDasOpcoes } from "./Opcoes";
 import { PassosRespondidos, TituloDoResultado } from "./Resultado";
 import { Selo } from "./Selo";
 import { SemPassos } from "./SemPassos";
@@ -37,12 +38,13 @@ type Tentativa = { toque: Ponto; semToque: boolean; resposta: Resposta };
 
 /** O atleta diz para onde vai antes de ver: lembrar fixa mais do que assistir. */
 export function Treinar({ medida, folga, comFoco, aoRever, ...opcoes }: Props) {
-  const { posicao } = opcoes;
+  const { posicao, estudo } = opcoes;
   const { desenho } = opcoes.variante;
   const total = desenho.passos.length;
   const [respostas, setRespostas] = useState<boolean[]>([]);
   const [tentativa, setTentativa] = useState<Tentativa | null>(null);
   const [mirando, setMirando] = useState(false);
+  const [falhaAoMarcar, setFalhaAoMarcar] = useState<string | null>(null);
   // Quem responde pelo teclado leva o foco junto: da quadra para Continuar e de volta.
   const { peloTeclado, largarTeclado, ouvir } = usePeloTeclado(comFoco);
   const { passo, tempo, irPara, deslizarAte, mostrarPasso } = useReproducao(total);
@@ -79,6 +81,13 @@ export function Treinar({ medida, folga, comFoco, aoRever, ...opcoes }: Props) {
   function esquecerRespostas() {
     setTentativa(null);
     setRespostas([]);
+    setFalhaAoMarcar(null);
+  }
+
+  async function marcarEstudo({ marcado, aoMarcar }: Estudo) {
+    if (ehEco()) return;
+    marcarMudanca();
+    setFalhaAoMarcar(await tentarGuardar(() => aoMarcar(!marcado)));
   }
 
   function recomecar() {
@@ -151,7 +160,7 @@ export function Treinar({ medida, folga, comFoco, aoRever, ...opcoes }: Props) {
           ) : (
             <View aria-live="polite" style={estilos.fala}>
               {acabou ? (
-                <TituloDoResultado respostas={respostas} />
+                <TituloDoResultado respostas={respostas} falha={falhaAoMarcar} />
               ) : tentativa ? (
                 <View style={estilos.resposta}>
                   <Selo resposta={tentativa.resposta} />
@@ -197,7 +206,26 @@ export function Treinar({ medida, folga, comFoco, aoRever, ...opcoes }: Props) {
                 aoRever={(escolhido) => !ehEco() && aoRever(escolhido, peloTeclado)}
                 comFoco={peloTeclado}
               />
-              <Botao aoTocar={recomecar}>Treinar de novo</Botao>
+              <View style={estilos.botoes}>
+                <Botao
+                  tipo={estudo && "secundario"}
+                  aoTocar={recomecar}
+                  style={[estilos.botao, estilos.justo]}
+                >
+                  Treinar de novo
+                </Botao>
+                {estudo && (
+                  <Botao
+                    tipo={estudo.marcado ? "feito" : "principal"}
+                    icone={estudo.marcado ? "certo" : undefined}
+                    ligado={estudo.marcado}
+                    aoTocar={() => void marcarEstudo(estudo)}
+                    style={[estilos.botao, estilos.justo]}
+                  >
+                    Já estudei
+                  </Botao>
+                )}
+              </View>
             </>
           )
         )}
@@ -252,4 +280,5 @@ const estilos = StyleSheet.create({
   apoio: { marginTop: 2 },
   botoes: { flexDirection: "row", gap: 10 },
   botao: { flex: 1 },
+  justo: { paddingHorizontal: 8 },
 });

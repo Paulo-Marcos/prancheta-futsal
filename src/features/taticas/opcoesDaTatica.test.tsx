@@ -32,7 +32,7 @@ it("a lista leva a Criar tática pelo mais", async () => {
 it("o filtro traz os tipos que a pessoa criou", async () => {
   const propria: Tatica = { ...TATICA, id: "ca", nome: "Três contra dois", tipo: "Quadrante" };
   await render(<TelaDeTaticas taticas={[TATICA, propria]} />);
-  await tocar("Filtrar por tipo");
+  await tocar("Filtrar");
   await esperarOPainelOuvir();
   await pessoa.press(screen.getByRole("radio", { name: "Quadrante, 1 tática" }));
   expect(screen.getByText("Três contra dois")).toBeOnTheScreen();

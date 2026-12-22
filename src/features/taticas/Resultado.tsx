@@ -1,23 +1,31 @@
 import { useRef, type ComponentRef } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Icone } from "@/compartilhado/controles/Icone";
+import { NaoGuardou } from "@/compartilhado/controles/NaoGuardou";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { useFocoAoAbrir } from "@/compartilhado/controles/useFocoAoAbrir";
 import { alturas, cores } from "@/compartilhado/tema/tema";
 import { conselhoDoResultado } from "./fraseDaResposta";
 
 type Props = { respostas: readonly boolean[] };
+type TituloProps = Props & {
+  /** Por que a marca não ficou, no lugar do conselho: o painel não cresce. */
+  falha: string | null;
+};
 
-export function TituloDoResultado({ respostas }: Props) {
+export function TituloDoResultado({ respostas, falha }: TituloProps) {
   const acertos = respostas.filter(Boolean).length;
   return (
     <View style={estilos.fala}>
       <Texto role="heading" aria-level={2} tamanho={22} peso={800} style={estilos.titulo}>
         {`Você acertou ${acertos} de ${respostas.length}`}
       </Texto>
-      <Texto tamanho={14} cor={cores.suave} style={estilos.conselho}>
-        {conselhoDoResultado(respostas)}
-      </Texto>
+      <NaoGuardou falha={falha} />
+      {falha === null && (
+        <Texto tamanho={14} cor={cores.suave} style={estilos.conselho}>
+          {conselhoDoResultado(respostas)}
+        </Texto>
+      )}
     </View>
   );
 }
