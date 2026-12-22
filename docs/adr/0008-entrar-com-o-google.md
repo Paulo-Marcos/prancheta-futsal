@@ -22,9 +22,10 @@
    site; vai logo para o armazenamento e sai do endereço; só o banco o recebe, no corpo de um POST. É apagado ao
    entrar na equipe ou ao recusar.
 6. **Tudo o que é da conta fica sob `prancheta:equipe:`.** Sair apaga o que tem esse começo, com ou sem internet, e só
-   isso: táticas, treinos e marcas da pessoa ficam. A chave que o Google manda junto não é guardada. Nomes e papéis da
-   equipe não ficam no aparelho. Se é o banco que recusa a sessão, ela sai do mesmo jeito, mas o convite ainda não
-   respondido fica: a pessoa entra de novo e continua dele.
+   isso: táticas, treinos e marcas da pessoa ficam. A chave que o Google manda junto não é guardada. O que fica da
+   equipe, com nomes e papéis, está no [ADR 0009](0009-taticas-da-equipe-no-aparelho.md). Se é o banco que recusa a
+   sessão, ela sai do mesmo jeito, mas ficam o convite ainda não respondido e o que ela mudou e a
+   equipe não viu: a pessoa entra de novo e continua deles.
 7. **Sem foto na tela.** O desenho usa a letra da posição e a inicial. A foto viria do Google a cada abertura, contando
    a ele quem abriu o app, e o app nem a pede ao banco.
 
@@ -32,7 +33,8 @@
 
 - Chave nova da conta precisa do prefixo do item 6, senão sobrevive à saída.
 - Desligada, a equipe não deixa tela de onde sair. Por isso toda abertura sem os dois valores apaga o que tem o prefixo
-  do item 6, depois da primeira tela (`daConta.ts`). Um aparelho que não abrir mais o app continua com a sessão: para
+  do item 6, depois da primeira tela (`lugar.ts`). Antes, o que a pessoa desenhou e a equipe não viu passa para o
+  celular. Um aparelho que não abrir mais o app continua com a sessão: para
   encerrar todas, é no painel do Supabase.
 - Sem internet, a aba Equipe diz isso e deixa tentar de novo: a lista de pessoas não abre guardada.
 - O service worker guarda também o arquivo da equipe, em segundo plano, como o resto do app

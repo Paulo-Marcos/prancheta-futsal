@@ -31,5 +31,5 @@ O banco desta tabela está em [supabase/](../../supabase/README.md) e ainda não
   aparece no roteiro como "Indisponível".
 - No banco, só dono e editor apagam, por `apagar_tatica`, e é ele que confere se a tática está em algum roteiro.
 - Arquivar passa a valer para a equipe toda, e não só para quem arquivou.
-- Quando houver login, cada chave vira uma gravação no banco para quem entrou. O id de exemplo não é de nenhuma
-  equipe: a marca dele só sobe se o exemplo virar tática dela.
+- Na equipe, estudo e arquivada vêm do banco ([ADR 0009](0009-taticas-da-equipe-no-aparelho.md)). As marcas destas
+  chaves continuam valendo só em "Só neste celular", e não sobem.

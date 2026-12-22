@@ -26,7 +26,10 @@ acesso para todos e sem desculpa.
 - Tática se arquiva: sai da lista e da escolha para o roteiro, e continua abrindo pelos treinos. Só se apaga a que
   não está agora no roteiro de nenhum treino, nem cancelado. Tirou do roteiro, pode apagar, mesmo que ela já tenha
   sido treinada.
+- Quem está numa equipe escolhe onde está: na equipe ou em "Só neste celular". Os exemplos ficam só no celular.
+- Levar do celular para a equipe é copiar: a tática daqui fica onde está, e o treino leva junto as que cita.
 - Duas pessoas editando a mesma tática, ou o mesmo treino: quem grava depois é avisado, e nada se perde.
+- Limites de tamanho, com aviso na tela: 20 variantes por tática e 100 itens por treino.
 - Tetos contra abuso, bem acima do uso normal: 10 equipes por dono, 500 táticas e 2000 treinos por equipe.
 - Catálogo de movimentos prontos para copiar e ajustar.
 - Compartilhar por link, sem conta: quem abre vê a tática e pode guardar uma cópia. O que a pessoa já tem nunca muda por causa de um link.
@@ -37,8 +40,8 @@ acesso para todos e sem desculpa.
 - "Eu sou": o atleta escolhe a posição e ela fica destacada em toda tática. Fica no aparelho, e não depende da que
   a equipe definiu.
 - Modo Treinar: antes de cada passo, o atleta toca onde deveria ir, vê a distância do combinado e, na hora, o movimento. Peça nunca pula de um lugar a outro.
-- Marca "já estudei", da tática inteira, em Opções ou ao fim de Treinar. Nunca se marca sozinha. Hoje fica só no
-  aparelho; com a equipe, dono e editor a veem.
+- Marca "já estudei", da tática inteira, em Opções ou ao fim de Treinar. Nunca se marca sozinha. Na
+  equipe, dono e editor a veem, e ela pode ser marcada sem internet; em "Só neste celular", ninguém mais vê.
 
 ### Calendário
 
@@ -50,7 +53,8 @@ acesso para todos e sem desculpa.
 
 - Equipe de exemplo completa, aberta antes do login, com o tutorial dentro dela.
 - Página de instalação por link: ícone na tela inicial no iPhone e no Android.
-- O que já foi aberto continua legível sem sinal. Editar exige conexão.
+- O que já foi aberto continua legível sem sinal. Na equipe, a mudança só vale
+  para todos com conexão; sem ela, espera no aparelho de quem mudou.
 
 ## Quem pode o quê
 
