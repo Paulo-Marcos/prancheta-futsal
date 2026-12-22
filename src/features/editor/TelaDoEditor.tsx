@@ -91,6 +91,12 @@ export function TelaDoEditor({ tatica: original, nova, volta, aoSalvar, aoConclu
     agir();
   }
 
+  /** O que se escreve em cada ida à folha é uma mudança só, separada da ida anterior. */
+  function abrirTexto() {
+    edicao.fecharGrupo();
+    setJanela("texto");
+  }
+
   function avancar() {
     const recado = edicao.avancar();
     if (recado) agir(recado);
@@ -171,7 +177,7 @@ export function TelaDoEditor({ tatica: original, nova, volta, aoSalvar, aoConclu
                   botaoCurvar={botaoCurvar}
                   botaoDoTexto={botaoDoTexto}
                   aoMudar={edicao.mudar}
-                  aoAbrirTexto={() => setJanela("texto")}
+                  aoAbrirTexto={abrirTexto}
                 />
                 {modo === "bola" ? (
                   <Botao tipo="secundario" aoTocar={() => agir()}>

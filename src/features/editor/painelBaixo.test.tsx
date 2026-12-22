@@ -122,6 +122,21 @@ it("pelo teclado, fechar a folha devolve o foco ao botão que a abriu", async ()
   expect(quem.props["aria-label"] ?? quem.props.accessibilityLabel).toBe("Texto");
 });
 
+it("cada ida à folha do texto se desfaz sozinha", async () => {
+  await abrirNoPasso();
+  await tocar(TEXTO);
+  await escreverNaFolha("P");
+  await escreverNaFolha("P segura.");
+  await tocar("Pronto");
+  await tocar(`${TEXTO}: P segura.`);
+  await escreverNaFolha("P gira.");
+  await tocar("Pronto");
+  await tocar("Desfazer");
+  expect(botao(`${TEXTO}: P segura.`)).toBeOnTheScreen();
+  await tocar("Desfazer");
+  expect(botao(TEXTO)).toBeOnTheScreen();
+});
+
 it("no início, as duas chaves dividem a linha", async () => {
   await abrir();
   await apertar(chave("Nosso goleiro"));
