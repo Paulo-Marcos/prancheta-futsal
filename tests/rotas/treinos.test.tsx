@@ -53,13 +53,15 @@ const tocarNaSeta = async (nome: string) => {
   await act(() => jest.advanceTimersByTime(1000));
   await fireEvent.press(screen.getAllByLabelText(nome).at(-1)!);
 };
-const voltarADeixarVisivel = async (escutas: jest.SpyInstance) => {
+const escutas = jest.mocked(AppState.addEventListener);
+const voltarADeixarVisivel = async () => {
   await act(async () => {
     for (const [evento, avisar] of escutas.mock.calls) if (evento === "change") avisar("active");
   });
 };
 
 beforeEach(async () => {
+  escutas.mockClear();
   await AsyncStorage.clear();
   await plantar(TREINO);
   await AsyncStorage.setItem("prancheta:tatica:minha", JSON.stringify(MINHA));
@@ -75,6 +77,15 @@ describe("do treino para a tática e de volta", () => {
     expect((await screen.findAllByText("Bola para trás")).length).toBeGreaterThan(0);
     await tocarNaSeta("Voltar para o treino");
     expect(endereco()).toBe("/treinos/t1");
+  });
+
+  it("outra variante no endereço da mesma tática abre nela", async () => {
+    await abrir("/tatica/escanteio-com-bloqueio?variante=bola-para-tras&treino=t1");
+    await tocar(/^Abrir opções/);
+    expect(await screen.findByRole("radio", { name: /^Bola para trás/ })).toBeChecked();
+    await act(() => router.setParams({ variante: "segundo-pau" }));
+    await tocar(/^Abrir opções/);
+    expect(await screen.findByRole("radio", { name: /^Segundo pau/ })).toBeChecked();
   });
 
   it.each([
@@ -215,24 +226,29 @@ describe("com outra aba aberta", () => {
   });
 
   it("relê quando a página volta a ficar visível", async () => {
-    const escutas = jest.spyOn(AppState, "addEventListener");
     await abrir("/treinos/t1");
     await screen.findByText("Bola parada");
     await plantar(DE_LA);
-    await voltarADeixarVisivel(escutas);
+    await voltarADeixarVisivel();
     expect(await screen.findByText("Mudado lá")).toBeOnTheScreen();
-    escutas.mockRestore();
+  });
+
+  it("falhar ao reler não tira da tela o que já se leu", async () => {
+    await abrir("/treinos/t1");
+    await screen.findByText("Bola parada");
+    jest.mocked(AsyncStorage.getAllKeys).mockRejectedValueOnce(new Error("bloqueado"));
+    await voltarADeixarVisivel();
+    expect(screen.queryByText("Seus treinos não abriram")).toBeNull();
+    expect(screen.getByText("Bola parada")).toBeOnTheScreen();
   });
 
   it("mas não troca por baixo o que está sendo editado", async () => {
-    const escutas = jest.spyOn(AppState, "addEventListener");
     await abrir("/treinos/t1/editar");
     await fireEvent.changeText(await screen.findByLabelText("Local"), "Quadra 2");
     // Nem um registro que deixou de abrir tira a pessoa do que ela está fazendo.
     await AsyncStorage.setItem("prancheta:treino:t1", "{");
-    await voltarADeixarVisivel(escutas);
+    await voltarADeixarVisivel();
     expect(screen.getByLabelText("Foco do treino")).toHaveDisplayValue("Bola parada");
     expect(screen.getByLabelText("Local")).toHaveDisplayValue("Quadra 2");
-    escutas.mockRestore();
   });
 });

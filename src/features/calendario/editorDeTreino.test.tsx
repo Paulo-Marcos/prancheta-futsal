@@ -154,6 +154,13 @@ describe("marcar um treino", () => {
     expect(hora("15")).toBeChecked();
   });
 
+  it("na folha do dia, o calendário tem a altura de seis semanas em todo mês", async () => {
+    await abrir();
+    await tocar(/^Dia: /);
+    const { style } = screen.getByTestId("semanas").props;
+    expect(StyleSheet.flatten(style).minHeight).toBe(6 * 44);
+  });
+
   it("troca o dia pelo calendário, que mostra os já marcados", async () => {
     await abrir();
     await tocar("Dia: Quarta, 23 de dezembro. Trocar");
@@ -257,6 +264,15 @@ describe("o roteiro", () => {
     await tocar(/^Aquecimento/);
     await tocar("Mais 5 minutos");
     expect(screen.getAllByText("180 min").length).toBeGreaterThan(0);
+  });
+
+  it("o segundo toque de Pronto não abre o que estava embaixo dele", async () => {
+    await tocar(/^Roda, Na ala/);
+    await tocar("Pronto");
+    await tocarNoEco("Colocar atividade");
+    expect(screen.queryByText("Nova atividade")).toBeNull();
+    await tocarNoEco("Colocar tática");
+    expect(screen.getByTestId("lista-do-roteiro")).toBeOnTheScreen();
   });
 
   it("sobe, desce e tira pela folha do item", async () => {
