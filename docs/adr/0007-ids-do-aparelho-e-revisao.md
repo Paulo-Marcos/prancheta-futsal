@@ -10,9 +10,10 @@ eles sobem, várias pessoas passam a editar a mesma tática, e a rede do ginási
 1. **O id do aparelho é o id no banco**, em texto, e a chave é sempre `(equipe_id, id)`. O da variante e o
    do item (`variante-1`, `item-1`) só são únicos dentro da tática e do treino, e a chave deles leva os três.
 2. **Grava-se o documento inteiro, por função**, com a revisão de onde a edição partiu. Não é a atual?
-   `mudou_no_servidor`, e nada muda. É igual ao que já está lá? Sucesso, sem mexer em nada.
+   `mudou_no_servidor`, e nada muda. É igual ao que já está lá, até na ordem das
+   peças? Sucesso, sem mexer em nada.
 3. **O que não voltaria igual não entra.** Depois de gravar, a função remonta o documento e compara com o que
-   chegou. Um campo que o banco ainda não conhece é recusado, em vez de sumir.
+   chegou. Um campo que o banco ainda não conhece é recusado, em vez de sumir, também dentro do desenho e da capa.
 4. **O aparelho relê a equipe inteira** a cada abertura e guarda a cópia. Não há registro de apagadas.
 
 ## Por quê

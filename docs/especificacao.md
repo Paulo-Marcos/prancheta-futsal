@@ -8,8 +8,9 @@ acesso para todos e sem desculpa.
 ### Equipe e acesso
 
 - Entrar com o Google. Criar equipe; quem cria é o dono.
-- Convidar por link com papel, validade de até 30 dias e revogação. Quem abre o link vê quem chamou e o nome da
-  equipe antes de entrar. Uma pessoa pode estar em várias equipes.
+- Convidar por link com papel, validade de até 30 dias e revogação. Quem abre o link vê o primeiro nome de quem
+  chamou e o nome da equipe antes de entrar. Uma pessoa pode estar em várias equipes.
+- Quem deixa de poder convidar, por sair ou virar atleta, não deixa link valendo.
 - Até 50 pessoas por equipe, com o dono. O link serve a quantas couberem enquanto valer.
 - O dono transfere a posse antes de sair ou de excluir a conta.
 - A conta guarda só nome, foto e e-mail do Google, e pode ser excluída dentro do app. A equipe em que a pessoa está
@@ -23,8 +24,11 @@ acesso para todos e sem desculpa.
 - Links de vídeo e áudio gravado no app.
 - Busca e filtro por situação ("Falta estudar", "Já estudei") ou por tipo, um de cada vez.
 - Tática se arquiva: sai da lista e da escolha para o roteiro, e continua abrindo pelos treinos. Só se apaga a que
-  nenhum treino usa, nem cancelado.
+  não está agora no roteiro de nenhum treino, nem cancelado. Tirou do roteiro, pode apagar, mesmo que ela já tenha
+  sido treinada.
 - Duas pessoas editando a mesma tática, ou o mesmo treino: quem grava depois é avisado, e nada se perde.
+- Tetos contra abuso, bem acima do uso normal: 10 equipes por dono, 500 táticas e 2000 treinos por equipe, 20 vídeos e
+  20 áudios por tática.
 - Catálogo de movimentos prontos para copiar e ajustar.
 - Compartilhar por link, sem conta: quem abre vê a tática e pode guardar uma cópia. O que a pessoa já tem nunca muda por causa de um link.
 
@@ -51,17 +55,17 @@ acesso para todos e sem desculpa.
 
 ## Quem pode o quê
 
-| Ação                                          | Dono | Editor | Atleta |
-| --------------------------------------------- | ---- | ------ | ------ |
-| Ver táticas, treinos e membros                | sim  | sim    | sim    |
-| Treinar posição e marcar estudo               | sim  | sim    | sim    |
-| Ver quem estudou                              | sim  | sim    | não    |
-| Criar e editar táticas e treinos              | sim  | sim    | não    |
-| Arquivar tática, e apagar a que não foi usada | sim  | sim    | não    |
-| Definir a posição de um atleta                | sim  | sim    | não    |
-| Convidar atleta                               | sim  | sim    | não    |
-| Convidar editor, mudar papel, remover pessoa  | sim  | não    | não    |
-| Transferir ou excluir a equipe                | sim  | não    | não    |
+| Ação                                         | Dono | Editor | Atleta |
+| -------------------------------------------- | ---- | ------ | ------ |
+| Ver táticas, treinos e membros               | sim  | sim    | sim    |
+| Treinar posição e marcar estudo              | sim  | sim    | sim    |
+| Ver quem estudou                             | sim  | sim    | não    |
+| Criar e editar táticas e treinos             | sim  | sim    | não    |
+| Arquivar tática, e apagar a fora de roteiros | sim  | sim    | não    |
+| Definir a posição de um atleta               | sim  | sim    | não    |
+| Convidar atleta                              | sim  | sim    | não    |
+| Convidar editor, mudar papel, remover pessoa | sim  | não    | não    |
+| Transferir ou excluir a equipe               | sim  | não    | não    |
 
 ## Fica para a segunda entrega
 

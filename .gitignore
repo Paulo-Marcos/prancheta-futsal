@@ -44,3 +44,6 @@ yarn-error.*
 .env
 *.dump
 /backup
+
+# código do projeto e endereço do banco, que o comando do Supabase guarda aqui
+supabase/.temp/
