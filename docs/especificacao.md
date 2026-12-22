@@ -30,7 +30,8 @@ acesso para todos e sem desculpa.
 ### Calendário
 
 - Treino com data, hora, local e objetivo, e roteiro em ordem: táticas e atividades livres, com minutos.
-- Do treino, um toque abre a tática.
+- Do treino, um toque abre a tática, na variante do roteiro.
+- Treino se copia para outro dia, se cancela e se reativa. Cancelado continua no calendário.
 
 ### Primeiro contato
 

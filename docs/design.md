@@ -96,6 +96,32 @@ para nesse passo e diz o que falta.
 Os tipos de referência ficam em `src/dominio/tatica/tipos.ts`, em grupos. A lista é aberta: a pessoa cria os
 que faltarem, e o filtro da lista mostra só os tipos que têm tática.
 
+## Treinos
+
+As abas de baixo levam a Táticas e a Treinos; Equipe entra com o login. Os treinos ficam no aparelho, e o
+calendário começa vazio.
+
+| Tela              | Endereço                                 | Desenho                                                                |
+| ----------------- | ---------------------------------------- | ---------------------------------------------------------------------- |
+| Calendário        | `/treinos`                               | Calendario, TreinosVazio                                               |
+| Marcar treino     | `/treinos/novo?dia=…`                    | TreinoNovo, TreinoRoteiro, TreinoEscolher, TreinoAtividade, TreinoItem |
+| Treino            | `/treinos/<id>`                          | Treino, TreinoOpcoes, TreinoCancelado                                  |
+| Editar            | `/treinos/<id>/editar`                   | as de marcar                                                           |
+| Tática do roteiro | `/tatica/<id>?variante=<id>&treino=<id>` | a da tática, com a seta de volta para o treino                         |
+
+- **Data e hora são as do relógio do ginásio**, sem fuso: 20h continua 20h em viagem e no horário de verão. A
+  semana começa na segunda. Fim menor que o começo é do dia seguinte, e o treino pertence ao dia em que começa.
+- **Dia do calendário**: contorno azul é hoje; azul cheio é o dia mostrado embaixo ou, sem escolha, o do próximo
+  treino. Ponto é treino marcado, xis é cancelado, e o leitor de tela ouve o dia completo.
+- **Roteiro**: a soma aparece contra a duração e pode passar dela; a tela diz por quanto. A ordem muda pela
+  alça, por Subir e Descer e, no teclado, pelas setas na alça.
+- **Tática que sumiu** do aparelho fica no roteiro como indisponível, com o nome guardado no item.
+- Só rolam os próximos, o roteiro e a escolha de táticas, cada um na própria área. Em 360 × 560, os dados do
+  treino também, com o botão à vista.
+
+Escolher o dia, a hora e o dia da cópia não têm desenho próprio: usam o calendário, as fichas e a gaveta que já
+existiam.
+
 ## Capturas
 
 Onde as telas da tática e da lista diferem, vale a primeira imagem: as outras são anteriores ao painel lateral.
@@ -125,5 +151,10 @@ O que já virou código, capturado da versão web, ao lado do desenho.
 ![Folhas do editor: desenho e app](design/app/comparacao-editor-folhas.webp)
 ![Sem peça, teclado e falha ao salvar: desenho e app](design/app/comparacao-editor-estados.webp)
 ![Variantes no editor: desenho e app](design/app/comparacao-editor-variantes.webp)
+![Calendário e sem treinos: desenho e app](design/app/comparacao-treinos-calendario.webp)
+![Marcar, roteiro e escolher táticas: desenho e app](design/app/comparacao-treinos-marcar.webp)
+![Atividade, item e opções: desenho e app](design/app/comparacao-treinos-folhas.webp)
+![Treino e cancelado: desenho e app](design/app/comparacao-treinos-treino.webp)
+![Dia sem treino, dia, hora e cópia, que não têm desenho](design/app/treinos-sem-desenho.webp)
 
 As demais estão em [design/app](design/app/).
