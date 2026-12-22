@@ -1,16 +1,15 @@
 import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
-import type { Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { Coluna } from "@/compartilhado/controles/Coluna";
 import { Texto } from "@/compartilhado/controles/Texto";
-import { Topo } from "@/compartilhado/controles/Topo";
+import { Topo, type Volta } from "@/compartilhado/controles/Topo";
 import { cores } from "@/compartilhado/tema/tema";
 
 type Props = {
   titulo: string;
-  volta?: { para: Href; nome: string };
+  volta?: Volta;
   /** Fica sempre à vista, no pé da tela. */
   acao?: { nome: string; aoTocar: () => void };
   children: ReactNode;
