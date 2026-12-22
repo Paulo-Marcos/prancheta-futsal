@@ -24,13 +24,24 @@ type Props = {
   marcado: Dia | null;
   /** O que o marcado é nesta tela, para quem não vê o azul. */
   dizerMarcado: string;
+  /** Ocupa a altura de seis semanas em qualquer mês, para as setas não andarem sob o dedo. */
+  alturaFixa?: boolean;
   treinos: readonly Treino[];
   aoTocar: (dia: Dia) => void;
 };
 
 /** Um mês inteiro, de segunda a domingo. Ponto é treino; xis é treino cancelado. */
 export function CalendarioDoMes(props: Props) {
-  const { mes, aoTrocarMes, hoje, marcado, dizerMarcado, treinos, aoTocar } = props;
+  const {
+    mes,
+    aoTrocarMes,
+    hoje,
+    marcado,
+    dizerMarcado,
+    alturaFixa = false,
+    treinos,
+    aoTocar,
+  } = props;
   const inicial = [marcado, hoje].find((dia) => dia !== null && mesDe(dia) === mes);
   const noTeclado = useDiasPorTeclado({ mes, inicial: inicial ?? `${mes}-01`, aoTrocarMes });
   return (
@@ -49,26 +60,28 @@ export function CalendarioDoMes(props: Props) {
           </Texto>
         ))}
       </View>
-      {semanasDoMes(mes).map((semana, linha) => (
-        <View key={linha} style={estilos.semana}>
-          {semana.map((dia, coluna) =>
-            dia === null ? (
-              <View key={coluna} style={estilos.casa} />
-            ) : (
-              <CasaDoDia
-                key={dia}
-                {...noTeclado(dia)}
-                dia={dia}
-                ehHoje={dia === hoje}
-                marcado={dia === marcado}
-                dizerMarcado={dizerMarcado}
-                treinos={treinos.filter((treino) => treino.dia === dia)}
-                aoTocar={() => aoTocar(dia)}
-              />
-            ),
-          )}
-        </View>
-      ))}
+      <View testID="semanas" style={alturaFixa && estilos.seisSemanas}>
+        {semanasDoMes(mes).map((semana, linha) => (
+          <View key={linha} style={estilos.semana}>
+            {semana.map((dia, coluna) =>
+              dia === null ? (
+                <View key={coluna} style={estilos.casa} />
+              ) : (
+                <CasaDoDia
+                  key={dia}
+                  {...noTeclado(dia)}
+                  dia={dia}
+                  ehHoje={dia === hoje}
+                  marcado={dia === marcado}
+                  dizerMarcado={dizerMarcado}
+                  treinos={treinos.filter((treino) => treino.dia === dia)}
+                  aoTocar={() => aoTocar(dia)}
+                />
+              ),
+            )}
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
@@ -153,6 +166,7 @@ const estilos = StyleSheet.create({
     justifyContent: "center",
   },
   semana: { flexDirection: "row" },
+  seisSemanas: { minHeight: 6 * alturas.toque },
   nome: { flex: 1, textAlign: "center", paddingBottom: 2 },
   // A borda existe em todas, para a de hoje não ficar mais larga que as outras.
   casa: { flex: 1, height: alturas.toque, borderWidth: 1.5, borderColor: "transparent" },

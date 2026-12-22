@@ -28,6 +28,7 @@ export function EscolhaDeDia({ dia, hoje, treinos, aoEscolher, aoFechar }: Props
         hoje={hoje}
         marcado={dia}
         dizerMarcado="escolhido"
+        alturaFixa
         treinos={treinos}
         aoTocar={aoEscolher}
       />
@@ -65,11 +66,16 @@ export function CopiaParaOutroDia({ dia, hoje, treinos, aoCopiar, aoFechar }: Co
         hoje={hoje}
         marcado={escolhido}
         dizerMarcado="escolhido"
+        alturaFixa
         treinos={treinos}
         aoTocar={setEscolhido}
       />
-      <Texto cor={cores.suave}>O roteiro, a hora e o local vão junto.</Texto>
-      <NaoGuardou falha={falha} />
+      {/* Um no lugar do outro: em tela baixa, com os dois a folha rolaria. */}
+      {falha === null ? (
+        <Texto cor={cores.suave}>O roteiro, a hora e o local vão junto.</Texto>
+      ) : (
+        <NaoGuardou falha={falha} />
+      )}
       {escolhido ? (
         <Botao
           aoTocar={() => void copiar(escolhido)}

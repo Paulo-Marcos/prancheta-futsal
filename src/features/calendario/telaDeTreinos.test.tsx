@@ -95,6 +95,12 @@ describe("com treinos", () => {
     expect(screen.getAllByText("Cancelado")).toHaveLength(1);
   });
 
+  it("o calendário só ocupa as semanas que o mês tem", () => {
+    expect(
+      StyleSheet.flatten(screen.getByTestId("semanas").props.style)?.minHeight,
+    ).toBeUndefined();
+  });
+
   it("troca de mês e vira o ano, voltando aos próximos", async () => {
     await userEvent.setup().press(dia("Quarta, 23 de dezembro"));
     await tocar("Próximo mês");
