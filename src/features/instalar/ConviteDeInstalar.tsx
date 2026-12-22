@@ -9,7 +9,10 @@ import {
   dispensarConviteDeInstalar,
 } from "@/infraestrutura/aparelho/conviteDeInstalar";
 
-/** Leva a quem está no navegador o caminho da tela inicial. Dispensado, não volta. */
+/**
+ * Leva a quem está no navegador o caminho da tela inicial. Dispensado, não volta. É uma linha só,
+ * para não empurrar as táticas para fora da tela.
+ */
 export function ConviteDeInstalar() {
   const [cabe, setCabe] = useState(false);
 
@@ -33,15 +36,10 @@ export function ConviteDeInstalar() {
     <View role="complementary" aria-label="Instalar o app" style={estilos.cartao}>
       <Link href="/instalar" asChild>
         <Pressable style={estilos.convite}>
-          <Icone nome="baixar" cor={cores.cartao} />
-          <View style={estilos.texto}>
-            <Texto tamanho={16} peso={700} cor={cores.cartao} style={estilos.chamada}>
-              Deixe na tela inicial
-            </Texto>
-            <Texto tamanho={14} cor={cores.suaveNoMarinho} style={estilos.apoio}>
-              Abre como os outros apps
-            </Texto>
-          </View>
+          <Icone nome="baixar" cor={cores.cartao} tamanho={20} />
+          <Texto peso={700} cor={cores.cartao}>
+            Deixe na tela inicial
+          </Texto>
         </Pressable>
       </Link>
       <Pressable role="button" aria-label="Dispensar" onPress={dispensar} style={estilos.dispensar}>
@@ -55,24 +53,18 @@ const estilos = StyleSheet.create({
   cartao: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingVertical: 8,
     paddingLeft: 14,
-    paddingRight: 4,
     borderRadius: raios.cartao,
     backgroundColor: cores.marinho,
   },
   convite: {
     flex: 1,
-    minHeight: alturas.botao,
+    minHeight: alturas.toque,
     borderRadius: raios.botao,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
   },
-  texto: { flex: 1 },
-  chamada: { lineHeight: 18 },
-  apoio: { lineHeight: 16 },
   dispensar: {
     width: alturas.toque,
     height: alturas.toque,

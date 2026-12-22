@@ -1,13 +1,13 @@
 import type { Href } from "expo-router";
 import { useRef, useState, type ComponentRef } from "react";
-import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { Coluna } from "@/compartilhado/controles/Coluna";
 import { Painel } from "@/compartilhado/controles/Painel";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { Topo } from "@/compartilhado/controles/Topo";
-import { encaixarQuadra, type Area } from "@/compartilhado/quadra/enquadramento";
+import { usePeloTeclado } from "@/compartilhado/controles/usePeloTeclado";
 import { alturas, cores } from "@/compartilhado/tema/tema";
 import { acharPassoPerdido, arrematar, semPassosEmBranco } from "@/dominio/tatica/criar";
 import type { Tatica } from "@/dominio/tatica/tatica";
@@ -34,7 +34,7 @@ type Props = {
   aoConcluir: () => void;
 };
 
-/** Altura do painel mais alto do editor em tela baixa. A quadra fica com o resto e não pula. */
+/** Altura do painel mais alto do editor. A quadra fica com o resto e não pula. */
 const PAINEL_DO_EDITOR = 316;
 
 export function TelaDoEditor({ tatica: original, nova, volta, aoSalvar, aoConcluir }: Props) {
@@ -43,15 +43,13 @@ export function TelaDoEditor({ tatica: original, nova, volta, aoSalvar, aoConclu
   const gestos = useGestos(edicao);
   const { modo, escolhida, agir } = gestos;
   const { tatica, variante, desenho, passo, total } = edicao;
-  const [area, setArea] = useState<Area | null>(null);
   const [janela, setJanela] = useState<Janela | null>(null);
-  const [peloTeclado, setPeloTeclado] = useState(false);
+  const { peloTeclado, ouvir } = usePeloTeclado();
   const botaoCurvar = useRef<ComponentRef<typeof View>>(null);
   const principal = useRef<ComponentRef<typeof View>>(null);
 
   const mudou = nova || feito(tatica) !== feito(original);
   const gravacao = useGravacao({ valor: tatica, mudou, gravar, aoConcluir });
-  const { alturaMaxima, encolheu } = encaixarQuadra(area, PAINEL_DO_EDITOR);
 
   async function gravar(): Promise<Resultado> {
     const perdido = acharPassoPerdido(tatica);
@@ -81,18 +79,11 @@ export function TelaDoEditor({ tatica: original, nova, volta, aoSalvar, aoConclu
     else gestos.recomecar();
   }
 
-  const medir = ({ nativeEvent: { layout } }: LayoutChangeEvent) =>
-    setArea({ largura: layout.width, altura: layout.height });
-
   return (
     <View
       style={estilos.tela}
-      onKeyDownCapture={() => setPeloTeclado(true)}
+      {...ouvir}
       onKeyDown={({ nativeEvent }) => nativeEvent.key === "Escape" && cancelar()}
-      onStartShouldSetResponderCapture={() => {
-        setPeloTeclado(false);
-        return false;
-      }}
     >
       <Coluna style={{ backgroundColor: cores.cartao, paddingBottom: margens.bottom }}>
         <Topo
@@ -117,8 +108,6 @@ export function TelaDoEditor({ tatica: original, nova, volta, aoSalvar, aoConclu
         />
         <ScrollView
           contentContainerStyle={estilos.conteudo}
-          onLayout={medir}
-          testID="conteudo"
           bounces={false}
           keyboardShouldPersistTaps="handled"
         >
@@ -127,7 +116,6 @@ export function TelaDoEditor({ tatica: original, nova, volta, aoSalvar, aoConclu
             passo={passo}
             modo={modo}
             escolhida={escolhida}
-            alturaMaxima={alturaMaxima}
             aoTocar={gestos.tocar}
             aoMover={gestos.mover}
             aoCurvar={gestos.curvarAte}
@@ -135,7 +123,7 @@ export function TelaDoEditor({ tatica: original, nova, volta, aoSalvar, aoConclu
             aoTerminarCurva={terminarCurva}
             peloTeclado={peloTeclado}
           />
-          <Painel style={encolheu ? estilos.painelBaixo : estilos.painel}>
+          <Painel style={estilos.painel} testID="painel-do-editor">
             <FilaDePassos
               total={total}
               passo={passo}
@@ -195,7 +183,6 @@ const estilos = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.14)",
   },
   conteudo: { flexGrow: 1 },
-  painel: { gap: 14 },
-  painelBaixo: { gap: 10, paddingTop: 12, paddingBottom: 12 },
+  painel: { minHeight: PAINEL_DO_EDITOR },
   principal: { marginTop: "auto" },
 });

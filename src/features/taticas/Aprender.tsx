@@ -1,39 +1,37 @@
+import { router } from "expo-router";
 import { useRef, type ComponentRef } from "react";
 import { StyleSheet, View } from "react-native";
 import { BarrasDePasso } from "@/compartilhado/controles/BarrasDePasso";
 import { Botao, BotaoDeIcone } from "@/compartilhado/controles/Botao";
-import { SeletorDePosicao } from "@/compartilhado/controles/SeletorDePosicao";
-import { Texto } from "@/compartilhado/controles/Texto";
-import { encaixarQuadra, type Area } from "@/compartilhado/quadra/enquadramento";
-import { Quadra } from "@/compartilhado/quadra/Quadra";
-import { cores } from "@/compartilhado/tema/tema";
-import type { Posicao, Variante } from "@/dominio/jogada/jogada";
-import type { Tatica } from "@/dominio/tatica/tatica";
-import { Painel, PAINEL_ESSENCIAL } from "@/compartilhado/controles/Painel";
+import { Painel } from "@/compartilhado/controles/Painel";
+import { PUXAVEL } from "@/compartilhado/controles/PainelLateral";
 import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
-import { EscolhaDeVariante } from "./EscolhaDeVariante";
+import { usePeloTeclado } from "@/compartilhado/controles/usePeloTeclado";
+import type { MedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
+import { Quadra } from "@/compartilhado/quadra/Quadra";
+import { descreverAcao } from "@/dominio/jogada/acaoDaPosicao";
+import { Opcoes, type PropsDasOpcoes } from "./Opcoes";
 import { SemPassos } from "./SemPassos";
+import { DicaDaEtapa, LUGAR_DO_TEXTO } from "./TextoDoPasso";
 import { useReproducao } from "./useReproducao";
 
-type Props = {
-  tatica: Tatica;
-  variante: Variante;
-  aoEscolherVariante: (id: string) => void;
-  posicao: Posicao | null;
-  aoEscolherPosicao: (posicao: Posicao) => void;
+type Props = PropsDasOpcoes & {
+  medida: MedidaDaQuadra;
+  /** Quanto o painel cresce sobre a sobra da quadra, para o texto. */
+  folga: number;
   /** Zero é a posição inicial. Quem vem rever um passo do treino abre nele. */
   passoInicial: number;
-  /** Quem veio pelo teclado segue de "Próximo passo". */
+  /** Quem veio pelo teclado segue do botão principal. */
   comFoco: boolean;
-  /** A pessoa criou esta tática e pode mudá-la. */
-  editavel: boolean;
-  area: Area | null;
+  /** Leva a Treinar, com o foco junto se a pessoa usa o teclado. */
+  aoTreinar: (peloTeclado: boolean) => void;
 };
 
+export const TEXTO_DO_INICIO = "Veja onde cada um começa.";
+
 /** Abre pausada, na posição inicial: quem estuda decide quando a jogada anda. */
-export function Aprender(props: Props) {
-  const { tatica, variante, aoEscolherVariante, posicao, aoEscolherPosicao } = props;
-  const { passoInicial, comFoco, editavel, area } = props;
+export function Aprender({ medida, folga, passoInicial, comFoco, aoTreinar, ...opcoes }: Props) {
+  const { tatica, variante, posicao, editavel } = opcoes;
   const principal = useRef<ComponentRef<typeof View>>(null);
   const { desenho } = variante;
   const total = desenho.passos.length;
@@ -41,20 +39,28 @@ export function Aprender(props: Props) {
     total,
     passoInicial,
   );
-  const { ehEco } = useEcoDoToque(passoInicial > 0);
-  const { alturaMaxima, encolheu } = encaixarQuadra(area, PAINEL_ESSENCIAL);
+  const { marcarMudanca, ehEco } = useEcoDoToque(passoInicial > 0);
+  const { peloTeclado, ouvir } = usePeloTeclado(comFoco);
 
-  const titulo = passo === 0 ? "Posição inicial" : `Passo ${passo} de ${total}`;
-  const texto =
-    desenho.passos[passo - 1]?.texto ??
-    (total === 0
-      ? "Ainda sem passos."
-      : "Veja onde cada um começa. Toque em Próximo passo para andar.");
   const noFim = passo === total;
+  const titulo = passo === 0 ? "Posição inicial" : `Passo ${passo} de ${total}`;
+  const dica = dicaDaEtapa();
+
+  function dicaDaEtapa() {
+    const texto = desenho.passos[passo - 1]?.texto;
+    if (texto !== undefined) {
+      return { titulo, texto, acao: posicao && descreverAcao(desenho, passo, posicao) };
+    }
+    const { quandoUsar } = variante;
+    if (quandoUsar) return { titulo: "Quando usar", texto: quandoUsar };
+    return { titulo, texto: TEXTO_DO_INICIO };
+  }
 
   function andar() {
-    if (noFim) deslizarAte(0);
-    else avancar();
+    if (noFim) return aoTreinar(peloTeclado);
+    avancar();
+    // Este mesmo botão vira "Agora treine": o segundo toque de um toque duplo sairia daqui.
+    if (passo + 1 === total) marcarMudanca();
   }
 
   function voltar() {
@@ -64,74 +70,78 @@ export function Aprender(props: Props) {
   }
 
   return (
-    <>
+    <View style={estilos.tela} {...ouvir}>
       <Quadra
+        medida={medida}
+        coberto={folga}
         desenho={desenho}
         passo={passo}
         tempo={tempo}
         voce={posicao}
-        alturaMaxima={alturaMaxima}
-        rotulo={`${tatica.nome}, ${titulo.toLowerCase()}. ${texto}`}
+        rotulo={`${tatica.nome}, ${titulo.toLowerCase()}. ${dica.texto}`}
       />
       <Painel
-        style={total === 0 ? estilos.semPassos : encolheu ? estilos.painelBaixo : estilos.painel}
+        testID="painel-branco"
+        {...opcoes.painel.arrastos.superficie}
+        style={[PUXAVEL, { marginTop: -folga }]}
       >
-        {total === 0 ? (
-          <SemPassos tatica={tatica} editavel={editavel} />
+        {total > 0 && <BarrasDePasso total={total} feitos={passo} aoIrPara={deslizarAte} />}
+        <View style={estilos.linha}>
+          {total > 0 ? (
+            <DicaDaEtapa altura={LUGAR_DO_TEXTO + folga} {...dica} />
+          ) : (
+            <SemPassos
+              titulo={`Esta ${tatica.variantes.length === 1 ? "tática" : "variante"} ainda não tem passos`}
+              texto={editavel ? "Abra na quadra para montar a movimentação." : undefined}
+            />
+          )}
+          <Opcoes
+            {...opcoes}
+            aoEscolherVariante={(id) => {
+              irPara(0);
+              opcoes.aoEscolherVariante(id);
+            }}
+          />
+        </View>
+        {total > 0 ? (
+          <View style={estilos.botoes}>
+            <BotaoDeIcone
+              icone="volta"
+              rotulo="Voltar um passo"
+              espessura={2.4}
+              desativado={passo === 0}
+              aoTocar={() => !ehEco() && voltar()}
+            />
+            <Botao
+              ref={principal}
+              aoTocar={() => !ehEco() && andar()}
+              comFoco={comFoco}
+              style={estilos.principal}
+            >
+              {noFim ? "Agora treine" : passo === 0 ? "Ver o primeiro passo" : "Próximo passo"}
+            </Botao>
+            <BotaoDeIcone
+              icone="reproduzir"
+              rotulo="Reproduzir tudo"
+              aoTocar={() => !ehEco() && reproduzirTudo()}
+            />
+          </View>
         ) : (
-          <>
-            <BarrasDePasso total={total} feitos={passo} aoIrPara={deslizarAte} rentes={encolheu} />
-            <View aria-live="polite" style={estilos.explicacao}>
-              <Texto tamanho={14} peso={700} cor={cores.suave}>
-                {titulo}
-              </Texto>
-              <Texto tamanho={17} peso={600}>
-                {texto}
-              </Texto>
-            </View>
-            <View style={estilos.botoes}>
-              <BotaoDeIcone
-                icone="volta"
-                rotulo="Voltar um passo"
-                espessura={2.4}
-                desativado={passo === 0}
-                aoTocar={() => !ehEco() && voltar()}
-              />
-              <Botao
-                ref={principal}
-                aoTocar={() => !ehEco() && andar()}
-                comFoco={comFoco}
-                style={estilos.principal}
-              >
-                {noFim ? "Ver de novo" : "Próximo passo"}
-              </Botao>
-              <BotaoDeIcone
-                icone="reproduzir"
-                rotulo="Reproduzir tudo"
-                aoTocar={() => !ehEco() && reproduzirTudo()}
-              />
-            </View>
-            <SeletorDePosicao escolhida={posicao} aoEscolher={aoEscolherPosicao} />
-          </>
+          editavel && (
+            <Botao aoTocar={() => router.push(`/tatica/${tatica.id}/editar`)}>
+              Editar na quadra
+            </Botao>
+          )
         )}
-        <EscolhaDeVariante
-          tatica={tatica}
-          variante={variante}
-          aoEscolher={(id) => {
-            irPara(0);
-            aoEscolherVariante(id);
-          }}
-        />
       </Painel>
-    </>
+    </View>
   );
 }
 
 const estilos = StyleSheet.create({
-  painel: { gap: 12 },
-  painelBaixo: { gap: 14 },
-  semPassos: { gap: 16 },
-  explicacao: { minHeight: 68 },
+  tela: { flexGrow: 1 },
+  // Não segura o toque: ele é das barras de passo, cujo alvo desce até aqui.
+  linha: { flexDirection: "row", pointerEvents: "box-none" },
   botoes: { flexDirection: "row", gap: 10 },
   principal: { flex: 1 },
 });

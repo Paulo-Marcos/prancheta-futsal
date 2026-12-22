@@ -1,10 +1,12 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import type { ComponentProps } from "react";
 import { StyleSheet } from "react-native";
 import { makeMutable } from "react-native-reanimated";
 import type { Desenho, Posicao } from "@/dominio/jogada/jogada";
 import type { Ponto } from "@/dominio/quadra/medidas";
-import { encaixarQuadra, pontoDoToque, PROPORCAO } from "./enquadramento";
+import { pontoDoToque, PROPORCAO } from "./enquadramento";
 import { PontoCombinado } from "./MarcaDoToque";
+import { useMedidaDaQuadra } from "./MolduraDaQuadra";
 import { Quadra } from "./Quadra";
 import { Bloqueio } from "./Setas";
 
@@ -25,27 +27,37 @@ async function abrir(
     tempo?: number;
     voce?: Posicao;
     aoTocar?: (p: Ponto) => void;
-    alturaMaxima?: number;
+    /** Altura que o painel deixa para a quadra. */
+    altura?: number;
     largura?: number;
   } = {},
 ) {
-  const { passo = 0, tempo = passo, voce = "E", aoTocar, alturaMaxima, largura = 224 } = opcoes;
+  const { passo = 0, tempo = passo, voce = "E", aoTocar, altura = 1000, largura = 224 } = opcoes;
   await render(
-    <Quadra
+    <Tela
       desenho={desenho}
       passo={passo}
       tempo={makeMutable(tempo)}
       voce={voce}
       rotulo="Passo 1 de 1: D passa para E."
-      alturaMaxima={alturaMaxima}
       toque={aoTocar && { aoTocar, inicioDaMira: [4, 14] }}
     />,
   );
   // 22,4 m de quadra em 224 px: 10 px por metro.
-  await fireEvent(screen.getByTestId("quadra"), "layout", {
-    nativeEvent: { layout: { x: 0, y: 0, width: largura, height: largura / PROPORCAO } },
+  await medirEntorno(altura, largura);
+}
+
+/** Quem guarda a medida é a tela. */
+function Tela(props: Omit<ComponentProps<typeof Quadra>, "medida">) {
+  return <Quadra {...props} medida={useMedidaDaQuadra()} />;
+}
+
+async function medirEntorno(height: number, width = 390) {
+  await fireEvent(screen.getByTestId("entorno"), "layout", {
+    nativeEvent: { layout: { x: 0, y: 0, width, height } },
   });
 }
+const estiloDe = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style);
 
 it("descreve o passo para quem não vê a quadra", async () => {
   await abrir();
@@ -109,11 +121,10 @@ it("converte o toque em metros da quadra", async () => {
   expect(y).toBeCloseTo(14);
 });
 
-it("encolhe até a altura pedida e segue medindo o toque em metros", async () => {
+it("encolhe até a altura que sobra e segue medindo o toque em metros", async () => {
   const aoTocar = jest.fn();
-  await abrir({ aoTocar, alturaMaxima: 118, largura: 112 });
-  const { maxWidth } = StyleSheet.flatten(screen.getByTestId("quadra").props.style);
-  expect(maxWidth).toBeCloseTo(112);
+  await abrir({ aoTocar, altura: 118, largura: 390 });
+  expect(estiloDe("quadra").width).toBeCloseTo(112);
   const area = screen.getByTestId("area-de-toque");
   const toque = { nativeEvent: { locationX: 31, locationY: 80, pageX: 31, pageY: 80 } };
   await fireEvent(area, "responderGrant", toque);
@@ -123,16 +134,28 @@ it("encolhe até a altura pedida e segue medindo o toque em metros", async () =>
   expect(y).toBeCloseTo(14);
 });
 
-it.each([
-  ["celular comum: ocupa a largura toda", { largura: 390, altura: 728 }, 516, false],
-  ["celular baixo: deixa 212 px para o painel", { largura: 360, altura: 524 }, 312, true],
-  ["muito baixo: para em 260 px, e a tela rola", { largura: 360, altura: 400 }, 260, true],
-])("%s", (_, area, alturaMaxima, encolheu) => {
-  expect(encaixarQuadra(area, 212)).toEqual({ alturaMaxima, encolheu });
+it("usa a largura inteira, a menos que a altura não deixe", async () => {
+  await abrir();
+  await medirEntorno(516);
+  expect(estiloDe("quadra")).toMatchObject({ width: 390, aspectRatio: PROPORCAO });
+  await medirEntorno(312);
+  expect(estiloDe("quadra").width).toBeCloseTo(312 * PROPORCAO);
 });
 
-it("não encolhe antes de medir a tela", () => {
-  expect(encaixarQuadra(null, 212)).toEqual({ encolheu: false });
+it("não aparece em tamanho nenhum antes de medir a tela", async () => {
+  await abrir({ altura: 0 });
+  expect(estiloDe("quadra").width).toBe(0);
+  expect(camadas()).toEqual(["chão"]);
+});
+
+it("fica com a altura que sobra do painel, e para em 180 px", async () => {
+  await abrir();
+  expect(estiloDe("entorno")).toMatchObject({
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 180,
+    minHeight: 180,
+  });
 });
 
 it("dá o mesmo ponto em qualquer tamanho de tela", () => {

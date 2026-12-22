@@ -14,7 +14,6 @@ export default function Inicio() {
         <title>Táticas | Prancheta</title>
       </Head>
       <TelaDeTaticas
-        equipe="Equipe de exemplo"
         taticas={[...proprias, ...TATICAS_DE_EXEMPLO]}
         convite={
           <>

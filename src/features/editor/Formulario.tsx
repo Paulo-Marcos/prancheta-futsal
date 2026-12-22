@@ -43,9 +43,16 @@ export function Formulario({ titulo, volta, acao, children }: Props) {
   );
 }
 
-export function Grupo({ nome, children }: { nome: string; children: ReactNode }) {
+type PropsDoGrupo = {
+  nome: string;
+  /** Fica com a altura que os outros campos deixam. */
+  cresce?: boolean;
+  children: ReactNode;
+};
+
+export function Grupo({ nome, cresce = false, children }: PropsDoGrupo) {
   return (
-    <View style={estilos.grupo}>
+    <View style={[estilos.grupo, cresce && estilos.cresce]}>
       <Texto tamanho={14} peso={700}>
         {nome}
       </Texto>
@@ -57,7 +64,8 @@ export function Grupo({ nome, children }: { nome: string; children: ReactNode })
 const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.fundo },
   rolagem: { flex: 1 },
-  campos: { padding: 20, gap: 20 },
+  campos: { flexGrow: 1, paddingHorizontal: 20, paddingVertical: 12, gap: 12 },
   rodape: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 20 },
   grupo: { gap: 8 },
+  cresce: { flexGrow: 1 },
 });

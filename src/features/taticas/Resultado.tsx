@@ -1,5 +1,5 @@
 import { useRef, type ComponentRef } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Icone } from "@/compartilhado/controles/Icone";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { useFocoAoAbrir } from "@/compartilhado/controles/useFocoAoAbrir";
@@ -11,14 +11,14 @@ type Props = { respostas: readonly boolean[] };
 export function TituloDoResultado({ respostas }: Props) {
   const acertos = respostas.filter(Boolean).length;
   return (
-    <>
-      <Texto role="heading" aria-level={2} tamanho={24} peso={800} style={estilos.titulo}>
+    <View style={estilos.fala}>
+      <Texto role="heading" aria-level={2} tamanho={22} peso={800} style={estilos.titulo}>
         {`Você acertou ${acertos} de ${respostas.length}`}
       </Texto>
-      <Texto tamanho={16} cor={cores.suave} style={estilos.conselho}>
+      <Texto tamanho={14} cor={cores.suave} style={estilos.conselho}>
         {conselhoDoResultado(respostas)}
       </Texto>
-    </>
+    </View>
   );
 }
 
@@ -31,12 +31,21 @@ type PassosProps = Props & {
   comFoco: boolean;
 };
 
-/** Um cartão por passo; tocar leva a ele em Aprender. */
+/**
+ * Um cartão por passo; tocar leva a ele em Aprender. Quando são muitos, a fila corre de lado: o
+ * painel não cresce, e a quadra não pula. */
 export function PassosRespondidos({ respostas, aoRever, comFoco }: PassosProps) {
   const primeiro = useRef<ComponentRef<typeof View>>(null);
   useFocoAoAbrir(primeiro, comFoco);
   return (
-    <View role="list" style={estilos.passos}>
+    <ScrollView
+      role="list"
+      testID="passos-respondidos"
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={estilos.rolagem}
+      contentContainerStyle={estilos.passos}
+    >
       {respostas.map((acertou, i) => {
         const passo = i + 1;
         const cor = acertou ? cores.ok : cores.erro;
@@ -49,30 +58,39 @@ export function PassosRespondidos({ respostas, aoRever, comFoco }: PassosProps) 
               onPress={() => aoRever(passo)}
               style={[estilos.passo, !acertou && estilos.longe]}
             >
-              <Icone nome={acertou ? "certo" : "errado"} tamanho={20} cor={cor} espessura={3} />
-              <Texto tamanho={14} peso={700} cor={cor} numberOfLines={1}>
+              <Icone nome={acertou ? "certo" : "errado"} tamanho={16} cor={cor} espessura={3.4} />
+              <Texto tamanho={14} peso={700} cor={cor} numberOfLines={1} style={estilos.nome}>
                 {respostas.length > CABEM_COM_NOME ? passo : `Passo ${passo}`}
               </Texto>
             </Pressable>
           </View>
         );
       })}
-    </View>
+    </ScrollView>
   );
 }
 
+/** Dá lugar ao anel de foco, que a rolagem cortaria. */
+const FOLGA = 6;
+
 const estilos = StyleSheet.create({
-  titulo: { letterSpacing: -0.3 },
-  conselho: { marginTop: 4 },
-  passos: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  titulo: { lineHeight: 24, letterSpacing: -0.3 },
+  conselho: { lineHeight: 17 },
+  fala: { flex: 1, justifyContent: "center" },
+  rolagem: {
+    flexGrow: 0,
+    marginVertical: -FOLGA,
+    marginHorizontal: -20,
+  },
+  passos: { flexGrow: 1, gap: 8, paddingVertical: FOLGA, paddingHorizontal: 20 },
   item: { flexGrow: 1, flexBasis: 0, minWidth: alturas.toque },
   passo: {
-    minHeight: 60,
-    borderRadius: 14,
+    height: alturas.toque,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
     backgroundColor: cores.okFundo,
   },
+  nome: { lineHeight: 17 },
   longe: { backgroundColor: cores.erroFundo },
 });

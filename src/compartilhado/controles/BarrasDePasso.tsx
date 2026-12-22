@@ -6,11 +6,9 @@ type Props = {
   feitos: number;
   /** Com isto, cada barra leva ao seu passo. Sem, só mostra o andamento. */
   aoIrPara?: (passo: number) => void;
-  /** Em tela baixa, ocupa só a altura das barras; o alvo de toque continua inteiro. */
-  rentes?: boolean;
 };
 
-export function BarrasDePasso({ total, feitos, aoIrPara, rentes = false }: Props) {
+export function BarrasDePasso({ total, feitos, aoIrPara }: Props) {
   const passos = Array.from({ length: total }, (_, i) => i + 1);
   if (!aoIrPara) {
     return (
@@ -24,7 +22,7 @@ export function BarrasDePasso({ total, feitos, aoIrPara, rentes = false }: Props
     );
   }
   return (
-    <View style={[estilos.fila, rentes ? estilos.rentes : estilos.comToque]}>
+    <View style={[estilos.fila, estilos.comToque]}>
       {passos.map((passo) => (
         <Pressable
           key={passo}
@@ -44,16 +42,15 @@ function Barra({ feita }: { feita: boolean }) {
   return <View style={[estilos.barra, feita && estilos.feita]} />;
 }
 
-/** Espaço que a fila ocupa no desenho; o alvo passa dele para chegar a 44 px. */
-const ALTURA_NA_TELA = 24;
-const ALTURA_DA_BARRA = 6;
+export const ALTURA_DA_BARRA = 6;
+/** Na tela a fila só tem a altura da barra. O alvo sobe até a borda do painel e desce o resto. */
+const ACIMA = 12;
 
 const estilos = StyleSheet.create({
   fila: { flexDirection: "row", gap: 6 },
-  comToque: { marginVertical: (ALTURA_NA_TELA - alturas.toque) / 2 },
-  rentes: { marginVertical: (ALTURA_DA_BARRA - alturas.toque) / 2 },
+  comToque: { marginTop: -ACIMA, marginBottom: ACIMA + ALTURA_DA_BARRA - alturas.toque },
   parte: { flex: 1 },
-  alvo: { height: alturas.toque, justifyContent: "center" },
+  alvo: { height: alturas.toque, paddingTop: ACIMA },
   barra: { height: ALTURA_DA_BARRA, borderRadius: 3, backgroundColor: cores.apagado },
   feita: { backgroundColor: cores.azul },
 });
