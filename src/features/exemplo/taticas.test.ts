@@ -88,6 +88,8 @@ describe.each<[id: string, cobranca: Cobranca]>([
     expect(armacao!.movimentos).toHaveProperty("P");
     expect(armacao!.bola).toBe(desenho.inicio.bola);
     expect(barraDoBloqueio(desenho, 1)).toMatchObject({ quem: "P" });
+    const corrida = rastrosDoPasso(desenho, 1, "P").find(({ peca }) => peca === "P")!;
+    expect(comprimento(corrida.pontos)).toBeGreaterThan(1);
     expect(armacao!.texto).toMatch(/antes da cobrança/);
     expect(cobra).toBeGreaterThan(0);
     for (const passo of depois.slice(0, cobra)) expect(passo.movimentos).not.toHaveProperty("P");
