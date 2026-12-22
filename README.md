@@ -6,7 +6,10 @@ Repositório visual de táticas de futsal para a equipe inteira aprender junta. 
 jogada na quadra, cria variantes e marca no calendário quando vai treinar; o atleta entra com o
 Google, vê a jogada passo a passo e testa se sabe para onde ir.
 
-**Situação:** em construção. O núcleo da jogada está pronto e testado; as telas estão em desenho.
+**Situação:** em construção. A lista de exemplo, Aprender e Treinar funcionam; o editor está a caminho.
+
+**Abrir o app:** <https://paulo-marcos.github.io/prancheta-futsal/>. Cada mudança na `main` com CI verde atualiza esse
+endereço.
 
 ## Documentação
 
