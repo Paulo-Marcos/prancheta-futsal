@@ -171,6 +171,19 @@ it("o aviso toma a linha, e um toque duplo não o fecha nem aciona o que vem dep
   expect(botao("Dar a bola")).toBeOnTheScreen();
 });
 
+it("nem o toque duplo que fecha o aviso em cima de “Texto” abre a folha", async () => {
+  await abrirNoPasso();
+  await tocarNaPeca(PIVO);
+  await apertar(chave("Curvar"));
+  passarOEco();
+  await tocarDeRelance(botao(/Fechar aviso$/));
+  await tocarDeRelance(botao("Texto"));
+  expect(screen.queryByText("Pronto")).toBeNull();
+  passarOEco();
+  await tocarDeRelance(botao("Texto"));
+  expect(screen.getByText("Pronto")).toBeOnTheScreen();
+});
+
 it("pelo teclado, Esc larga a peça e devolve o texto do passo", async () => {
   await abrirNoPasso();
   await teclar(botao(/^Pivô/), "Enter");
