@@ -2,19 +2,22 @@ import Svg, { G } from "react-native-svg";
 import { ehAdversario, type Desenho, type Peca } from "@/dominio/jogada/jogada";
 import { pontoDaBola, quadroApos } from "@/dominio/jogada/quadro";
 import type { Ponto } from "@/dominio/quadra/medidas";
+import { JANELA_DA_CAPA } from "@/dominio/tatica/capa";
 import { Chao } from "./Chao";
 import { DesenhoDaBola } from "./DesenhoDaBola";
 import { DesenhoDaPeca } from "./DesenhoDaPeca";
-import { viewBoxDe } from "./enquadramento";
+import { METADE_DE_ATAQUE, viewBoxDe } from "./enquadramento";
 import { Bloqueio, Setas } from "./Setas";
 
-const LARGURA = 14;
-const ALTURA = 13.5;
-
-type Props = { desenho: Desenho; passo: number; canto: Ponto };
+type Props = {
+  desenho: Desenho;
+  passo: number;
+  /** Canto de cima do recorte. Sem ele, aparece a metade de ataque inteira. */
+  canto?: Ponto;
+};
 
 /** Um passo parado, num desenho só: a lista não anima, então não precisa de camadas. */
-export function Miniatura({ desenho, passo, canto: [x, y] }: Props) {
+export function Miniatura({ desenho, passo, canto }: Props) {
   const quadro = quadroApos(desenho, passo);
   const pecas = Object.entries(quadro.pecas) as [Peca, Ponto][];
   const desenhar = ([peca, ponto]: [Peca, Ponto]) => (
@@ -26,7 +29,9 @@ export function Miniatura({ desenho, passo, canto: [x, y] }: Props) {
     <Svg
       width="100%"
       height="100%"
-      viewBox={viewBoxDe({ x, y, largura: LARGURA, altura: ALTURA })}
+      viewBox={viewBoxDe(
+        canto ? { x: canto[0], y: canto[1], ...JANELA_DA_CAPA } : METADE_DE_ATAQUE,
+      )}
       aria-hidden
     >
       <Chao />
