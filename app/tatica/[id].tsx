@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { useLocalSearchParams } from "expo-router";
 import Head from "expo-router/head";
 import type { Tatica } from "@/dominio/tatica/tatica";
@@ -15,7 +16,7 @@ type Endereco = { id: string; variante?: string; treino?: string };
 
 export default function RotaDaTatica() {
   const { id, variante, treino } = useLocalSearchParams<Endereco>();
-  const daquele = { varianteInicial: variante, treino };
+  const daquele = useNoAparelho() ? { varianteInicial: variante, treino } : {};
   const exemplo = TATICAS_DE_EXEMPLO.find((este) => este.id === id);
   if (exemplo) return <Pagina {...daquele} tatica={exemplo} editavel={false} />;
   return (
@@ -24,6 +25,20 @@ export default function RotaDaTatica() {
     </TaticaPropria>
   );
 }
+
+/**
+ * A página exportada não conhece o que vem depois do `?`. O primeiro desenho no navegador precisa ser
+ * igual a ela, e só o seguinte usa o endereço.
+ */
+function useNoAparelho(): boolean {
+  return useSyncExternalStore(
+    SEM_AVISO,
+    () => true,
+    () => false,
+  );
+}
+
+const SEM_AVISO = () => () => undefined;
 
 type PaginaProps = {
   tatica: Tatica;
@@ -38,9 +53,10 @@ function Pagina({ tatica, editavel, varianteInicial, treino }: PaginaProps) {
       <Head>
         <title>{`${tatica.nome} | Prancheta`}</title>
       </Head>
-      {/* Tática editada recomeça: o passo e a variante de antes podem não existir mais. */}
+      {/* Tática editada recomeça: o passo e a variante de antes podem não existir mais. Outra variante
+          no endereço também. */}
       <TelaDaTatica
-        key={JSON.stringify(tatica)}
+        key={JSON.stringify([tatica, varianteInicial])}
         tatica={tatica}
         editavel={editavel}
         varianteInicial={varianteInicial}
