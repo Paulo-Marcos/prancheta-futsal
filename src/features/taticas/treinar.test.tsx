@@ -1,7 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { fireEvent, screen } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
-import { getAnimatedStyle } from "react-native-reanimated";
 import {
   abrir,
   abrirOpcoes,
@@ -9,11 +8,14 @@ import {
   apertar,
   botao,
   emFoco,
+  emMetros,
   escolher,
   esperar,
   irParaTreinar,
+  lugarDaPecaE,
   medirQuadra,
   opcao,
+  pecaE,
   respirar,
   responder,
   seguir,
@@ -494,27 +496,3 @@ const marcasDeToque = () =>
 /** Todo traço que a tela desenha agora, setas e marcas incluídas. */
 const caminhos = (): string[] =>
   screen.container.queryAll((no) => no.type === "RNSVGPath").map((no) => no.props.d);
-
-const pecaE = () =>
-  screen.container
-    .queryAll(
-      (no) =>
-        no.type === "View" &&
-        no
-          .queryAll((filho) => filho.type === "RNSVGTSpan")
-          .map((letra) => letra.props.content)
-          .join("") === "E",
-    )
-    .at(-1);
-
-/** Em metros, para medir quanto a peça andou. O tipo da versão web diz que a função não recebe nada. */
-function lugarDaPecaE() {
-  const ler = getAnimatedStyle as unknown as (peca: unknown) => ReturnType<typeof emMetros>;
-  const [x, y] = ler(pecaE()).transform;
-  return { x: x!.translateX! / 10, y: y!.translateY! / 10 };
-}
-
-/** Onde fica o quadro de 3,2 m da peça, com a quadra a 10 px por metro. */
-const emMetros = (x: number, y: number) => ({
-  transform: [{ translateX: (x + 1.2 - 1.6) * 10 }, { translateY: (y + 2 - 1.6) * 10 }],
-});

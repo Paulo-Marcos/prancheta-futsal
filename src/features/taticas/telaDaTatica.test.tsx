@@ -10,10 +10,13 @@ import {
   botao,
   emFoco,
   escolher,
+  esperar,
+  lugarDaPecaE,
   opcao,
   respirar,
   teclar,
   tocar,
+  verAnimacao,
 } from "./telaDeTeste";
 import { DURACAO_DO_DESLIZE, DURACAO_DO_PASSO, PAUSA_ENTRE_PASSOS } from "./useReproducao";
 
@@ -108,6 +111,21 @@ describe("Aprender", () => {
     expect(emFoco()).toBeNull();
     await tocar("Voltar um passo");
     expect(emFoco()).toBe("Ver o primeiro passo");
+  });
+
+  it("desliza as peças ao voltar e pela barra, sem pular", async () => {
+    await abrir();
+    const [inicio, fim] = [lugarDaPecaE().y, lugarDaPecaE().y - 4];
+    const deslizaAte = async (nome: string, y: number) => {
+      await fireEvent.press(botao(nome));
+      await esperar(DURACAO_DO_DESLIZE / 2);
+      expect(lugarDaPecaE().y).toBeGreaterThan(fim);
+      expect(lugarDaPecaE().y).toBeLessThan(inicio);
+      await verAnimacao();
+      expect(lugarDaPecaE().y).toBeCloseTo(y);
+    };
+    await deslizaAte("Ir para o passo 1", fim);
+    await deslizaAte("Voltar um passo", inicio);
   });
 
   it("leva direto ao passo pela barra", async () => {
