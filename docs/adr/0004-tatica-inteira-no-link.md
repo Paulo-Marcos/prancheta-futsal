@@ -32,9 +32,11 @@ casos medidos, sem dependência nova.
   compilar quando surge outro.
 - O id da tática vai no link, e ele começa pela hora em que ela foi criada. Quem souber ler o código descobre
   esse dia e hora; nada mais sobre a pessoa ou o aparelho vai junto.
-- O texto recebido perde caracteres de controle e marcas de inversão de direção, na mesma conferência que vale
-  para o que está guardado (`src/dominio/tatica/textos.ts`). Nome que não se vê é recusado.
-- O link é dado de fora. Tudo passa pela conferência usada na leitura do aparelho, com limites antes de
+- O texto recebido perde caracteres de controle e marcas de inversão de direção, e nome que não se vê é
+  recusado. Isso acontece na leitura do link, antes da conferência. O que já está no aparelho abre como está e
+  sai limpo ao ser salvo ou compartilhado, com "Sem nome" ou "Sem tipo" onde não sobra nada para ver
+  (`src/dominio/tatica/limparTatica.ts`).
+- O link é dado de fora. Tudo passa também pela conferência usada na leitura do aparelho, com limites antes de
   alocar, e a guardada recebe id novo: um link nunca escreve por cima do que existe. O id de quem criou fica em
   `origem`, só para reconhecer uma versão nova da mesma tática.
 - As posições vão em centímetros inteiros, como o editor já as grava.

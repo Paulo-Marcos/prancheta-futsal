@@ -1,3 +1,4 @@
+import { limparTatica } from "../tatica/limparTatica";
 import type { Tatica } from "../tatica/tatica";
 import { cortarTexto } from "../tatica/textos";
 import { idDeOrigem, percorrerTatica } from "./formato";
@@ -9,10 +10,12 @@ const COPIA = " (cópia)";
 
 /** Procura a recebida entre as que a pessoa vê na lista. Nulo se ela ainda não tem nenhuma versão. */
 export function procurarRecebida(recebida: Tatica, daLista: readonly Tatica[]): JaTenho | null {
-  const versoes = daLista.filter((tatica) => idDeOrigem(tatica) === recebida.id);
+  // Ao compartilhar, a dela foi limpa: é assim que ela volta.
+  const limpas = daLista.map(limparTatica);
+  const versoes = limpas.filter((tatica) => idDeOrigem(tatica) === recebida.id);
   const copia = { ...recebida, nome: nomearCopia(recebida.nome) };
   const igual =
-    daLista.find((tatica) => mesmoConteudo(tatica, recebida)) ??
+    limpas.find((tatica) => mesmoConteudo(tatica, recebida)) ??
     versoes.find((tatica) => mesmoConteudo(tatica, copia));
   if (igual) return { id: igual.id, igual: true };
   return versoes[0] ? { id: versoes[0].id, igual: false } : null;

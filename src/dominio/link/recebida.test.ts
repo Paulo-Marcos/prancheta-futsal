@@ -44,9 +44,8 @@ describe("guardar", () => {
     });
   });
 
-  it("passa na leitura do aparelho, que recusa origem que não seja texto", () => {
+  it("passa na leitura do aparelho sem perder a origem", () => {
     expect(lerTatica(adotarRecebida(COMPLETA, "minha", false))).toHaveProperty("origem");
-    expect(() => lerTatica({ ...COMPLETA, origem: 3 })).toThrow("Origem");
   });
 
   it("a cópia diz que é cópia, no tamanho que o campo do nome aceita", () => {

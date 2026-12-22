@@ -1,6 +1,8 @@
 import { escolherCapa, temCapaValida } from "../tatica/capa";
 import { lerTatica } from "../tatica/lerTatica";
+import { limparTatica, limparTextos } from "../tatica/limparTatica";
 import type { Tatica } from "../tatica/tatica";
+import { tirarInvisiveis } from "../tatica/textos";
 import { emBytes, emLetras, numeroDasLetras, numeroEmLetras } from "./base62";
 import { comprimir, descomprimir, type Fio } from "./compressao";
 import { criarEscriba } from "./escriba";
@@ -24,7 +26,9 @@ export type LinkLido = { tatica: Tatica } | { problema: Problema };
 
 /** O caminho que abre a tática. Falha quando ela não cabe num link. */
 export function escreverLink(tatica: Tatica): string {
-  const miolo = emLetras(comprimir(conhecer, (fio) => void percorrerTatica(fio, tatica)));
+  // A guardada por um app antigo pode ter o que a leitura do link recusa.
+  const limpa = limparTatica(tatica);
+  const miolo = emLetras(comprimir(conhecer, (fio) => void percorrerTatica(fio, limpa)));
   const codigo = emoldurar(VERSAO_DO_LINK, miolo);
   // O que não se consegue ler de volta não se manda para ninguém.
   if ("problema" in lerLink(codigo)) throw new Error("A tática não passa na conferência.");
@@ -45,7 +49,9 @@ export function lerLink(texto: string): LinkLido {
   if (versao === 0 || codigo !== emoldurar(versao, miolo)) return { problema: "alterado" };
   if (versao > VERSAO_DO_LINK) return { problema: "futuro" };
   try {
-    const tatica = lerTatica(descomprimir(emBytes(miolo), conhecer, percorrerTatica));
+    const recebida = descomprimir(emBytes(miolo), conhecer, percorrerTatica);
+    // Quem escreveu pode não ter usado o app: o texto se limpa aqui, antes da conferência de sempre.
+    const tatica = lerTatica(limparTextos(recebida));
     const [{ desenho }] = tatica.variantes;
     return { tatica: temCapaValida(tatica) ? tatica : { ...tatica, capa: escolherCapa(desenho) } };
   } catch {
@@ -60,7 +66,7 @@ export function lerLink(texto: string): LinkLido {
 export function lerMensagem(mensagem: string): LinkLido | null {
   // Um e-mail quebra a linha em qualquer lugar do endereço. Sem espaços o link volta a ser um só, e o
   // que vier colado depois dele sobra no fim.
-  const juntos = lerLinks(mensagem.replace(/\s/g, ""));
+  const juntos = lerLinks(tirarInvisiveis(mensagem));
   const inteiro = juntos.find(abriu) ?? juntos.find(ehFuturo);
   // Num link cortado, o que colou parece uma alteração: o motivo certo está na mensagem como veio.
   return inteiro ?? lerLinks(mensagem)[0] ?? juntos[0] ?? null;

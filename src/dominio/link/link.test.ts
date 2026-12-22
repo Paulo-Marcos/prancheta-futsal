@@ -119,7 +119,7 @@ describe("tamanho", () => {
     const enorme = sortearTatica(5, { variantes: 20, passos: 30, cheia: true });
     expect(() => escreverLink(enorme)).toThrow("grande demais");
     expect(() => escreverLink({ ...COMPLETA, texto: "a".repeat(601) })).toThrow("600");
-    expect(() => escreverLink({ ...COMPLETA, nome: " " })).toThrow("conferência");
+    expect(() => escreverLink({ ...COMPLETA, tipo: " Rotação" })).toThrow("conferência");
   });
 });
 
@@ -269,6 +269,21 @@ describe("achar na mensagem", () => {
     }
   });
 
+  it.each(["\u200b", "\u2060", "\u00ad", "\ufeff"])(
+    "abre o link com espaço invisível no meio: %j",
+    (invisivel) => {
+      for (let ponto = 1; ponto < link.length; ponto++) {
+        const mensagem = link.slice(0, ponto) + invisivel + link.slice(ponto);
+        expect([ponto, lerMensagem(mensagem)]).toEqual([ponto, { tatica: COMPLETA }]);
+      }
+    },
+  );
+
+  it("diz o que houve com o link cortado que ainda veio quebrado antes do código", () => {
+    const quebrado = cortado.replace("/recebida", "/rece\nbida");
+    expect(lerMensagem(quebrado)).toEqual({ problema: "incompleto" });
+  });
+
   it("separa quem não mandou link de quem mandou um estragado", () => {
     expect(lerMensagem("oi, segue a tática")).toBeNull();
     expect(lerMensagem("https://site.exemplo/recebidas#abc")).toBeNull();
@@ -287,6 +302,39 @@ describe("achar na mensagem", () => {
       expect(lerMensagem(falso.repeat(200_000))).toHaveProperty("problema");
     }
     expect(Date.now() - antes).toBeLessThan(5000);
+  });
+});
+
+describe("texto que mexe na tela", () => {
+  const comTipo = (tipo: string): Tatica => ({ ...COMPLETA, tipo });
+  /** O que um app mudado por alguém escreveria: `escreverLink` limpa antes. */
+  const semLimpar = (tatica: Tatica) => lerLink(forjar((fio) => void percorrerTatica(fio, tatica)));
+
+  it.each([
+    ["marca no começo", "\u200e Saída nossa"],
+    ["marca no meio", "Saída \u2066 nossa"],
+    ["marca no fim", "Saída nossa \u200f"],
+    ["controles", "\u0007 Saída\u0000 nossa\u001b"],
+  ])("%s: compartilhar gera link que abre, e quem recebe o forjado vê limpo", (_, tipo) => {
+    const limpa = { tatica: comTipo("Saída nossa") };
+    expect(lerLink(codigoDe(comTipo(tipo)))).toEqual(limpa);
+    expect(semLimpar(comTipo(tipo))).toEqual(limpa);
+  });
+
+  it("nome que não se vê: compartilhar põe um que se vê, e o forjado é recusado", () => {
+    const [variante, ...outras] = COMPLETA.variantes;
+    const antigas: [Tatica, object][] = [
+      [{ ...COMPLETA, nome: "\u200b" }, { nome: "Sem nome" }],
+      [comTipo("\u202e"), { tipo: "Sem tipo" }],
+      [
+        { ...COMPLETA, variantes: [{ ...variante, nome: "\u2800" }, ...outras] },
+        { variantes: [{ ...variante, nome: "Principal" }, ...outras] },
+      ],
+    ];
+    for (const [antiga, trocado] of antigas) {
+      expect(lerLink(codigoDe(antiga))).toEqual({ tatica: { ...COMPLETA, ...trocado } });
+      expect(semLimpar(antiga)).toEqual({ problema: "alterado" });
+    }
   });
 });
 

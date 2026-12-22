@@ -49,3 +49,10 @@ it("espaço no meio também não faz um tipo novo", () => {
   expect(acharTipo(TIPOS_DE_REFERENCIA, "saida  de  pressao")).toBe("Saída de pressão");
   expect(acharTipo(TIPOS_DE_REFERENCIA, "Quadrante")).toBeUndefined();
 });
+
+it("a marca que não se vê não faz outro tipo", () => {
+  expect(acharTipo(["Quadrante"], "\u200e Quadrante")).toBe("Quadrante");
+  const usados = ["\u200e Quadrante", "Quadrante", "\u200b", "Rotação\u200f"];
+  expect(agruparTipos(usados).at(-1)!.tipos).toEqual(["Quadrante"]);
+  expect(ordenarTipos(usados)).toEqual(["Rotação", "Quadrante"]);
+});
