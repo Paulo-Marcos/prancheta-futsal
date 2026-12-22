@@ -11,6 +11,7 @@ export const CODIGOS_DO_BANCO = [
   "sem_permissao",
   "mudou_no_servidor",
   "tatica_usada_em_treino",
+  "documento_invalido",
 ] as const;
 
 export type Falha =
