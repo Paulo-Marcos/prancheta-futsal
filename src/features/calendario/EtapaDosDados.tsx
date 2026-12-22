@@ -2,6 +2,7 @@ import { type ComponentRef, type RefObject } from "react";
 import { ScrollView, StyleSheet, View, type TextInput } from "react-native";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { CampoDeTexto } from "@/compartilhado/controles/CampoDeTexto";
+import { mostrarQuemTemFoco } from "@/compartilhado/controles/mostrarQuemTemFoco";
 import type { Volta } from "@/compartilhado/controles/Topo";
 import { nomearDia, type Dia } from "@/dominio/treino/dia";
 import { nomearHora } from "@/dominio/treino/hora";
@@ -59,6 +60,7 @@ export function EtapaDosDados(props: Props) {
     >
       <ScrollView
         testID="dados-do-treino"
+        onLayout={mostrarQuemTemFoco}
         contentContainerStyle={estilos.campos}
         keyboardShouldPersistTaps="handled"
       >

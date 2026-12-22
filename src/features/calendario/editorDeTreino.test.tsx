@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, userEvent } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
+import { mostrarQuemTemFoco } from "@/compartilhado/controles/mostrarQuemTemFoco";
 import type { Treino } from "@/dominio/treino/treino";
 import { criarTreino } from "@/dominio/treino/treino";
 import {
@@ -108,6 +109,20 @@ describe("marcar um treino", () => {
     await tocar("Pronto");
     expect(botao(/^Começa: 23h15/)).toBeOnTheScreen();
     expect(botao("Termina (dia seguinte): 0h45. Trocar")).toBeOnTheScreen();
+  });
+
+  it("o ✕ fecha a folha da hora com o que já foi escolhido", async () => {
+    await abrir();
+    await tocar(/^Termina/);
+    await escolher("radio", "22h");
+    await tocar("Fechar");
+    expect(screen.queryByText("Minutos")).toBeNull();
+    expect(botao("Termina: 22h30. Trocar")).toBeOnTheScreen();
+  });
+
+  it("com o teclado aberto, o campo em foco volta à vista", async () => {
+    await abrir();
+    expect(screen.getByTestId("dados-do-treino")).toHaveProp("onLayout", mostrarQuemTemFoco);
   });
 
   it("recusa fim igual ao começo", async () => {
