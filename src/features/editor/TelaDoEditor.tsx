@@ -56,7 +56,14 @@ export function TelaDoEditor({ tatica: original, nova, volta, aoSalvar, aoConclu
   const baixo = parteDe(desenho) === "inteira";
 
   const mudou = nova || feito(tatica) !== feito(original);
-  const gravacao = useGravacao({ valor: tatica, mudou, gravar, aoConcluir });
+  const gravacao = useGravacao({
+    valor: tatica,
+    mudou,
+    gravar,
+    aoConcluir,
+    // Voltar com uma folha aberta só a fecha: ninguém está saindo, e não há o que perguntar.
+    recuar: janela === null ? undefined : () => setJanela(null),
+  });
 
   async function gravar(): Promise<Resultado> {
     // O passo que só tem o que não se vê conta como em branco.

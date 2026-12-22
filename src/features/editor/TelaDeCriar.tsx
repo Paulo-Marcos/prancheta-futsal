@@ -1,8 +1,8 @@
-import { usePreventRemove, useCanGoBack } from "expo-router";
 import { useRef, useState, type ComponentRef } from "react";
 import type { TextInput } from "react-native";
 import { CampoDeTexto } from "@/compartilhado/controles/CampoDeTexto";
 import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
+import { useVoltarFecha } from "@/compartilhado/gravacao/useVoltarFecha";
 import { FORMACOES_DA_PARTE, type Formacao } from "@/dominio/jogada/formacoes";
 import type { Parte } from "@/dominio/quadra/medidas";
 import { limparLinha } from "@/dominio/tatica/textos";
@@ -38,8 +38,7 @@ export function TelaDeCriar({ grupos, aoCriarTipo, aoAbrirQuadra, aoCopiar }: Pr
   const semNome = nome === "";
 
   // Voltar, no navegador e no Android, volta uma etapa. Quem segue adiante solta a tela antes.
-  const temTelaAtras = useCanGoBack();
-  const soltar = usePreventRemove(etapa === "comeco" && temTelaAtras, voltarAosDados);
+  const soltar = useVoltarFecha(etapa === "comeco", voltarAosDados);
 
   function voltarAosDados() {
     setEtapa("dados");

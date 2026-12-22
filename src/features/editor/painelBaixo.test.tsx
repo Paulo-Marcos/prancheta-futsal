@@ -13,6 +13,7 @@ import {
   gravado,
   passarOEco,
   teclar,
+  tentarSair,
   tocar,
   tocarDeRelance,
   tocarNaPeca,
@@ -133,6 +134,18 @@ it("pelo teclado, Esc larga a peça e devolve o texto do passo", async () => {
   expect(botao("Dar a bola")).toBeOnTheScreen();
   await teclar(screen.getByText("Dar a bola"), "Escape");
   expect(botao(TEXTO)).toBeOnTheScreen();
+});
+
+it("voltar, no aparelho, fecha a folha e não pergunta se a pessoa quer sair", async () => {
+  await abrirNoPasso();
+  await tocar(TEXTO);
+  await escreverNaFolha("P segura.");
+  await tentarSair();
+  expect(screen.queryByText("Pronto")).toBeNull();
+  expect(screen.queryByText("Salvar e sair")).toBeNull();
+  expect(botao(`${TEXTO}: P segura.`)).toBeOnTheScreen();
+  await tentarSair();
+  expect(screen.getByText("Salvar e sair")).toBeOnTheScreen();
 });
 
 it("a orientação que não cabe no painel está nas opções do passo", async () => {
