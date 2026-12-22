@@ -130,15 +130,28 @@ testar("editor e atleta saem da equipe quando quiserem", async (c) => {
   }
 });
 
-testar("cada um escolhe a própria posição, e só a própria", async (c) => {
-  const escolher = (quem, alvo) =>
-    quem.pedir(
-      "update prancheta.membro set posicao = 'P' where equipe_id = $1 and pessoa_id = $2",
-      [c.azul.id, alvo.id],
-    );
-  assert.equal((await escolher(c.atleta, c.atleta)).afetadas, 1);
-  await exigirRecusa(escolher(c.atleta, c.colega));
-  await exigirRecusa(escolher(c.estranho, c.atleta));
+const POSICIONAR = `update prancheta.membro set posicao = $3
+  where equipe_id = $1 and pessoa_id = $2`;
+
+testarPorAtor("definir a posição de alguém", ["dono", "editor"], (c) => [
+  POSICIONAR,
+  [c.azul.id, c.colega.id, "P"],
+]);
+
+testar("o atleta não muda nem a própria posição", async (c) => {
+  for (const posicao of ["F", "D", "E", "P", "G", null]) {
+    const { afetadas } = await c.editor.pedir(POSICIONAR, [c.azul.id, c.atleta.id, posicao]);
+    assert.equal(afetadas, 1);
+    await exigirRecusa(c.atleta.pedir(POSICIONAR, [c.azul.id, c.atleta.id, "D"]));
+  }
+});
+
+testar("editor só define posição na equipe em que é editor", async (c) => {
+  await c.admin(
+    "insert into prancheta.membro (equipe_id, pessoa_id, papel) values ($1, $2, 'atleta')",
+    [c.verde.id, c.editor.id],
+  );
+  await exigirRecusa(c.editor.pedir(POSICIONAR, [c.verde.id, c.editor.id, "P"]));
 });
 
 // --- autopromoção ----------------------------------------------------------

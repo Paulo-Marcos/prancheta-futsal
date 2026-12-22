@@ -6,6 +6,7 @@ export type Acao =
   | "marcarEstudo"
   | "verQuemEstudou"
   | "editarConteudo"
+  | "definirPosicao"
   | "convidarAtleta"
   | "convidarEditor"
   | "gerirMembros"
@@ -24,6 +25,7 @@ const PERMITIDOS: Record<Acao, readonly Papel[]> = {
   marcarEstudo: TODOS,
   verQuemEstudou: TECNICOS,
   editarConteudo: TECNICOS,
+  definirPosicao: TECNICOS,
   convidarAtleta: TECNICOS,
   convidarEditor: SO_DONO,
   gerirMembros: SO_DONO,

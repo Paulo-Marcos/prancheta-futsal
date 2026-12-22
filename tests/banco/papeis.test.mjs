@@ -23,6 +23,10 @@ const PEDIDO_DE = {
     "insert into prancheta.tatica (equipe_id, nome, tipo) values ($1, 'Nova', 'Ataque')",
     [c.azul.id],
   ],
+  definirPosicao: (c) => [
+    "update prancheta.membro set posicao = 'P' where equipe_id = $1 and pessoa_id = $2",
+    [c.azul.id, c.colega.id],
+  ],
   convidarAtleta: (c) => [CONVIDAR, [c.azul.id, "atleta"]],
   convidarEditor: (c) => [CONVIDAR, [c.azul.id, "editor"]],
   gerirMembros: (c) => [

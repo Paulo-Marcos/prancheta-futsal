@@ -7,6 +7,7 @@ const TABELA: [Acao, Record<Papel, boolean>][] = [
   ["marcarEstudo", { dono: true, editor: true, atleta: true }],
   ["verQuemEstudou", { dono: true, editor: true, atleta: false }],
   ["editarConteudo", { dono: true, editor: true, atleta: false }],
+  ["definirPosicao", { dono: true, editor: true, atleta: false }],
   ["convidarAtleta", { dono: true, editor: true, atleta: false }],
   ["convidarEditor", { dono: true, editor: false, atleta: false }],
   ["gerirMembros", { dono: true, editor: false, atleta: false }],

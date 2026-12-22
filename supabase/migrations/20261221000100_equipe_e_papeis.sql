@@ -64,7 +64,7 @@ as $$
   where m.equipe_id = p_equipe and m.pessoa_id = prancheta.pessoa_atual()
 $$;
 
--- Dono e editor criam e editam táticas e treinos. Nunca devolve nulo.
+-- Dono e editor criam e editam táticas e treinos, e definem posições. Nunca devolve nulo.
 create function prancheta.pode_editar(p_equipe uuid) returns boolean
 language sql stable set search_path = ''
 as $$ select coalesce(prancheta.meu_papel(p_equipe) in ('dono', 'editor'), false) $$;
@@ -239,9 +239,10 @@ create policy "membro vê os membros" on prancheta.membro
 for select to authenticated
 using (prancheta.meu_papel(equipe_id) is not null);
 
-create policy "cada um escolhe a própria posição" on prancheta.membro
+-- A única coluna concedida é posicao. "Eu sou", no app, é outra coisa: fica no aparelho.
+create policy "dono e editor definem a posição" on prancheta.membro
 for update to authenticated
-using (pessoa_id = (select prancheta.pessoa_atual()));
+using (prancheta.pode_editar(equipe_id));
 
 create policy "dono remove, e cada um pode sair" on prancheta.membro
 for delete to authenticated
