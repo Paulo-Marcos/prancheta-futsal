@@ -126,7 +126,9 @@ link só tem a marca depois de guardada.
 
 "Arquivar" em Opções abre uma folha por cima do painel. A arquivada some da lista, da busca, das contagens e da
 escolha para o roteiro; continua abrindo pelos treinos, pelo endereço e em "Arquivadas", no pé do painel "Mostrar",
-que só existe quando há alguma. Nela, Opções avisa e troca "Arquivar" por "Desarquivar".
+que só existe quando há alguma. Nela, Opções tem a etiqueta "Arquivada" ao lado do título e troca
+"Arquivar" por "Desarquivar". A página exportada já vem com os exemplos: um script no `<head>` esconde os arquivados
+antes do primeiro desenho, para nenhum piscar na lista.
 
 - **"Apagar para sempre"** só aparece na folha da tática da pessoa que nenhum treino usa. Pergunta outra vez e
   confere os treinos de novo na hora: se um passou a usá-la, volta à primeira folha e diz por quê.

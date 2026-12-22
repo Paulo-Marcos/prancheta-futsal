@@ -1,6 +1,7 @@
 import { ScrollViewStyleReset, useServerDocumentContext } from "expo-router/html";
 import type { PropsWithChildren } from "react";
 import { cores } from "@/compartilhado/tema/tema";
+import { ESCONDER_ARQUIVADAS } from "@/infraestrutura/aparelho/arquivadasNaAbertura";
 
 /** Pasta em que o site mora. O Expo preenche com o `baseUrl` do app.json ao exportar. */
 const BASE = process.env.EXPO_BASE_URL ?? "";
@@ -23,6 +24,7 @@ export default function Casca({ children }: PropsWithChildren) {
         <link rel="apple-touch-icon" href={`${BASE}/icones/apple-touch-icon.png`} />
         <ScrollViewStyleReset />
         <style dangerouslySetInnerHTML={{ __html: ESTILO }} />
+        <script dangerouslySetInnerHTML={{ __html: ESCONDER_ARQUIVADAS }} />
         {headNodes}
       </head>
       <body {...bodyAttributes}>

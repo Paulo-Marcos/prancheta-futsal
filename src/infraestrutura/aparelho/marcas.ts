@@ -3,11 +3,13 @@ import type { Marcas } from "@/dominio/tatica/lista";
 import { guardarOuFalhar } from "./memoria";
 import { acharChaves } from "./registros";
 
+export const PREFIXO_DE_ARQUIVADA = "prancheta:arquivada:";
+
 /**
  * Uma chave por marca, fora da tática: a chave existir é a marca. Assim a de exemplo também se marca,
  * o formato da tática não muda e marcar uma nunca regrava outra (ADR 0006).
  */
-const PREFIXOS = { estudo: "prancheta:estudo:", arquivo: "prancheta:arquivada:" } as const;
+const PREFIXOS = { estudo: "prancheta:estudo:", arquivo: PREFIXO_DE_ARQUIVADA } as const;
 export type Marca = keyof typeof PREFIXOS;
 
 export const marcasNoAparelho = {
