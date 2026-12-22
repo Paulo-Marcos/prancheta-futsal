@@ -85,8 +85,10 @@ export const larguraDaQuadra = () => Math.round(largura());
 /** Toca na quadra, em metros. O dedo pode sair do lugar antes de soltar. */
 export async function tocarNaQuadra(x: number, y: number, arrasto = 0) {
   const area = screen.getByTestId("area-de-toque");
-  const pixelsPorMetro = largura() / 22.4;
-  const [locationX, locationY] = [(x + 1.2) * pixelsPorMetro, (y + 2) * pixelsPorMetro];
+  const ehVista = ({ type }: { type: string }) => type === "RNSVGSvgView";
+  const { minX, minY, vbWidth } = screen.getByTestId("quadra").queryAll(ehVista)[0]!.props;
+  const pixelsPorMetro = largura() / vbWidth;
+  const [locationX, locationY] = [(x - minX) * pixelsPorMetro, (y - minY) * pixelsPorMetro];
   const evento = (desvio: number) => ({
     nativeEvent: {
       locationX,

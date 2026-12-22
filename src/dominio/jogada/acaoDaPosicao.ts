@@ -1,8 +1,12 @@
-import { distancia } from "../quadra/medidas";
+import { distancia, type Ponto } from "../quadra/medidas";
 import { ehChute } from "./bolaSolta";
-import type { Bola, Desenho, Posicao } from "./jogada";
-import { quadroApos } from "./quadro";
+import { ehAdversario, type Bola, type Desenho, type Posicao } from "./jogada";
+import { quadroApos, type Quadro } from "./quadro";
+import { bolaDoAdversario } from "./trajetoria";
 import { PARADO_EM_METROS } from "./treinarPosicao";
+
+/** Chegar até esta distância de quem tem a bola é marcar de perto. */
+const PERTO_DA_BOLA = 3;
 
 /** O que a posição faz no passo `numero`, em poucas palavras. Nulo se ela não está em quadra. */
 export function descreverAcao(desenho: Desenho, numero: number, posicao: Posicao): string | null {
@@ -19,17 +23,27 @@ export function descreverAcao(desenho: Desenho, numero: number, posicao: Posicao
   const verbos = [
     tinhaABola && !temABola && largarABola(depois.bola),
     conduz && "conduz",
-    andou && !conduz && "corre",
-    !tinhaABola && temABola && "recebe",
+    andou && !conduz && (aperta(depois, origem, destino) ? "aperta" : "corre"),
+    !tinhaABola && temABola && (bolaDoAdversario(desenho, numero) ? "rouba a bola" : "recebe"),
     passo.bloqueio === posicao && "bloqueia",
   ].filter((verbo) => verbo !== false);
 
-  // Com três, correr é o que menos falta faz: a seta já mostra.
-  const curtos = verbos.length > 2 ? verbos.filter((verbo) => verbo !== "corre") : verbos;
+  // Dois bastam. Com três, a corrida é o que menos falta faz: a seta já mostra.
+  const curtos =
+    verbos.length > 2 ? verbos.filter((verbo) => verbo !== "corre" && verbo !== "aperta") : verbos;
   return `Você ${curtos.join(" e ") || "fica parado"}`;
 }
 
 function largarABola(destino: Bola): string {
   if (ehChute(destino)) return "finaliza";
-  return typeof destino === "string" ? "passa" : "toca no espaço";
+  if (typeof destino !== "string") return "toca no espaço";
+  return ehAdversario(destino) ? "perde a bola" : "passa";
+}
+
+/** A bola fica com um adversário, e a corrida termina mais perto dele do que começou. */
+function aperta({ pecas, bola }: Quadro, origem: Ponto, destino: Ponto): boolean {
+  const alvo = typeof bola === "string" && ehAdversario(bola) ? pecas[bola] : undefined;
+  if (!alvo) return false;
+  const chegada = distancia(destino, alvo);
+  return chegada <= PERTO_DA_BOLA && chegada < distancia(origem, alvo);
 }

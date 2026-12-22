@@ -1,13 +1,14 @@
 import { derivarAte, passoEmBranco, passoVazio, semPassosVazios } from "../jogada/edicao";
-import { alternarMarcadores, desenharFormacao, type Formacao } from "../jogada/formacoes";
+import { comecarDesenho, type Formacao } from "../jogada/formacoes";
 import type { Desenho, Variante } from "../jogada/jogada";
+import type { Parte } from "../quadra/medidas";
 import { escolherCapa } from "./capa";
 import { SISTEMAS, type Tatica } from "./tatica";
 
-type Nova = { id: string; nome: string; tipo: string; formacao: Formacao };
+type Nova = { id: string; nome: string; tipo: string; parte?: Parte; formacao: Formacao };
 
-export function criarTatica({ id, nome, tipo, formacao }: Nova): Tatica {
-  const desenho = alternarMarcadores(desenharFormacao(formacao));
+export function criarTatica({ id, nome, tipo, parte, formacao }: Nova): Tatica {
+  const desenho = comecarDesenho(formacao, parte);
   const sistema = SISTEMAS.find((este) => este === formacao);
   return {
     id,

@@ -1,16 +1,15 @@
 import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
-import type { Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { Coluna } from "@/compartilhado/controles/Coluna";
 import { Texto } from "@/compartilhado/controles/Texto";
-import { Topo } from "@/compartilhado/controles/Topo";
+import { Topo, type Volta } from "@/compartilhado/controles/Topo";
 import { cores } from "@/compartilhado/tema/tema";
 
 type Props = {
   titulo: string;
-  volta?: { para: Href; nome: string };
+  volta?: Volta;
   /** Fica sempre à vista, no pé da tela. */
   acao?: { nome: string; aoTocar: () => void };
   children: ReactNode;
@@ -64,8 +63,9 @@ export function Grupo({ nome, cresce = false, children }: PropsDoGrupo) {
 const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.fundo },
   rolagem: { flex: 1 },
-  campos: { flexGrow: 1, paddingHorizontal: 20, paddingVertical: 12, gap: 12 },
+  // Embaixo, quem separa é o rodapé: em 360x560 os campos cabem também com o aviso do nome.
+  campos: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 4, gap: 12 },
   rodape: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 20 },
-  grupo: { gap: 8 },
+  grupo: { gap: 6 },
   cresce: { flexGrow: 1 },
 });

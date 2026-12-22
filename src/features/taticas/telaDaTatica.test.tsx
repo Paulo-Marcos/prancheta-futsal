@@ -254,6 +254,31 @@ describe("textos do técnico", () => {
     conferir();
   });
 
+  it("conta a segunda linha do título, que uma ação comprida pede", async () => {
+    await abrir(comTexto("palavra ".repeat(25).trim()));
+    await medir(600, 150);
+    // "Passo 2 de 2" numa linha e "Você toca no espaço e corre" na outra.
+    await avisarAltura("medidor-de-titulos", 40);
+    expect(alturaDoLugar()).toBe(40 + 2 + 150);
+    // Numa linha só, o selo da resposta ainda é o mais alto.
+    await avisarAltura("medidor-de-titulos", 20);
+    expect(alturaDoLugar()).toBe(36 + 150);
+  });
+
+  it("mede os títulos de todas as posições: trocar de posição não mexe na quadra", async () => {
+    await abrir();
+    const medidos = () =>
+      screen
+        .getByTestId("medidor-de-titulos", { includeHiddenElements: true })
+        .queryAll(({ type }) => type === "Text")
+        .map((no) => no.children.join(""));
+    const antes = medidos();
+    // O que faz quem foi escolhido e o que faria outra posição.
+    expect(antes).toEqual(expect.arrayContaining(["Você conduz", "Você fica parado"]));
+    await escolher("Pivô");
+    expect(medidos()).toEqual(antes);
+  });
+
   it.each([
     ["só até onde sobra", 430, 150, LUGAR_DO_TEXTO + 430 - 390 / PROPORCAO],
     ["nada, quando a quadra usa tudo", 307, 150, LUGAR_DO_TEXTO],

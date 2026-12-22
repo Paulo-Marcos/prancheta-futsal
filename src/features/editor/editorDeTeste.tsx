@@ -38,14 +38,18 @@ export const aoConcluir = jest.fn();
 /** Quantas vezes o React desenhou a tela. */
 export const aoDesenhar = jest.fn();
 
-export async function abrirEditor(tatica = TATICA, nova = false) {
+/** O espaço que dá 10 px por metro no ataque e na defesa, e o que dá na quadra inteira. */
+const MEIA = { width: 224, height: 236 };
+export const TODA = { width: 234, height: 446 };
+
+export async function abrirEditor(tatica = TATICA, nova = false, espaco = MEIA) {
   await render(
     <Profiler id="editor" onRender={aoDesenhar}>
       <TelaDoEditor tatica={tatica} nova={nova} aoSalvar={aoSalvar} aoConcluir={aoConcluir} />
     </Profiler>,
   );
   await fireEvent(screen.getByTestId("entorno"), "layout", {
-    nativeEvent: { layout: { x: 0, y: 0, width: 224, height: 236 } },
+    nativeEvent: { layout: { x: 0, y: 0, ...espaco } },
   });
 }
 
@@ -57,7 +61,12 @@ export const tocar = (name: string | RegExp) => apertar(botao(name));
 export const escrever = (nome: string | RegExp, texto: string) =>
   fireEvent.changeText(campo(nome), texto);
 
-const px = ([x, y]: Ponto): Ponto => [(x + 1.2) * 10, (y + 2) * 10];
+/** Do ponto da quadra para os pixels, pelo recorte que está na tela. */
+function px([x, y]: Ponto): Ponto {
+  const ehVista = ({ type }: { type: string }) => type === "RNSVGSvgView";
+  const { minX, minY } = screen.getByTestId("quadra").queryAll(ehVista)[0]!.props;
+  return [(x - minX) * 10, (y - minY) * 10];
+}
 const toque = (de: Ponto, ate: Ponto, identifier = "0") => ({
   nativeEvent: {
     identifier,

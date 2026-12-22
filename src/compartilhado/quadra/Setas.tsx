@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from "react-native-svg";
-import type { Desenho, Posicao } from "@/dominio/jogada/jogada";
+import { parteDe, type Desenho, type Posicao } from "@/dominio/jogada/jogada";
 import {
   barraDoBloqueio,
   rastrosDoPasso,
@@ -8,8 +8,9 @@ import {
   type Rastro,
 } from "@/dominio/jogada/rastro";
 import { aparar, direcaoFinal, ondular, type TipoDeTrajetoria } from "@/dominio/jogada/trajetoria";
+import { RECORTES } from "@/dominio/quadra/medidas";
 import { coresDaQuadra as cor } from "./cores";
-import { caminhoSvg, centimetros } from "./enquadramento";
+import { caminhoSvg, centimetros, noPonto } from "./enquadramento";
 import { useIdDeSvg } from "./useIdDeSvg";
 
 const COR: Record<DonoDoRastro, string> = {
@@ -36,7 +37,8 @@ const PONTA: Record<TipoDeTrajetoria, number> = {
   passe: 1.08,
   chute: 1.35,
 };
-const DO_ADVERSARIO = { grossura: 0.1, ponta: 0.62 };
+/** O passe dele é tracejado: na grossura da corrida, sumiria. */
+const DO_ADVERSARIO = { corrida: 0.1, passe: 0.16, ponta: 0.62 };
 const ONDA = { amplitude: 0.34, comprimento: 1.15 };
 const TRACO_DO_PASSE = "0.5 0.48";
 
@@ -44,21 +46,26 @@ type Props = { desenho: Desenho; passo: number; voce: Posicao | null };
 
 /** Tudo o que se mexe neste passo, com a marca de onde cada peça saiu. */
 export const Setas = memo(function Setas({ desenho, passo, voce }: Props) {
+  const { escala } = RECORTES[parteDe(desenho)];
   return rastrosDoPasso(desenho, passo, voce).map((rastro) => (
     <G key={rastro.peca}>
-      {rastro.origem && <PosicaoAnterior dono={rastro.dono} origem={rastro.origem} />}
-      {rastro.pontos.length > 0 && <Seta {...rastro} />}
+      {rastro.origem && (
+        <PosicaoAnterior dono={rastro.dono} origem={rastro.origem} escala={escala} />
+      )}
+      {rastro.pontos.length > 0 && <Seta {...rastro} escala={escala} />}
     </G>
   ));
 });
 
-function PosicaoAnterior({ dono, origem }: Required<Pick<Rastro, "dono" | "origem">>) {
+type PropsDaPosicao = Required<Pick<Rastro, "dono" | "origem">> & { escala: number };
+
+function PosicaoAnterior({ dono, origem, escala }: PropsDaPosicao) {
   const adversario = dono === "adversario";
   return (
     <Circle
       cx={origem[0]}
       cy={origem[1]}
-      r={adversario ? 0.6 : 0.86}
+      r={(adversario ? 0.6 : 0.86) * escala}
       fill={adversario ? "none" : cor.contorno}
       fillOpacity={0.22}
       stroke={COR[dono]}
@@ -69,11 +76,15 @@ function PosicaoAnterior({ dono, origem }: Required<Pick<Rastro, "dono" | "orige
   );
 }
 
-export function Seta({ pontos, tipo, dono }: Pick<Rastro, "pontos" | "tipo" | "dono">) {
+type PropsDaSeta = Pick<Rastro, "pontos" | "tipo" | "dono"> & { escala?: number };
+
+export function Seta({ pontos, tipo, dono, escala = 1 }: PropsDaSeta) {
   const id = useIdDeSvg();
   const adversario = dono === "adversario";
-  const grossura = adversario ? DO_ADVERSARIO.grossura : GROSSURA[tipo];
-  const ponta = adversario ? DO_ADVERSARIO.ponta : PONTA[tipo];
+  const passe = tipo === "passe";
+  const doAdversario = passe ? DO_ADVERSARIO.passe : DO_ADVERSARIO.corrida;
+  const grossura = centimetros((adversario ? doAdversario : GROSSURA[tipo]) * escala);
+  const ponta = centimetros((adversario ? DO_ADVERSARIO.ponta : PONTA[tipo]) * escala);
   // O corpo para antes do fim para não aparecer por baixo da ponta.
   const corpo = aparar(pontos, 0, ponta * 0.7);
   const inicio = pontos[0];
@@ -83,7 +94,6 @@ export function Seta({ pontos, tipo, dono }: Pick<Rastro, "pontos" | "tipo" | "d
   const linha = tipo === "conducao" ? ondular(corpo, ONDA.amplitude, ONDA.comprimento) : corpo;
   const [dx, dy] = direcaoFinal(pontos);
   const angulo = centimetros((Math.atan2(dy, dx) * 180) / Math.PI);
-  const passe = tipo === "passe";
   const traco = {
     d: caminhoSvg(linha),
     fill: "none",
@@ -136,9 +146,9 @@ const FOLGA_DA_BARRA = { nossa: 1.1, voce: 1.4 };
 export const Bloqueio = memo(function Bloqueio({ desenho, passo, voce }: Props) {
   const barra = barraDoBloqueio(desenho, passo);
   if (!barra) return null;
-  const [x, y] = barra.centro;
+  const { escala } = RECORTES[parteDe(desenho)];
   return (
-    <G transform={`translate(${x} ${y}) rotate(${centimetros(barra.angulo)})`}>
+    <G transform={`${noPonto(barra.centro, escala)} rotate(${centimetros(barra.angulo)})`}>
       <Rect
         x={barra.quem === voce ? FOLGA_DA_BARRA.voce : FOLGA_DA_BARRA.nossa}
         y={-1.15}

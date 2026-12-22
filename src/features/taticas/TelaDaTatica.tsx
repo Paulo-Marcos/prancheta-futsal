@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Coluna } from "@/compartilhado/controles/Coluna";
@@ -7,11 +7,12 @@ import { Topo, type Volta } from "@/compartilhado/controles/Topo";
 import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
 import { useMedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { alturas, cores } from "@/compartilhado/tema/tema";
+import { parteDe } from "@/dominio/jogada/jogada";
 import type { Tatica } from "@/dominio/tatica/tatica";
-import { Aprender, TEXTO_DO_INICIO } from "./Aprender";
+import { Aprender, cabecalhosDaVariante, TEXTO_DO_INICIO } from "./Aprender";
 import type { Origem } from "./enderecarTatica";
 import type { PropsDasOpcoes } from "./Opcoes";
-import { CABECALHO, LUGAR_DO_TEXTO, MedidorDeTextos } from "./TextoDoPasso";
+import { alturaDaEtapa, LUGAR_DO_TEXTO, MedidorDeTextos } from "./TextoDoPasso";
 import { Treinar } from "./Treinar";
 import { usePainelDeOpcoes } from "./usePainelDeOpcoes";
 import { usePosicaoEscolhida } from "./usePosicaoEscolhida";
@@ -51,15 +52,19 @@ export function TelaDaTatica(props: Props) {
   const [varianteId, setVarianteId] = useState(varianteInicial);
   const [posicao, escolherPosicao] = usePosicaoEscolhida();
   const painel = usePainelDeOpcoes();
-  const quadra = useMedidaDaQuadra();
+  const quadra = useMedidaDaQuadra(parteDe(tatica.variantes[0].desenho));
   const variante = tatica.variantes.find(({ id }) => id === varianteId) ?? tatica.variantes[0];
   const { modo, passo, comFoco } = entrada;
 
   // O que sobra embaixo da quadra vai para o texto, na medida do mais comprido da variante.
   const [textoMaisAlto, setTextoMaisAlto] = useState(0);
-  const textos = variante.desenho.passos.map(({ texto }) => texto);
+  const [tituloMaisAlto, setTituloMaisAlto] = useState(0);
+  const { desenho } = variante;
+  const cabecalhos = useMemo(() => cabecalhosDaVariante(desenho), [desenho]);
+  const textos = desenho.passos.map(({ texto }) => texto);
   if (textos.length > 0) textos.push(variante.quandoUsar || TEXTO_DO_INICIO);
-  const folga = Math.max(0, Math.min(quadra.sobra, CABECALHO + textoMaisAlto - LUGAR_DO_TEXTO));
+  const pedido = alturaDaEtapa(tituloMaisAlto, textoMaisAlto) - LUGAR_DO_TEXTO;
+  const folga = Math.max(0, Math.min(quadra.sobra, pedido));
 
   const abrir = (novo: Modo, noPasso = 0, levarFoco = false) =>
     setEntrada({ modo: novo, passo: noPasso, comFoco: levarFoco });
@@ -105,7 +110,12 @@ export function TelaDaTatica(props: Props) {
             />
           )}
         </ScrollView>
-        <MedidorDeTextos textos={textos} aoMedir={setTextoMaisAlto} />
+        <MedidorDeTextos
+          textos={textos}
+          cabecalhos={cabecalhos}
+          aoMedirTexto={setTextoMaisAlto}
+          aoMedirCabecalho={setTituloMaisAlto}
+        />
       </Coluna>
     </View>
   );

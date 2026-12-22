@@ -1,23 +1,27 @@
-import { NovaVariante, OpcoesDoPasso, TrocaDeVariante } from "./janelas";
+import { NovaVariante, OpcoesDoPasso, TextoNaFolha, TrocaDeVariante } from "./janelas";
 import type { useEdicao } from "./useEdicao";
 import type { useGestos } from "./useGestos";
 
-export type Janela = "passo" | "variante" | "variantes";
+export type Janela = "passo" | "texto" | "variante" | "variantes";
 
 type Props = {
   aberta: Janela | null;
   aoAbrir: (janela: Janela | null) => void;
   edicao: ReturnType<typeof useEdicao>;
   gestos: ReturnType<typeof useGestos>;
+  /** O que o painel não teve lugar para dizer. */
+  ajuda?: string;
+  aoSairDoTexto: () => void;
 };
 
 /** As folhas de passo e de variante. Quem escolhe algo fecha a folha e recomeça sem peça. */
-export function JanelasDaEdicao({ aberta, aoAbrir, edicao, gestos }: Props) {
+export function JanelasDaEdicao({ aberta, aoAbrir, edicao, gestos, ajuda, aoSairDoTexto }: Props) {
   const fechar = () => aoAbrir(null);
   if (aberta === "passo") {
     return (
       <OpcoesDoPasso
         passo={edicao.passo}
+        ajuda={ajuda}
         aoCriarVariante={() => aoAbrir("variante")}
         aoApagar={() => {
           fechar();
@@ -25,6 +29,17 @@ export function JanelasDaEdicao({ aberta, aoAbrir, edicao, gestos }: Props) {
           edicao.apagarPasso();
         }}
         aoFechar={fechar}
+      />
+    );
+  }
+  if (aberta === "texto") {
+    return (
+      <TextoNaFolha
+        passo={edicao.passo}
+        texto={edicao.desenho.passos[edicao.passo - 1]?.texto ?? ""}
+        aoEscrever={gestos.escrever}
+        aoFechar={fechar}
+        aoSair={aoSairDoTexto}
       />
     );
   }

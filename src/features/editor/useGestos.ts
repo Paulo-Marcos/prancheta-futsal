@@ -7,8 +7,9 @@ import {
   passarBola,
 } from "@/dominio/jogada/edicao";
 import { temMarcadores } from "@/dominio/jogada/formacoes";
-import { ehAdversario, ehPosicao, type Bola, type Peca } from "@/dominio/jogada/jogada";
+import { ehPosicao, parteDe, podeTerABola, type Bola, type Peca } from "@/dominio/jogada/jogada";
 import type { Ponto } from "@/dominio/quadra/medidas";
+import { nomeDosAdversarios } from "./nomes";
 import type { Modo } from "./QuadraDoEditor";
 import type { useEdicao } from "./useEdicao";
 
@@ -18,14 +19,14 @@ export function useGestos(edicao: ReturnType<typeof useEdicao>) {
   const [modo, setModo] = useState<Modo>("mover");
   const [marcada, setMarcada] = useState<Peca | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
-  const [veioDaBola, setVeioDaBola] = useState(false);
+  const [focoNoPainel, setFocoNoPainel] = useState(false);
   // Desfazer pode tirar da quadra a peça que estava escolhida.
   const escolhida = marcada && desenho.inicio.pecas[marcada] ? marcada : null;
   const noInicio = passo === 0;
 
   /** Todo gesto apaga o aviso do anterior e deixa o seu, se tiver. */
   function agir(novoAviso: string | null = null, novoModo: Modo = "mover") {
-    setVeioDaBola(modo === "bola");
+    setFocoNoPainel(modo === "bola");
     setAviso(novoAviso);
     setModo(novoModo);
   }
@@ -33,7 +34,7 @@ export function useGestos(edicao: ReturnType<typeof useEdicao>) {
   /** O passo aberto mudou: a escolha era do outro. */
   function recomecar(novoAviso: string | null = null) {
     agir(novoAviso);
-    setVeioDaBola(false);
+    setFocoNoPainel(false);
     setMarcada(null);
   }
 
@@ -41,16 +42,25 @@ export function useGestos(edicao: ReturnType<typeof useEdicao>) {
     modo,
     escolhida,
     aviso,
-    /** Acabou de sair de "Quem recebe?". */
-    veioDaBola,
+    /** O que tinha o foco saiu da tela, e quem usa o teclado segue do painel. */
+    focoNoPainel,
     agir,
     recomecar,
+
+    fecharAviso() {
+      agir();
+      setFocoNoPainel(true);
+    },
+    largarPeca() {
+      recomecar();
+      setFocoNoPainel(true);
+    },
 
     tocar(peca: Peca | null) {
       edicao.fecharGrupo();
       agir(null, peca === escolhida ? modo : "mover");
       if (!noInicio) return setMarcada(peca);
-      if (peca && !ehAdversario(peca)) edicao.mudar((atual) => passarBola(atual, 0, peca));
+      if (peca && podeTerABola(desenho, peca)) edicao.mudar((atual) => passarBola(atual, 0, peca));
     },
 
     mover(peca: Peca, ponto: Ponto, tecla: boolean) {
@@ -85,7 +95,9 @@ export function useGestos(edicao: ReturnType<typeof useEdicao>) {
 
     bloquear() {
       if (!escolhida || !ehPosicao(escolhida)) return agir("Só atletas da equipe bloqueiam.");
-      if (!temMarcadores(desenho)) return agir("Ligue os marcadores no Início para bloquear.");
+      if (!temMarcadores(desenho)) {
+        return agir(`Ligue os ${nomeDosAdversarios(parteDe(desenho))} no Início para bloquear.`);
+      }
       agir(null, modo);
       edicao.mudar((atual) => alternarBloqueio(atual, passo, escolhida));
     },

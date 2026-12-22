@@ -1,7 +1,7 @@
-import { distancia, type Ponto } from "../quadra/medidas";
-import { ehAdversario, type Desenho, type Peca, type Posicao } from "./jogada";
+import { distancia, RECORTES, type Ponto } from "../quadra/medidas";
+import { ehAdversario, parteDe, type Desenho, type Peca, type Posicao } from "./jogada";
 import { quadroApos } from "./quadro";
-import { aparar, trajetoriasDoPasso, type Trajetoria } from "./trajetoria";
+import { aparar, bolaDoAdversario, trajetoriasDoPasso, type Trajetoria } from "./trajetoria";
 
 /** De quem é o movimento. Decide a cor da seta e quem fica por cima. */
 export type DonoDoRastro = "adversario" | "nossa" | "voce";
@@ -24,6 +24,9 @@ const ordemDe = (rastro: Rastro) => (rastro.peca === "bola" ? 3 : ORDEM[rastro.d
 export function rastrosDoPasso(desenho: Desenho, numero: number, voce: Posicao | null): Rastro[] {
   const antes = quadroApos(desenho, numero - 1);
   const { bola } = quadroApos(desenho, numero);
+  const { escala } = RECORTES[parteDe(desenho)];
+  const aparado = (pontos: Ponto[], saida: number, chegada: number) =>
+    aparar(pontos, saida * escala, chegada * escala);
   return trajetoriasDoPasso(desenho, numero)
     .map((trajetoria): Rastro => {
       const { peca, pontos } = trajetoria;
@@ -34,8 +37,8 @@ export function rastrosDoPasso(desenho: Desenho, numero: number, voce: Posicao |
             : FOLGA_DA_BOLA.chegadaSolta;
         return {
           ...trajetoria,
-          dono: "nossa",
-          pontos: aparar(pontos, FOLGA_DA_BOLA.saida, chegada),
+          dono: bolaDoAdversario(desenho, numero) ? "adversario" : "nossa",
+          pontos: aparado(pontos, FOLGA_DA_BOLA.saida, chegada),
         };
       }
       const dono = donoDe(peca, voce);
@@ -43,7 +46,7 @@ export function rastrosDoPasso(desenho: Desenho, numero: number, voce: Posicao |
         ...trajetoria,
         dono,
         origem: antes.pecas[peca],
-        pontos: aparar(pontos, FOLGA_NA_SAIDA[dono], FOLGA_NA_CHEGADA[dono]),
+        pontos: aparado(pontos, FOLGA_NA_SAIDA[dono], FOLGA_NA_CHEGADA[dono]),
       };
     })
     .sort((a, b) => ordemDe(a) - ordemDe(b));

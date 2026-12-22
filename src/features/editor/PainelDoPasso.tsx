@@ -16,7 +16,7 @@ type Props = {
 
 /** As ferramentas da peça escolhida e o texto do passo. */
 export function PainelDoPasso({ passo, gestos, peloTeclado, botaoCurvar }: Props) {
-  const { modo, escolhida, aviso, veioDaBola } = gestos;
+  const { modo, escolhida, aviso, focoNoPainel } = gestos;
   const orientacao = aviso ?? orientar();
 
   function orientar(): string | null {
@@ -35,7 +35,7 @@ export function PainelDoPasso({ passo, gestos, peloTeclado, botaoCurvar }: Props
         aoCurvar={gestos.ligarCurva}
         aoBloquear={gestos.bloquear}
         botaoCurvar={botaoCurvar}
-        comFoco={peloTeclado && veioDaBola}
+        comFoco={peloTeclado && focoNoPainel}
       />
       {orientacao !== null && (
         <Texto aria-live="polite" cor={cores.suave}>

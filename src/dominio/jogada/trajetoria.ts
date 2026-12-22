@@ -1,6 +1,6 @@
-import { distancia, misturar, type Ponto } from "../quadra/medidas";
+import { distancia, misturar, type Parte, type Ponto } from "../quadra/medidas";
 import { ehChute } from "./bolaSolta";
-import type { Desenho, Peca } from "./jogada";
+import { ehAdversario, parteDe, type Desenho, type Peca } from "./jogada";
 import {
   mesmaBola,
   movimentosDe,
@@ -8,6 +8,7 @@ import {
   quadroApos,
   quadroDurante,
   suavizar,
+  ultimoDono,
   type Quadro,
 } from "./quadro";
 
@@ -34,19 +35,26 @@ export function trajetoriasDoPasso(desenho: Desenho, numero: number): Trajetoria
     pontos: caminhoDaPeca(desenho, numero, peca),
   }));
   if (!mesmaBola(antes.bola, depois.bola)) {
+    const parte = parteDe(desenho);
     trajetorias.push({
-      tipo: ehChute(depois.bola) ? "chute" : "passe",
+      tipo: ehChute(depois.bola) && !bolaDoAdversario(desenho, numero) ? "chute" : "passe",
       peca: "bola",
-      pontos: [pontoDaBola(antes), chegadaDaBola(depois)],
+      pontos: [pontoDaBola(antes, parte), chegadaDaBola(depois, parte)],
     });
   }
   return trajetorias;
 }
 
+/** No passo dado, a bola sai de um adversário, mesmo que já estivesse solta. */
+export function bolaDoAdversario(desenho: Desenho, numero: number): boolean {
+  const dono = ultimoDono(desenho, numero - 1);
+  return dono !== null && ehAdversario(dono);
+}
+
 /** O passe aponta para quem recebe: a bola fica ao lado do pé e a peça taparia a ponta da seta. */
-function chegadaDaBola(quadro: Quadro): Ponto {
+function chegadaDaBola(quadro: Quadro, parte: Parte): Ponto {
   const recebedor = typeof quadro.bola === "string" ? quadro.pecas[quadro.bola] : undefined;
-  return recebedor ?? pontoDaBola(quadro);
+  return recebedor ?? pontoDaBola(quadro, parte);
 }
 
 /** Pontos igualmente espaçados no tempo linear, para traçar a curva. */
@@ -84,7 +92,7 @@ export function animacaoDoPasso(desenho: Desenho, numero: number, peca: Peca | "
  */
 export function animacaoDaJogada(desenho: Desenho, peca: Peca | "bola"): Pick<Animacao, "x" | "y"> {
   const { pecas, bola } = desenho.inicio;
-  const inicio = peca === "bola" ? pontoDaBola({ pecas, bola }) : pecas[peca];
+  const inicio = peca === "bola" ? pontoDaBola({ pecas, bola }, parteDe(desenho)) : pecas[peca];
   if (!inicio) throw new Error(`${peca} não está em quadra.`);
   const passos = desenho.passos.map((_, i) => animacaoDoPasso(desenho, i + 1, peca));
   return {

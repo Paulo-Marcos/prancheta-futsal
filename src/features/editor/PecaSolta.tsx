@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
-import { CamadaDaPeca, deslocarAte } from "@/compartilhado/quadra/CamadaDaPeca";
+import { CamadaDaPeca, useDeslocamento } from "@/compartilhado/quadra/CamadaDaPeca";
 import type { Peca } from "@/dominio/jogada/jogada";
 import type { Ponto } from "@/dominio/quadra/medidas";
 
@@ -23,14 +23,15 @@ type Props = {
 
 /** A peça fica no lugar do desenho até o dedo a levar. No arrasto só o transform dela muda. */
 export function PecaSolta({ id, ponto, arrasto, vez, pixelsPorMetro, presaA, children }: Props) {
+  const deslocarAte = useDeslocamento(pixelsPorMetro);
   const estilo = useAnimatedStyle(() => {
     const agora = arrasto.value?.vez === vez ? arrasto.value : null;
-    if (agora && agora.alvo === id) return deslocarAte(agora.x, agora.y, pixelsPorMetro);
+    if (agora && agora.alvo === id) return deslocarAte(agora.x, agora.y);
     if (agora && presaA && agora.alvo === presaA.peca) {
       const [x, y] = presaA.ponto;
-      return deslocarAte(ponto[0] + agora.x - x, ponto[1] + agora.y - y, pixelsPorMetro);
+      return deslocarAte(ponto[0] + agora.x - x, ponto[1] + agora.y - y);
     }
-    return deslocarAte(ponto[0], ponto[1], pixelsPorMetro);
+    return deslocarAte(ponto[0], ponto[1]);
   });
   return (
     <CamadaDaPeca testID={`peca-${id}`} pixelsPorMetro={pixelsPorMetro} estilo={estilo}>

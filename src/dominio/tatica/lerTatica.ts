@@ -1,4 +1,4 @@
-import { VERSAO_DO_DESENHO } from "../jogada/jogada";
+import { parteDe, VERSAO_DO_DESENHO, type Variante } from "../jogada/jogada";
 import { lerDesenho } from "../jogada/validarDesenho";
 import type { Tatica } from "./tatica";
 import { limparTipo, TAMANHO_DO_TIPO } from "./tipos";
@@ -19,6 +19,9 @@ export function lerTatica(valor: unknown): Tatica {
     throw new Error("A tática precisa de pelo menos uma variante.");
   }
   for (const variante of variantes) conferirVariante(variante);
+  if (new Set((variantes as Variante[]).map(({ desenho }) => parteDe(desenho))).size > 1) {
+    throw new Error("As variantes são de partes diferentes da quadra.");
+  }
   if (new Set(variantes.map(({ id: deVariante }) => deVariante)).size < variantes.length) {
     throw new Error("Duas variantes têm o mesmo id.");
   }

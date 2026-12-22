@@ -12,6 +12,7 @@ type Props = { peca: Peca; voce: Posicao | null };
 /** Uma peça centrada na origem, em metros. Forma e tamanho também dizem de quem ela é. */
 export function DesenhoDaPeca({ peca, voce }: Props) {
   if (peca === "GA") return <GoleiroAdversario />;
+  if (peca === "G") return <NossoGoleiro />;
   if (ehAdversario(peca)) return <Adversario />;
   return peca === voce ? <Voce letra={peca} /> : <Nossa letra={peca} />;
 }
@@ -26,6 +27,24 @@ function Nossa({ letra }: { letra: string }) {
           <Circle r={0.86} fill={preenchimento} />
           <Letra tamanho={1.02} tinta={cor.linha}>
             {letra}
+          </Letra>
+        </>
+      )}
+    </ComGradiente>
+  );
+}
+
+/** Quadrado, como o goleiro deles: a forma diz que é goleiro, e a cor, de quem. */
+function NossoGoleiro() {
+  return (
+    <ComGradiente luz={cor.nossaLuz} base={cor.nossa}>
+      {(preenchimento) => (
+        <>
+          <Sombra raio={1} />
+          <Rect x={-1} y={-1} width={2} height={2} rx={0.55} fill={cor.linha} />
+          <Rect x={-0.86} y={-0.86} width={1.72} height={1.72} rx={0.45} fill={preenchimento} />
+          <Letra tamanho={1.02} tinta={cor.linha}>
+            G
           </Letra>
         </>
       )}

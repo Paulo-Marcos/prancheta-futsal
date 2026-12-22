@@ -1,14 +1,17 @@
 import { Circle, G, Path } from "react-native-svg";
 import type { Ponto } from "@/dominio/quadra/medidas";
 import { coresDaQuadra as cor } from "./cores";
+import { noPonto } from "./enquadramento";
+import { useRecorte } from "./recorte";
 
 /** De quem é a mira. No treino ela é você, amarela; no editor é só um lugar da quadra. */
 export type TomDaMira = "voce" | "linha";
 
 /** O ponto que o Enter confirma, para quem usa o teclado. */
 export function Mira({ ponto, tom = "voce" }: { ponto: Ponto; tom?: TomDaMira }) {
+  const { escala } = useRecorte();
   return (
-    <G transform={`translate(${ponto.join(" ")})`}>
+    <G transform={noPonto(ponto, escala)}>
       <Circle
         r={1.05}
         fill={cor[tom]}

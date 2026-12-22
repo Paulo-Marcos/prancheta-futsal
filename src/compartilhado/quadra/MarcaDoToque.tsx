@@ -1,6 +1,8 @@
 import { Circle, G, Path } from "react-native-svg";
 import type { Ponto } from "@/dominio/quadra/medidas";
 import { coresDaQuadra as cor } from "./cores";
+import { noPonto } from "./enquadramento";
+import { useRecorte } from "./recorte";
 
 export type Marca = {
   toque: Ponto;
@@ -12,18 +14,29 @@ export type Marca = {
 
 /** O ponto combinado e a distância até o toque. Fica sob as nossas peças, para não cobrir letra. */
 export function PontoCombinado({ toque, alvo, acertou }: Marca) {
+  const { escala } = useRecorte();
   const distancia = `M${toque.join(" ")}L${alvo.join(" ")}`;
   return (
     <>
       {acertou ? (
-        <Path d={distancia} stroke={cor.linha} strokeWidth={0.1} strokeDasharray="0.22 0.22" />
+        <Path
+          d={distancia}
+          stroke={cor.linha}
+          strokeWidth={0.1 * escala}
+          strokeDasharray="0.22 0.22"
+        />
       ) : (
         <G strokeDasharray="0.4 0.4" strokeLinecap="round">
-          <Path d={distancia} stroke={cor.contorno} strokeOpacity={0.5} strokeWidth={0.26} />
-          <Path d={distancia} stroke={cor.voce} strokeWidth={0.13} />
+          <Path
+            d={distancia}
+            stroke={cor.contorno}
+            strokeOpacity={0.5}
+            strokeWidth={0.26 * escala}
+          />
+          <Path d={distancia} stroke={cor.voce} strokeWidth={0.13 * escala} />
         </G>
       )}
-      <G transform={`translate(${alvo.join(" ")})`}>
+      <G transform={noPonto(alvo, escala)}>
         <Circle
           r={1.05}
           fill={cor.voce}
@@ -40,9 +53,10 @@ export function PontoCombinado({ toque, alvo, acertou }: Marca) {
 
 /** Onde o atleta tocou, por cima de tudo. */
 export function ToqueDoAtleta({ toque, acertou, semToque }: Marca) {
+  const { escala } = useRecorte();
   if (semToque) return null;
   return (
-    <G transform={`translate(${toque.join(" ")})`}>
+    <G transform={noPonto(toque, escala)}>
       <Circle r={0.5} fill={cor.voce} stroke={cor.contorno} strokeWidth={0.1} />
       <Path
         d={

@@ -16,6 +16,15 @@ O código só tem letras e números, que nenhum aplicativo de mensagem corta ou 
 
 As três primeiras partes são iguais em toda versão.
 
+| Versão | O que leva                   | Quando se escreve              |
+| ------ | ---------------------------- | ------------------------------ |
+| 1      | A tática, sempre de ataque   | Tática de ataque               |
+| 2      | O mesmo, e a parte da quadra | Tática de defesa ou de inteira |
+
+A de ataque continua na versão 1: o link fica igual, letra por letra, e abre em qualquer app já instalado.
+Quem recebe um link da versão 2 num app antigo lê "Seu app é mais antigo que o link" e o pedido para
+atualizar. O app novo lê as duas.
+
 **Por quê.** A compressão é própria (`src/dominio/link/compressao.ts`) porque uma tática tem pouco texto para
 um compressor comum aprender: ela já parte de um vocabulário de futsal e sabe que campo vem a seguir. Com o
 endereço do site, os quatro exemplos dão de 270 a 524 letras, e uma tática de 4 variantes com 8 passos e todos

@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, render, screen, userEvent } from "@testing-library/react-native";
 import { Redirect } from "expo-router";
-import { StyleSheet, Text } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { temMarcadores } from "@/dominio/jogada/formacoes";
 import { agruparTipos } from "@/dominio/tatica/tipos";
 import { taticasNoAparelho } from "@/infraestrutura/aparelho/taticas";
@@ -10,7 +10,7 @@ import { comecarTatica } from "./comeco";
 import { EditorDeNova } from "./EditorDeNova";
 import { EscolhaDeTipo } from "./EscolhaDeTipo";
 import { passarOEco, TATICA, tentarSair } from "./editorDeTeste";
-import { saida } from "./rotasDeTeste";
+import { saida, tela } from "./rotasDeTeste";
 import { TaticaPropria } from "./TaticaPropria";
 import type { Leitura } from "./useTaticasGuardadas";
 import { TelaDeCopiar } from "./TelaDeCopiar";
@@ -34,6 +34,11 @@ async function escolherTipo(nome: string) {
   await tocar(/^Tipo: /);
   await tocar(nome);
 }
+/** Segue para "Começar de". O botão que nasce ali ignora o eco do toque. */
+async function continuar() {
+  await tocar("Continuar");
+  passarOEco();
+}
 const guardou = jest.fn<Promise<boolean>, [unknown]>();
 
 afterEach(() => jest.restoreAllMocks());
@@ -46,25 +51,30 @@ beforeEach(async () => {
 describe("Criar tática", () => {
   const aoAbrirQuadra = jest.fn();
   const aoCopiar = jest.fn();
-  beforeEach(() =>
-    render(
-      <TelaDeCriar
-        grupos={agruparTipos([])}
-        aoCriarTipo={guardou}
-        aoAbrirQuadra={aoAbrirQuadra}
-        aoCopiar={aoCopiar}
-      />,
-    ),
+  const criar = () => (
+    <TelaDeCriar
+      grupos={agruparTipos([])}
+      aoCriarTipo={guardou}
+      aoAbrirQuadra={aoAbrirQuadra}
+      aoCopiar={aoCopiar}
+    />
   );
+  beforeEach(async () => {
+    tela.emFoco = true;
+    await render(criar());
+  });
 
   it("exige nome para abrir a quadra", async () => {
     await escrever(/^Nome/, "   ");
-    await tocar("Abrir a quadra");
+    await continuar();
+    expect(screen.queryByRole("button", { name: "Abrir a quadra" })).toBeNull();
     expect(aoAbrirQuadra).not.toHaveBeenCalled();
     expect(screen.getByText("Dê um nome à tática.")).toBeOnTheScreen();
   });
 
-  it("as formações ficam com a altura que sobra, para o botão caber em tela baixa", () => {
+  it("as formações ficam com a altura que sobra, para o botão caber em tela baixa", async () => {
+    await escrever(/^Nome/, "Saída");
+    await continuar();
     const { flexGrow } = StyleSheet.flatten(screen.getByLabelText("Começar de").props.style);
     expect(flexGrow).toBe(1);
   });
@@ -72,6 +82,7 @@ describe("Criar tática", () => {
   it("leva nome, tipo e formação", async () => {
     await escrever(/^Nome/, " Saída ");
     await escolherTipo("Saída de pressão");
+    await continuar();
     await pessoa.press(opcao("2-2"));
     await tocar("Abrir a quadra");
     expect(aoAbrirQuadra).toHaveBeenCalledWith({
@@ -82,12 +93,109 @@ describe("Criar tática", () => {
   });
 
   it("oferece as cinco formações e a cópia, que leva o nome já escrito", async () => {
+    await escrever(/^Nome/, "Minha");
+    await continuar();
     for (const nome of ["3-1", "4-0", "2-2", "Escanteio", "Lateral"]) {
       expect(opcao(nome)).toBeOnTheScreen();
     }
-    await escrever(/^Nome/, "Minha");
     await tocar("Copiar pronta");
     expect(aoCopiar).toHaveBeenCalledWith("Minha");
+  });
+
+  it("começa no ataque, e cada parte traz as suas partidas", async () => {
+    expect(opcao("Ataque. Bola parada, rotação")).toBeChecked();
+    await escrever(/^Nome/, "Marcação");
+    await pessoa.press(opcao("Defesa. Marcação"));
+    await continuar();
+    for (const nome of ["1-2-1", "2-2", "3-1", "Escanteio", "Lateral"]) {
+      expect(opcao(nome)).toBeOnTheScreen();
+    }
+    expect(screen.getAllByRole("radio")).toHaveLength(5);
+    expect(opcao("1-2-1")).toBeChecked();
+    // As prontas são de ataque.
+    expect(screen.queryByRole("button", { name: "Copiar pronta" })).toBeNull();
+    await tocar("Abrir a quadra");
+    expect(aoAbrirQuadra).toHaveBeenCalledWith({
+      nome: "Marcação",
+      tipo: "Rotação",
+      parte: "defesa",
+      formacao: "1-2-1",
+    });
+  });
+
+  it("voltar uma etapa mantém o que já foi escolhido, pela seta e pelo aparelho", async () => {
+    expect(saida.segura).toBe(false);
+    await escrever(/^Nome/, "Saída");
+    await pessoa.press(opcao("Inteira. Saída, contra-ataque"));
+    await continuar();
+    await pessoa.press(opcao("Pressão alta"));
+    await tocar("Voltar para o nome e a parte");
+    expect(screen.getByLabelText(/^Nome/).props.value).toBe("Saída");
+    expect(opcao("Inteira. Saída, contra-ataque")).toBeChecked();
+    await continuar();
+    expect(opcao("Pressão alta")).toBeChecked();
+    expect(saida.segura).toBe(true);
+    await act(() => saida.tentar({ repeat: saida.repetir }));
+    expect(botao("Continuar")).toBeOnTheScreen();
+    expect(saida.segura).toBe(false);
+  });
+
+  it("só segura a saída enquanto está na frente: copiar deixa a tela atrás", async () => {
+    await escrever(/^Nome/, "Saída");
+    await continuar();
+    expect(saida.segura).toBe(true);
+    tela.emFoco = false;
+    await screen.rerender(criar());
+    expect(saida.segura).toBe(false);
+    // De volta da cópia, voltar é de novo uma etapa.
+    tela.emFoco = true;
+    await screen.rerender(criar());
+    expect(saida.segura).toBe(true);
+  });
+
+  it("a etapa nova recebe o foco, para o leitor de tela dizer que mudou", async () => {
+    const focar = jest.spyOn(View.prototype, "focus");
+    await escrever(/^Nome/, "Saída");
+    await continuar();
+    const quem = focar.mock.contexts.at(-1) as unknown as { props: Record<string, unknown> };
+    expect(quem.props["aria-label"] ?? quem.props.accessibilityLabel).toBe("Começar de");
+  });
+
+  it("na inteira, o cartão mostra a metade em que a bola começa", async () => {
+    await escrever(/^Nome/, "Saída");
+    await pessoa.press(opcao("Inteira. Saída, contra-ataque"));
+    await continuar();
+    const topo = (nome: string) =>
+      opcao(nome).queryAll(({ type }) => type === "RNSVGSvgView")[0]!.props.minY;
+    expect(topo("3-1")).toBe(17.6);
+    expect(topo("Pressão alta")).toBe(-2);
+  });
+
+  it("trocar de parte troca a partida, que podia não existir na outra", async () => {
+    await escrever(/^Nome/, "Saída");
+    await pessoa.press(opcao("Inteira. Saída, contra-ataque"));
+    await continuar();
+    await pessoa.press(opcao("Contra-ataque"));
+    await tocar("Voltar para o nome e a parte");
+    await pessoa.press(opcao("Ataque. Bola parada, rotação"));
+    await continuar();
+    await tocar("Abrir a quadra");
+    expect(aoAbrirQuadra).toHaveBeenCalledWith({
+      nome: "Saída",
+      tipo: "Rotação",
+      formacao: "3-1",
+    });
+  });
+
+  it("o toque duplo em Continuar não abre a quadra, e abrir solta a tela", async () => {
+    await escrever(/^Nome/, "Saída");
+    await tocar("Continuar");
+    await fireEvent.press(botao("Abrir a quadra"));
+    expect(aoAbrirQuadra).not.toHaveBeenCalled();
+    passarOEco();
+    await tocar("Abrir a quadra");
+    expect(saida.soltar).toHaveBeenCalledTimes(1);
+    expect(aoAbrirQuadra).toHaveBeenCalledTimes(1);
   });
 
   it("mostra os tipos em grupos, com o escolhido marcado, e fecha ao escolher", async () => {
@@ -108,6 +216,7 @@ describe("Criar tática", () => {
     expect(guardou).toHaveBeenCalledWith("Contra ataque");
     expect(screen.queryByRole("button", { name: "Criar tipo" })).toBeNull();
     await escrever(/^Nome/, "Saída");
+    await continuar();
     await tocar("Abrir a quadra");
     expect(aoAbrirQuadra.mock.lastCall![0].tipo).toBe("Contra ataque");
   });
@@ -141,10 +250,11 @@ describe("Criar tática", () => {
 
   it("não aceita nome só com o que não se vê, e abre a quadra com o nome limpo", async () => {
     await escrever(/^Nome/, "\u200b\u200e");
-    await tocar("Abrir a quadra");
+    await continuar();
     expect(screen.getByText("Dê um nome à tática.")).toBeOnTheScreen();
     expect(aoAbrirQuadra).not.toHaveBeenCalled();
     await escrever(/^Nome/, "\u200e Saída \u2066 nossa");
+    await continuar();
     await tocar("Abrir a quadra");
     expect(aoAbrirQuadra).toHaveBeenCalledWith(expect.objectContaining({ nome: "Saída nossa" }));
   });
@@ -184,6 +294,15 @@ describe("o começo pedido pelo endereço", () => {
     expect(temMarcadores(nova.variantes[0].desenho)).toBe(true);
   });
 
+  it.each([
+    ["defesa", "1-2-1"],
+    ["inteira", "Contra-ataque"],
+  ])("monta a partida da parte: %s", (parte, formacao) => {
+    const nova = comecarTatica("n1", { ...pedido, parte, formacao }, [])!;
+    expect(nova.variantes[0].desenho.parte).toBe(parte);
+    expect(comecarTatica("n1", { ...pedido, formacao }, [])).toBeNull();
+  });
+
   it("abre com o primeiro de cada quando o endereço repete um dado", async () => {
     const repetido = { ...pedido, nome: ["Saída", "Outra"], formacao: ["2-2", "4-0"] };
     await render(<EditorDeNova pedido={repetido} prontas={[]} aoConcluir={jest.fn()} />);
@@ -203,6 +322,7 @@ describe("o começo pedido pelo endereço", () => {
     ["sem nome", { ...pedido, nome: " " }],
     ["sem tipo", { ...pedido, tipo: undefined }],
     ["formação que não existe", { ...pedido, formacao: "5-0" }],
+    ["parte que não existe", { ...pedido, parte: "metade" }],
     ["cópia de quem não existe", { copiar: "sumiu" }],
   ])("volta a Criar: %s", async (_, ruim) => {
     expect(comecarTatica("n1", ruim, [TATICA])).toBeNull();

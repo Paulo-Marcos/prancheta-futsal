@@ -13,9 +13,20 @@ const FIM = -1;
 const ORDENS_DO_TEXTO = [0, 1, 2, 3, 4, 6];
 const ORDENS_DOS_NUMEROS = [0, 1, 2, 4];
 
-const CAMPOS = ["capa", "variantes", "pecas", "passos", "movimentos", "peca", "bola", "bloqueio"];
+// O lugar na lista entra na compressão: campo novo vai no fim.
+const CAMPOS = [
+  "capa",
+  "variantes",
+  "pecas",
+  "passos",
+  "movimentos",
+  "peca",
+  "bola",
+  "bloqueio",
+  "parte",
+];
 type Campo =
-  "capa" | "variantes" | "pecas" | "passos" | "movimentos" | "peca" | "bola" | "bloqueio";
+  "capa" | "variantes" | "pecas" | "passos" | "movimentos" | "peca" | "bola" | "bloqueio" | "parte";
 
 /**
  * Leva texto, número, ponto e lista ao fio, com a situação em que cada um aparece. Cada função recebe

@@ -14,7 +14,7 @@ acesso para todos e sem desculpa.
 
 ### Repositório de táticas
 
-- Quadra com atletas, marcadores opcionais, bola e passos.
+- Quadra com atletas, marcadores opcionais, bola e passos, no ataque, na defesa ou inteira.
 - Nome, tipo, sistema e texto. Variantes, cada uma dizendo **quando usar**.
 - Links de vídeo e áudio gravado no app.
 - Busca e filtro por tipo. Tática se arquiva, não se apaga: o treino antigo continua apontando para ela.

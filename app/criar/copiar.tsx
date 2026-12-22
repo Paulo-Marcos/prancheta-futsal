@@ -13,9 +13,11 @@ export default function RotaDeCopiar() {
       <TelaDeCopiar
         prontas={TATICAS_DE_EXEMPLO}
         volta={{ para: "/criar", nome: "Voltar para Criar tática" }}
-        aoCopiar={({ id }) =>
-          router.replace({ pathname: "/criar/quadra", params: { copiar: id, nome } })
-        }
+        aoCopiar={({ id }) => {
+          // Quem escolheu não volta a Criar: a quadra fica no lugar das duas telas.
+          if (router.canDismiss()) router.dismiss();
+          router.replace({ pathname: "/criar/quadra", params: { copiar: id, nome } });
+        }}
       />
     </>
   );

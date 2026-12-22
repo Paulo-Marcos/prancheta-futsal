@@ -10,10 +10,11 @@ import { usePeloTeclado } from "@/compartilhado/controles/usePeloTeclado";
 import type { MedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { Quadra } from "@/compartilhado/quadra/Quadra";
 import { descreverAcao } from "@/dominio/jogada/acaoDaPosicao";
+import { POSICOES, type Desenho, type Posicao } from "@/dominio/jogada/jogada";
 import { Opcoes, type PropsDasOpcoes } from "./Opcoes";
 import { enderecarTatica } from "./enderecarTatica";
 import { SemPassos } from "./SemPassos";
-import { DicaDaEtapa, LUGAR_DO_TEXTO } from "./TextoDoPasso";
+import { DicaDaEtapa, LUGAR_DO_TEXTO, type Cabecalho } from "./TextoDoPasso";
 import { useReproducao } from "./useReproducao";
 
 type Props = PropsDasOpcoes & {
@@ -30,6 +31,27 @@ type Props = PropsDasOpcoes & {
 
 export const TEXTO_DO_INICIO = "Veja onde cada um começa.";
 
+/** O alto da dica: onde a pessoa está e o que ela faz ali. */
+export function cabecalhoDoPasso(
+  desenho: Desenho,
+  passo: number,
+  posicao: Posicao | null,
+): Cabecalho {
+  if (passo === 0) return { titulo: "Posição inicial" };
+  return {
+    titulo: `Passo ${passo} de ${desenho.passos.length}`,
+    acao: posicao && descreverAcao(desenho, passo, posicao),
+  };
+}
+
+/** Os de todas as posições, e não só da escolhida: trocar de posição não pode mexer na quadra. */
+export function cabecalhosDaVariante(desenho: Desenho): Cabecalho[] {
+  const todos = desenho.passos.flatMap((_, i) =>
+    POSICOES.map((posicao) => cabecalhoDoPasso(desenho, i + 1, posicao)),
+  );
+  return [...new Map(todos.map((este) => [`${este.titulo} ${este.acao}`, este])).values()];
+}
+
 /** Abre pausada, na posição inicial: quem estuda decide quando a jogada anda. */
 export function Aprender({ medida, folga, passoInicial, comFoco, aoTreinar, ...opcoes }: Props) {
   const { tatica, variante, posicao, editavel, origem, guardar } = opcoes;
@@ -45,13 +67,13 @@ export function Aprender({ medida, folga, passoInicial, comFoco, aoTreinar, ...o
   const { peloTeclado, ouvir } = usePeloTeclado(comFoco);
 
   const noFim = passo === total;
-  const titulo = passo === 0 ? "Posição inicial" : `Passo ${passo} de ${total}`;
+  const { titulo, acao } = cabecalhoDoPasso(desenho, passo, posicao);
   const dica = dicaDaEtapa();
 
   function dicaDaEtapa() {
     const texto = desenho.passos[passo - 1]?.texto;
     if (texto !== undefined) {
-      return { titulo, texto, acao: posicao && descreverAcao(desenho, passo, posicao) };
+      return { titulo, texto, acao };
     }
     const { quandoUsar } = variante;
     if (quandoUsar) return { titulo: "Quando usar", texto: quandoUsar };

@@ -4,13 +4,13 @@ import { Platform } from "react-native";
 
 /**
  * Voltar, no navegador e no Android, fecha primeiro o que está por cima da tela. Quem chegou por um
- * link não tem tela atrás, e sai como sempre.
+ * link não tem tela atrás, e sai como sempre. O que devolve solta a tela, para quem segue adiante.
  */
 export function useVoltarFecha(aberto: boolean, fechar: () => void) {
   const temTelaAtras = useCanGoBack();
   const segura = aberto && temTelaAtras;
   useRecarregarSemPerguntar(segura);
-  usePreventRemove(segura, fechar);
+  return usePreventRemove(segura, fechar);
 }
 
 /**

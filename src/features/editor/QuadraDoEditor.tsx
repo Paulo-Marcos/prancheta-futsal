@@ -12,13 +12,21 @@ import { MolduraDaQuadra, useMedidaDaQuadra } from "@/compartilhado/quadra/Moldu
 import { Bloqueio, Setas } from "@/compartilhado/quadra/Setas";
 import { alturas } from "@/compartilhado/tema/tema";
 import { alcaDaCurva } from "@/dominio/jogada/edicao";
-import { ehAdversario, type Bola, type Desenho, type Peca } from "@/dominio/jogada/jogada";
+import {
+  ehAdversario,
+  parteDe,
+  podeReceber,
+  type Bola,
+  type Desenho,
+  type Peca,
+} from "@/dominio/jogada/jogada";
 import { pontoDaBola, quadroApos } from "@/dominio/jogada/quadro";
 import { descreverLugar } from "@/dominio/quadra/lugar";
 import {
   dentroDaQuadra,
   distancia,
   prenderBolaNaQuadra,
+  RECORTES,
   type Ponto,
 } from "@/dominio/quadra/medidas";
 import { AlvoDoTeclado } from "./AlvoDoTeclado";
@@ -54,7 +62,8 @@ type Lugar = [Peca, Ponto];
 export function QuadraDoEditor(props: Props) {
   const { desenho, passo, modo, escolhida, peloTeclado } = props;
   const { aoTocar, aoMover, aoCurvar, aoDarABola, aoTerminarCurva } = props;
-  const medida = useMedidaDaQuadra();
+  const parte = parteDe(desenho);
+  const medida = useMedidaDaQuadra(parte);
   const { largura } = medida;
   const arrasto: Arrasto = useSharedValue<EmArrasto | null>(null);
   // Muda junto com o desenho. Apagar o arrasto à parte faria a peça piscar no lugar antigo.
@@ -64,6 +73,8 @@ export function QuadraDoEditor(props: Props) {
   const pecas = Object.entries(quadro.pecas) as Lugar[];
   const nossas = pecas.filter(([peca]) => !ehAdversario(peca));
   const adversarios = pecas.filter(([peca]) => ehAdversario(peca));
+  const ehDestino = (peca: Peca) => podeReceber(desenho, quemPassa, peca);
+  const recebem = [...nossas, ...adversarios].filter(([peca]) => ehDestino(peca));
   const alca = modo === "curvar" && escolhida ? alcaDaCurva(desenho, passo, escolhida) : null;
   const dono = typeof quadro.bola === "string" ? quadro.bola : null;
 
@@ -75,7 +86,7 @@ export function QuadraDoEditor(props: Props) {
 
   function temAnel(peca: Peca): boolean {
     // Pelo teclado quem aponta é a mira.
-    if (modo === "bola") return !peloTeclado && peca !== quemPassa && !ehAdversario(peca);
+    if (modo === "bola") return !peloTeclado && peca !== quemPassa && ehDestino(peca);
     return peca === escolhida;
   }
 
@@ -97,7 +108,7 @@ export function QuadraDoEditor(props: Props) {
         {nossas.map(peca)}
         <PecaSolta
           id="bola"
-          ponto={pontoDaBola(quadro)}
+          ponto={pontoDaBola(quadro, parte)}
           presaA={dono ? { peca: dono, ponto: quadro.pecas[dono]! } : undefined}
           {...comum}
         >
@@ -114,7 +125,7 @@ export function QuadraDoEditor(props: Props) {
 
   const alvosDoTeclado = (pixelsPorMetro: number) => (
     <View id="pecas-da-quadra" style={estilos.alvos}>
-      {(modo === "bola" ? nossas : [...nossas, ...adversarios]).map(([id, ponto]) => (
+      {(modo === "bola" ? recebem : [...nossas, ...adversarios]).map(([id, ponto]) => (
         <AlvoDoTeclado
           key={id}
           nome={descrever(id, ponto)}
@@ -138,7 +149,7 @@ export function QuadraDoEditor(props: Props) {
   );
 
   function descrever(peca: Peca, ponto: Ponto): string {
-    const partes = [nomeDaPeca(peca)];
+    const partes = [nomeDaPeca(peca, parte)];
     if (peca === dono) partes.push("com a bola");
     if (peca === escolhida && modo !== "bola") partes.push("peça escolhida");
     return `${partes.join(", ")}. ${descreverLugar(ponto)}`;
@@ -147,7 +158,10 @@ export function QuadraDoEditor(props: Props) {
   return (
     <MolduraDaQuadra medida={medida}>
       {(pixelsPorMetro) => {
-        const raio = Math.max(RAIO_DA_PECA, alturas.toque / 2 / pixelsPorMetro);
+        const raio = Math.max(
+          RAIO_DA_PECA * RECORTES[parte].escala,
+          alturas.toque / 2 / pixelsPorMetro,
+        );
         return (
           <>
             <View
@@ -157,18 +171,18 @@ export function QuadraDoEditor(props: Props) {
               style={StyleSheet.absoluteFill}
             >
               <Folha>
-                <Chao />
+                <Chao parte={parte} />
               </Folha>
               {largura > 0 && desenharCom(pixelsPorMetro)}
             </View>
             {modo === "bola" ? (
               <AreaDeToque
                 larguraEmPixels={largura}
-                aoTocar={(ponto) => aoDarABola(maisPerto(nossas, ponto, raio)?.[0] ?? ponto)}
-                inicioDaMira={dentroDaQuadra(pontoDaBola(quadro))}
+                aoTocar={(ponto) => aoDarABola(maisPerto(recebem, ponto, raio)?.[0] ?? ponto)}
+                inicioDaMira={dentroDaQuadra(pontoDaBola(quadro, parte), parte)}
                 comFoco={peloTeclado}
                 tom="linha"
-                prender={prenderBolaNaQuadra}
+                prender={(ponto) => prenderBolaNaQuadra(ponto, parte)}
               />
             ) : (
               <AreaDeArrasto
