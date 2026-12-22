@@ -33,6 +33,7 @@ export function TelaDaTatica({ tatica, editavel = false }: Props) {
   const [comOpcoes, setComOpcoes] = useState(false);
   const [area, setArea] = useState<Area | null>(null);
   const variante = tatica.variantes.find(({ id }) => id === varianteId) ?? tatica.variantes[0];
+  const semPassos = variante.desenho.passos.length === 0;
   const treinando = modo === "treinar" && posicao !== null;
 
   function abrir(novo: Modo, passo = 0, comFoco = false) {
@@ -48,7 +49,7 @@ export function TelaDaTatica({ tatica, editavel = false }: Props) {
       <Coluna style={{ backgroundColor: cores.cartao, paddingBottom: margens.bottom }}>
         <Topo
           titulo={tatica.nome}
-          apoio={treinando ? variante.nome : undefined}
+          apoio={treinando || semPassos ? variante.nome : undefined}
           acao={
             editavel && (
               <Pressable
@@ -65,7 +66,7 @@ export function TelaDaTatica({ tatica, editavel = false }: Props) {
           <Abas modo={modo} aoTrocar={(novo) => abrir(novo)} />
         </Topo>
         <ScrollView contentContainerStyle={estilos.conteudo} onLayout={medir} testID="conteudo">
-          {treinando && variante.desenho.passos.length === 0 ? (
+          {semPassos && modo === "treinar" ? (
             <View style={estilos.semPassos}>
               <Aviso
                 icone="quadra"
@@ -90,6 +91,7 @@ export function TelaDaTatica({ tatica, editavel = false }: Props) {
               aoEscolherPosicao={escolherPosicao}
               passoInicial={revisao.passo}
               comFoco={revisao.comFoco}
+              editavel={editavel}
               area={area}
             />
           )}

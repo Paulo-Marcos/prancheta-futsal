@@ -47,15 +47,27 @@ it.each([
   expect(screen.queryByRole("button", { name: nome })).toBeNull();
 });
 
-it("tática só com a posição inicial abre, e diz que não há o que treinar", async () => {
+describe("sem passos", () => {
   const [principal] = TATICA.variantes;
-  const soInicio: Tatica = {
-    ...TATICA,
-    variantes: [{ ...principal, quandoUsar: "", desenho: { ...principal.desenho, passos: [] } }],
-  };
-  await render(<TelaDaTatica tatica={soInicio} />);
-  expect(screen.getByText("Esta variante ainda não tem passos.")).toBeOnTheScreen();
-  expect(screen.queryByRole("button", { name: "Ver de novo" })).toBeNull();
-  await pessoa.press(screen.getByRole("tab", { name: "Treinar" }));
-  expect(screen.getByText("Ainda não há o que treinar")).toBeOnTheScreen();
+  const vazia = { ...principal, desenho: { ...principal.desenho, passos: [] } };
+
+  it("a tática abre na posição inicial e leva à quadra", async () => {
+    await render(<TelaDaTatica tatica={{ ...TATICA, variantes: [vazia] }} editavel />);
+    expect(screen.getByText("Esta tática ainda não tem passos")).toBeOnTheScreen();
+    expect(screen.getByText(principal.nome)).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Ver de novo" })).toBeNull();
+    await tocar("Editar na quadra");
+    expect(router.push).toHaveBeenLastCalledWith("/tatica/paralela/editar");
+    await pessoa.press(screen.getByRole("tab", { name: "Treinar" }));
+    expect(screen.getByText("Ainda não há o que treinar")).toBeOnTheScreen();
+  });
+
+  it("a variante vazia não prende quem quer voltar para a outra", async () => {
+    const outra = { ...vazia, id: "outra", nome: "Fundo" };
+    await render(<TelaDaTatica tatica={{ ...TATICA, variantes: [principal, outra] }} editavel />);
+    await pessoa.press(screen.getByRole("radio", { name: "Fundo" }));
+    expect(screen.getByText("Esta variante ainda não tem passos")).toBeOnTheScreen();
+    await pessoa.press(screen.getByRole("radio", { name: principal.nome }));
+    expect(screen.getByRole("button", { name: "Próximo passo" })).toBeOnTheScreen();
+  });
 });
