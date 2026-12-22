@@ -1,19 +1,28 @@
 import { useRef, type ComponentRef } from "react";
 import type { KeyDownEvent, View } from "react-native";
 
-type Grupo<T> = { valores: readonly T[]; escolhido: T | null; aoEscolher: (valor: T) => void };
+type Grupo<T> = {
+  valores: readonly T[];
+  escolhido: T | null;
+  aoEscolher: (valor: T) => void;
+  /** Presente quando a escolha é opcional: tocar na marcada a desmarca. */
+  aoDesmarcar?: () => void;
+};
 
 /**
  * O que cada opção de um grupo (radio ou aba) precisa para obedecer ao teclado: uma parada só do
- * Tab, setas que andam e escolhem, Espaço que escolhe. Tocar na que já está marcada não faz nada.
+ * Tab, setas que andam e escolhem, Espaço que escolhe. Tocar na que já está marcada só a desmarca
+ * se a escolha for opcional.
  */
-export function useOpcoesPorTeclado<T>({ valores, escolhido, aoEscolher }: Grupo<T>) {
+export function useOpcoesPorTeclado<T>(grupo: Grupo<T>) {
+  const { valores, escolhido, aoEscolher, aoDesmarcar } = grupo;
   const opcoes = useRef<(ComponentRef<typeof View> | null)[]>([]);
   const parada = Math.max(0, valores.indexOf(escolhido as T));
 
   function escolher(indice: number) {
     const valor = valores[indice] as T;
     if (valor !== escolhido) aoEscolher(valor);
+    else aoDesmarcar?.();
   }
 
   return (indice: number) => ({

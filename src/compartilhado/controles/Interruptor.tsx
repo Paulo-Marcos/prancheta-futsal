@@ -1,0 +1,44 @@
+import { Pressable, StyleSheet, View } from "react-native";
+import { cores } from "../tema/tema";
+import { Texto } from "./Texto";
+
+type Props = { nome: string; ligado: boolean; aoTocar: () => void };
+
+/** A linha inteira liga e desliga, não só a chave. */
+export function Interruptor({ nome, ligado, aoTocar }: Props) {
+  return (
+    <Pressable
+      role="switch"
+      aria-checked={ligado}
+      aria-label={nome}
+      onPress={aoTocar}
+      style={estilos.linha}
+    >
+      <Texto tamanho={16} peso={600}>
+        {nome}
+      </Texto>
+      <View style={[estilos.trilho, ligado && estilos.ligado]}>
+        <View style={estilos.botao} />
+      </View>
+    </Pressable>
+  );
+}
+
+const estilos = StyleSheet.create({
+  linha: {
+    minHeight: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  trilho: {
+    width: 50,
+    height: 30,
+    borderRadius: 15,
+    padding: 3,
+    alignItems: "flex-start",
+    backgroundColor: cores.contorno,
+  },
+  ligado: { alignItems: "flex-end", backgroundColor: cores.azul },
+  botao: { width: 24, height: 24, borderRadius: 12, backgroundColor: cores.cartao },
+});

@@ -8,7 +8,7 @@ type Props = {
   icone: NomeDeIcone;
   titulo: string;
   texto: string;
-  acao: { nome: string; aoTocar: () => void; tipo?: "principal" | "secundario" };
+  acao?: { nome: string; aoTocar: () => void; tipo?: "principal" | "secundario" };
 };
 
 /** Cartão de estado: o que aconteceu e o próximo passo. */
@@ -26,9 +26,11 @@ export function Aviso({ icone, titulo, texto, acao }: Props) {
           {texto}
         </Texto>
       </View>
-      <Botao tipo={acao.tipo} aoTocar={acao.aoTocar} style={estilos.botao}>
-        {acao.nome}
-      </Botao>
+      {acao && (
+        <Botao tipo={acao.tipo} aoTocar={acao.aoTocar} style={estilos.botao}>
+          {acao.nome}
+        </Botao>
+      )}
     </View>
   );
 }

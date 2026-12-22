@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { alturas, cores, raios } from "../tema/tema";
 import { Texto } from "./Texto";
@@ -9,18 +10,26 @@ type Props<T> = {
   /** O que está sendo escolhido, para leitor de tela. */
   rotulo: string;
   opcoes: readonly Opcao<T>[];
-  escolhida: T;
+  escolhida: T | null;
   aoEscolher: (valor: T) => void;
+  aoDesmarcar?: () => void;
   /** Divide a largura por igual, como em iPhone e Android. */
   iguais?: boolean;
+  /** Vem depois das opções, na mesma fila. */
+  fim?: ReactNode;
   style?: StyleProp<ViewStyle>;
 };
 
 /** Escolha de uma opção entre poucas: variante, filtro, aparelho. */
 export function Chips<T extends string | null>(props: Props<T>) {
-  const { rotulo, opcoes, escolhida, aoEscolher, iguais = false, style } = props;
+  const { rotulo, opcoes, escolhida, aoEscolher, aoDesmarcar, iguais = false, fim, style } = props;
   const valores = opcoes.map(({ valor }) => valor);
-  const opcaoDoGrupo = useOpcoesPorTeclado({ valores, escolhido: escolhida, aoEscolher });
+  const opcaoDoGrupo = useOpcoesPorTeclado({
+    valores,
+    escolhido: escolhida,
+    aoEscolher,
+    aoDesmarcar,
+  });
   return (
     <View role="radiogroup" aria-label={rotulo} style={[estilos.fila, style]}>
       {opcoes.map(({ valor, nome }, i) => {
@@ -39,6 +48,7 @@ export function Chips<T extends string | null>(props: Props<T>) {
           </Pressable>
         );
       })}
+      {fim}
     </View>
   );
 }

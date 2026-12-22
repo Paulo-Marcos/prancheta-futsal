@@ -8,8 +8,8 @@ import { useFocoAoAbrir } from "./useFocoAoAbrir";
 type Props = {
   children: string;
   aoTocar: () => void;
-  /** Uma ação principal por tela. */
-  tipo?: "principal" | "secundario";
+  /** Uma ação principal por tela. "perigo" é a que perde trabalho. */
+  tipo?: keyof typeof COR_DO_TEXTO;
   /** Nasce em foco, para quem vem pelo teclado. */
   comFoco?: boolean;
   /** Para a tela levar o foco até aqui depois. */
@@ -17,12 +17,17 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
+const COR_DO_TEXTO = {
+  principal: cores.cartao,
+  secundario: cores.azul,
+  perigo: cores.erro,
+} as const;
+
 export function Botao(props: Props) {
   const { children, aoTocar, tipo = "principal", comFoco = false, ref, style } = props;
   const proprio = useRef<ComponentRef<typeof View>>(null);
   const botao = ref ?? proprio;
   useFocoAoAbrir(botao, comFoco);
-  const secundario = tipo === "secundario";
   return (
     <Pressable
       ref={botao}
@@ -30,12 +35,12 @@ export function Botao(props: Props) {
       onPress={aoTocar}
       style={({ pressed }) => [
         estilos.botao,
-        secundario && estilos.secundario,
+        tipo !== "principal" && estilos[tipo],
         pressed && estilos.pressionado,
         style,
       ]}
     >
-      <Texto tamanho={16} peso={700} cor={secundario ? cores.azul : cores.cartao} numberOfLines={1}>
+      <Texto tamanho={16} peso={700} cor={COR_DO_TEXTO[tipo]} numberOfLines={1}>
         {children}
       </Texto>
     </Pressable>
@@ -80,6 +85,7 @@ const estilos = StyleSheet.create({
     justifyContent: "center",
   },
   secundario: { backgroundColor: cores.cartao, borderWidth: 1.5, borderColor: cores.linha },
+  perigo: { backgroundColor: "transparent" },
   quadrado: { width: alturas.botao, height: alturas.botao, paddingHorizontal: 0 },
   pressionado: { opacity: 0.8 },
 });
