@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Conta, Equipe, Membro } from "@/dominio/equipe/equipe";
 import type { Papel } from "@/dominio/equipe/papeis";
 
@@ -28,6 +29,7 @@ export const conta = {
   concluirEntrada: jest.fn(),
   entrarComGoogle: jest.fn(),
   sair: jest.fn(),
+  encerrarSessao: jest.fn(),
 };
 export const rotas = { parametros: {}, setParams: jest.fn(), replace: jest.fn() };
 
@@ -39,6 +41,10 @@ export const simularRotas = () => ({
   useCanGoBack: () => false,
   useFocusEffect: (efeito: () => void) => jest.requireActual("react").useEffect(efeito, [efeito]),
 });
+
+/** O que o pacote de login guarda no aparelho de alguém. */
+export const guardarSessaoDe = (pessoaId: string) =>
+  AsyncStorage.setItem("prancheta:equipe:sessao", JSON.stringify({ user: { id: pessoaId } }));
 
 export const EU: Conta = { pessoaId: "eu", nome: "Dani Prado", email: "dani@exemplo.test" };
 const membro = (pessoaId: string, nome: string, papel: Papel): Membro => ({
@@ -65,7 +71,7 @@ export const valor = <T>(este: T) => ({ valor: este });
 export function entrarCom(...equipes: Equipe[]) {
   jest.clearAllMocks();
   rotas.parametros = {};
-  for (const pedido of [...Object.values(banco), conta.sair]) {
+  for (const pedido of [...Object.values(banco), conta.sair, conta.encerrarSessao]) {
     pedido.mockReset().mockResolvedValue(valor(null));
   }
   banco.ler.mockResolvedValue(valor(equipes));

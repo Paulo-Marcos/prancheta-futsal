@@ -1,7 +1,17 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, render, screen, userEvent } from "@testing-library/react-native";
+import { AppState } from "react-native";
 import { CODIGOS_DO_BANCO } from "@/dominio/equipe/falhas";
-import { banco, conta, entrarCom, EU, montarEquipe, rotas, valor } from "./equipeDeTeste";
+import {
+  banco,
+  conta,
+  entrarCom,
+  EU,
+  guardarSessaoDe,
+  montarEquipe,
+  rotas,
+  valor,
+} from "./equipeDeTeste";
 import { dizerOQueSeApaga, FRASES } from "./frases";
 import { TelaDeEquipe } from "./TelaDeEquipe";
 
@@ -59,6 +69,20 @@ describe("antes de entrar", () => {
     expect(rotas.setParams.mock.calls[0][0]).toMatchObject({ code: undefined, "#": undefined });
   });
 
+  it.each(["code", "error"])("%s repetido no endereço não trava a tela", async (nome) => {
+    // Como o expo-router faz: a lista é outra a cada leitura.
+    rotas.parametros = {
+      get [nome]() {
+        return ["primeiro", "segundo"];
+      },
+    };
+    await render(<TelaDeEquipe />);
+    expect(conta.concluirEntrada).toHaveBeenCalledWith(
+      expect.objectContaining({ [nome]: "primeiro" }),
+    );
+    expect(temBotao("Entrar com o Google")).toBe(true);
+  });
+
   it("entrada que falhou diz, e o botão continua ali", async () => {
     conta.concluirEntrada.mockResolvedValue("defeito");
     await render(<TelaDeEquipe />);
@@ -93,6 +117,49 @@ describe("sem equipe", () => {
     await usuario.press(botao("Criar equipe"));
     expect(banco.criar).toHaveBeenCalledWith("Leões da Vila");
     expect(screen.getByText("Quem está aqui")).toBeOnTheScreen();
+  });
+
+  it("dois toques em Criar equipe criam uma só", async () => {
+    await abrir();
+    let responder!: (id: object) => void;
+    banco.criar.mockReturnValueOnce(new Promise((pronto) => (responder = pronto)));
+    await fireEvent.changeText(screen.getByLabelText("Nome da equipe"), "Leões");
+    const criar = botao("Criar equipe");
+    await act(async () => {
+      criar.props.onClick?.();
+      criar.props.onClick?.();
+    });
+    await fireEvent.press(criar);
+    await fireEvent.press(botao("Criando…"));
+    expect(banco.criar).toHaveBeenCalledTimes(1);
+    await act(async () => responder({ falha: "sem_internet" }));
+    await fireEvent.press(botao("Criar equipe"));
+    expect(banco.criar).toHaveBeenCalledTimes(2);
+  });
+
+  it("com a rede ruim, o botão volta junto com o aviso, sem esperar a releitura", async () => {
+    await abrir();
+    banco.criar.mockResolvedValue({ falha: "sem_internet" });
+    banco.ler.mockReturnValue(new Promise(() => {}));
+    await fireEvent.changeText(screen.getByLabelText("Nome da equipe"), "Leões");
+    await fireEvent.press(botao("Criar equipe"));
+    expect(screen.getByText("Sem internet")).toBeOnTheScreen();
+    expect(temBotao("Criar equipe")).toBe(true);
+  });
+
+  it("sessão recusada ao criar sai do aparelho, e a tela volta a oferecer o Google", async () => {
+    await abrir();
+    banco.criar.mockResolvedValue({ falha: "entre_de_novo" });
+    conta.encerrarSessao.mockImplementation(async () => {
+      conta.lerConta.mockResolvedValue(valor(null));
+      return valor(null);
+    });
+    await fireEvent.changeText(screen.getByLabelText("Nome da equipe"), "Leões");
+    await fireEvent.press(botao("Criar equipe"));
+    expect(conta.encerrarSessao).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Entre de novo")).toBeOnTheScreen();
+    expect(temBotao("Entrar com o Google")).toBe(true);
+    expect(screen.queryByText("Oi, Dani")).toBeNull();
   });
 
   it("quem já tem 10 equipes ouve o que fazer", async () => {
@@ -251,6 +318,18 @@ describe("convidar", () => {
     expect(screen.getByText(/Quem abrir entra como atleta/)).toBeOnTheScreen();
   });
 
+  it("sessão recusada ao criar o link volta a oferecer o Google", async () => {
+    await abrir(montarEquipe("dono"));
+    banco.convidar.mockResolvedValue({ falha: "entre_de_novo" });
+    conta.encerrarSessao.mockImplementation(async () => {
+      conta.lerConta.mockResolvedValue(valor(null));
+      return valor(null);
+    });
+    await tocar("Convidar");
+    await tocar("Criar link");
+    expect(temBotao("Entrar com o Google")).toBe(true);
+  });
+
   it("mostra quantos links ainda valem e cancela todos", async () => {
     await abrir(montarEquipe("editor"));
     banco.contarConvites.mockResolvedValueOnce(valor(2));
@@ -381,7 +460,11 @@ describe("a conta", () => {
     expect(
       screen.getByText(/^Só tem você em Só eu: essa equipe também é apagada/),
     ).toBeOnTheScreen();
-    conta.lerConta.mockResolvedValue(valor(null));
+    expect(screen.getByText(/^A conta dani@exemplo.test é excluída: nome, foto/)).toBeOnTheScreen();
+    banco.excluirConta.mockImplementation(async () => {
+      conta.lerConta.mockResolvedValue(valor(null));
+      return valor(null);
+    });
     await tocar("Excluir minha conta");
     expect(banco.excluirConta).toHaveBeenCalledTimes(1);
     expect(conta.sair).toHaveBeenCalledTimes(1);
@@ -419,6 +502,74 @@ describe("a conta", () => {
     await tocar("Escolher pessoa");
     expect(botao(/^Equipe Leões/)).toBeOnTheScreen();
     expect(screen.getByText(DICA)).toBeOnTheScreen();
+  });
+});
+
+describe("outra aba trocou de conta", () => {
+  const OUTRA = { pessoaId: "outra", nome: "Cris Lima", email: "cris@exemplo.test" };
+  /** Como o app faz ao voltar para a frente. */
+  let voltarParaAFrente: () => Promise<void>;
+  beforeEach(() => {
+    const ouvir = jest.spyOn(AppState, "addEventListener");
+    voltarParaAFrente = () => act(async () => ouvir.mock.lastCall![1]("active"));
+  });
+  const trocarDeConta = (...equipes: Parameters<typeof entrarCom>) => {
+    conta.lerConta.mockResolvedValue(valor(OUTRA));
+    banco.ler.mockResolvedValue(valor(equipes));
+  };
+  const SO_ATLETA = montarEquipe("atleta");
+
+  it.each([
+    ["Excluir minha conta", ["Sua conta", "Excluir minha conta"]],
+    ["Sair da equipe", ["Sua conta", "Sair de Leões"]],
+    ["Sair da conta", ["Sua conta"]],
+  ])("a folha com %s não passa para a conta nova", async (nome, passos) => {
+    await abrir(SO_ATLETA);
+    for (const passo of passos) await tocar(passo);
+    expect(temBotao(nome)).toBe(true);
+    trocarDeConta(SO_ATLETA);
+    await voltarParaAFrente();
+    expect(temBotao(nome)).toBe(false);
+    expect(temBotao("Sua conta")).toBe(true);
+  });
+
+  it.each([
+    ["Convidar", ["Convidar"]],
+    ["Mudar o nome", [/Trocar$/, "Mudar o nome"]],
+    ["Criar outra equipe", [/Trocar$/, "Criar outra equipe"]],
+    ["Cris Lima", [/^Cris Lima/]],
+    ["Excluir Leões?", [/Trocar$/, "Excluir Leões"]],
+  ] as const)("nem a folha %s", async (titulo, passos) => {
+    await abrir(montarEquipe("dono"));
+    for (const passo of passos) await tocar(passo);
+    expect(screen.getByRole("heading", { name: titulo })).toBeOnTheScreen();
+    trocarDeConta(montarEquipe("dono"));
+    await voltarParaAFrente();
+    expect(screen.queryByRole("heading", { name: titulo })).toBeNull();
+  });
+
+  it("confirmar antes de a tela perceber não exclui a conta nova", async () => {
+    await abrir(SO_ATLETA);
+    await tocar("Sua conta");
+    await tocar("Excluir minha conta");
+    trocarDeConta(SO_ATLETA);
+    await tocar("Excluir minha conta");
+    expect(banco.excluirConta).not.toHaveBeenCalled();
+    expect(conta.sair).not.toHaveBeenCalled();
+    expect(screen.queryByText(/dani@exemplo.test/)).toBeNull();
+  });
+
+  it("sem internet, a equipe de uma não aparece para a outra", async () => {
+    await guardarSessaoDe(EU.pessoaId);
+    await abrir(SO_ATLETA);
+    trocarDeConta();
+    banco.ler.mockResolvedValue({ falha: "sem_internet" });
+    await voltarParaAFrente();
+    expect(screen.getByText("Quem está aqui")).toBeOnTheScreen();
+    await guardarSessaoDe(OUTRA.pessoaId);
+    await voltarParaAFrente();
+    expect(screen.queryByText("Quem está aqui")).toBeNull();
+    expect(screen.getByText("Sem internet")).toBeOnTheScreen();
   });
 });
 
@@ -533,6 +684,7 @@ describe("o servidor", () => {
   });
 
   it("cair o sinal depois não apaga o que já está na tela", async () => {
+    await guardarSessaoDe(EU.pessoaId);
     await abrir(montarEquipe("dono"));
     banco.ler.mockResolvedValue({ falha: "sem_internet" });
     banco.definirPosicao.mockResolvedValue({ falha: "sem_internet" });
@@ -548,7 +700,7 @@ describe("o servidor", () => {
     await render(<TelaDeEquipe />);
     expect(screen.getByText("Entre de novo")).toBeOnTheScreen();
     expect(screen.getByText(/^Por segurança, confirme que é você/)).toBeOnTheScreen();
-    expect(conta.sair).toHaveBeenCalledTimes(1);
+    expect(conta.encerrarSessao).toHaveBeenCalledTimes(1);
     await usuario.press(botao("Entrar com o Google"));
     expect(conta.entrarComGoogle).toHaveBeenCalledWith("/equipe");
   });

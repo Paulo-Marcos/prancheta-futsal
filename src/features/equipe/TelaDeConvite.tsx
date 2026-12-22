@@ -23,7 +23,8 @@ import { equipesNoBanco } from "./lerMinhaEquipe";
 import { NaoAbriu } from "./NaoAbriu";
 import { useChegada, type Chegada } from "./useChegada";
 import { useEntrar } from "./useEntrar";
-import { useEnvio } from "./useEnvio";
+import { useEnvio, type Reler } from "./useEnvio";
+import { useQueda } from "./useQueda";
 
 /** `capa` é a quadra do alto: quem a monta é a rota. */
 export function TelaDeConvite({ capa }: { capa: ReactNode }) {
@@ -41,6 +42,7 @@ const irParaTaticas = () => void irPara("/");
 function Convite({ chegada, capa }: { chegada: Chegada; capa: ReactNode }) {
   const [buscar] = useState(() => criarLeituraDoConvite(chegada));
   const { leitura, reler } = useLeitura(buscar);
+  const { caiu, relerDepois } = useQueda(reler);
 
   if (typeof leitura === "string") {
     return (
@@ -61,12 +63,21 @@ function Convite({ chegada, capa }: { chegada: Chegada; capa: ReactNode }) {
       </Casca>
     );
   }
-  const { visto, conta, codigo, falhaAoEntrar } = leitura;
-  return conta ? (
-    <JaDentro capa={capa} visto={visto} conta={conta} codigo={codigo} reler={reler} />
-  ) : (
-    <AntesDeEntrar key={falhaAoEntrar} capa={capa} visto={visto} falha={falhaAoEntrar} />
-  );
+  const { visto, conta, codigo } = leitura;
+  if (conta) {
+    return (
+      <JaDentro
+        key={conta.pessoaId}
+        capa={capa}
+        visto={visto}
+        conta={conta}
+        codigo={codigo}
+        reler={relerDepois}
+      />
+    );
+  }
+  const falha = leitura.falhaAoEntrar ?? (caiu ? "entre_de_novo" : null);
+  return <AntesDeEntrar key={falha} capa={capa} visto={visto} falha={falha} />;
 }
 
 type PropsDeFora = { capa: ReactNode; visto: ConviteVisto; falha: Falha | null };
@@ -77,7 +88,10 @@ function AntesDeEntrar({ capa, visto, falha: falhaDaVolta }: PropsDeFora) {
     <Chamado
       capa={capa}
       visto={visto}
-      texto="Veja as táticas, treine a sua posição e saiba o que vem no próximo treino."
+      // Na tela pequena só cabe um dos dois, e o que deu errado vem antes do convite a entrar.
+      texto={
+        falha ? null : "Veja as táticas, treine a sua posição e saiba o que vem no próximo treino."
+      }
     >
       {falha && <Alerta {...fraseDaEntrada(falha)} />}
       <BotaoDoGoogle abrindo={abrindo} aoTocar={entrar} />
@@ -96,7 +110,7 @@ type PropsDeDentro = {
   visto: ConviteVisto;
   conta: Conta;
   codigo: string;
-  reler: () => Promise<unknown>;
+  reler: Reler;
 };
 
 function JaDentro({ capa, visto, conta, codigo, reler }: PropsDeDentro) {
@@ -130,7 +144,12 @@ function JaDentro({ capa, visto, conta, codigo, reler }: PropsDeDentro) {
 
 const NAO_VALE: readonly Falha[] = ["convite_invalido", "convite_revogado", "convite_vencido"];
 
-type PropsDoChamado = { capa: ReactNode; visto: ConviteVisto; texto: string; children: ReactNode };
+type PropsDoChamado = {
+  capa: ReactNode;
+  visto: ConviteVisto;
+  texto: string | null;
+  children: ReactNode;
+};
 
 /** Quem chamou e para onde, com a quadra em cima e o que fazer no pé. */
 function Chamado({ capa, visto: { convidou, equipe }, texto, children }: PropsDoChamado) {
@@ -152,9 +171,11 @@ function Chamado({ capa, visto: { convidou, equipe }, texto, children }: PropsDo
             >
               {convidou ? `${convidou} chamou você para ${equipe}` : `Chamaram você para ${equipe}`}
             </Texto>
-            <Texto tamanho={16} cor={cores.suave} style={estilos.texto}>
-              {texto}
-            </Texto>
+            {texto && (
+              <Texto tamanho={16} cor={cores.suave} style={estilos.texto}>
+                {texto}
+              </Texto>
+            )}
             <View style={estilos.pe}>{children}</View>
           </View>
         </ScrollView>
@@ -215,7 +236,7 @@ const estilos = StyleSheet.create({
     backgroundColor: cores.cartao,
   },
   titulo: { letterSpacing: -0.5 },
-  texto: { marginTop: 8, marginBottom: 16, lineHeight: 23.2 },
-  pe: { marginTop: "auto", gap: 10 },
+  texto: { marginTop: 8, lineHeight: 23.2 },
+  pe: { marginTop: "auto", paddingTop: 16, gap: 10 },
   promessa: { textAlign: "center" },
 });

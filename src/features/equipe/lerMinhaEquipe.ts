@@ -1,11 +1,24 @@
 import type { Conta, Equipe } from "@/dominio/equipe/equipe";
-import type { Falha } from "@/dominio/equipe/falhas";
+import type { Falha, Resposta } from "@/dominio/equipe/falhas";
 import { banco } from "@/infraestrutura/equipe/cliente";
-import { concluirEntrada, lerConta, sair, type VoltaDoGoogle } from "@/infraestrutura/equipe/conta";
+import {
+  concluirEntrada,
+  encerrarSessao,
+  lerConta,
+  type VoltaDoGoogle,
+} from "@/infraestrutura/equipe/conta";
 import { criarEquipes } from "@/infraestrutura/equipe/equipes";
-import { lerEscolhida } from "@/infraestrutura/equipe/oQueFicaNoAparelho";
+import { lerDonoDaSessao, lerEscolhida } from "@/infraestrutura/equipe/oQueFicaNoAparelho";
 
 export const equipesNoBanco = criarEquipes(banco);
+
+/** Só a conta que a pessoa confirmou: se outra aba trocou de conta, a nova não se apaga no lugar dela. */
+export async function excluirContaDe(pessoaId: string): Promise<Resposta<null>> {
+  const agora = await lerConta();
+  if ("falha" in agora) return agora;
+  if (agora.valor?.pessoaId !== pessoaId) return { falha: "nada_mudou" };
+  return equipesNoBanco.excluirConta();
+}
 
 export type Situacao =
   /** Ninguém entrou neste aparelho. A falha, se há, é a de entrar. */
@@ -22,9 +35,12 @@ export function criarLeitura(volta: VoltaDoGoogle): () => Promise<Situacao> {
     // Uma vez só, por mais que se releia: o código do Google não serve duas vezes.
     entrada ??= concluirEntrada(volta);
     const lida = await ler(await entrada);
-    // Sem sinal, o que já está na tela continua: é o que a pessoa tem.
-    const caiu = lida.estado === "nao abriu" && lida.falha === "sem_internet";
-    if (caiu && ultima?.estado === "dentro") return ultima;
+    // Sem sinal, o que já está na tela continua: é o que a pessoa tem. Menos se outra aba trocou de
+    // conta: a equipe de uma não aparece para a outra.
+    const semSinal = lida.estado === "nao abriu" && lida.falha === "sem_internet";
+    if (semSinal && ultima?.estado === "dentro") {
+      if (ultima.conta.pessoaId === (await lerDonoDaSessao())) return ultima;
+    }
     ultima = lida;
     return lida;
   };
@@ -44,6 +60,6 @@ async function ler(falhaAoEntrar: Falha | null): Promise<Situacao> {
     };
   }
   if (equipes.falha !== "entre_de_novo") return { estado: "nao abriu", falha: equipes.falha };
-  await sair();
+  await encerrarSessao();
   return { estado: "fora", falha: "entre_de_novo" };
 }

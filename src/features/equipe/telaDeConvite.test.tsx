@@ -110,6 +110,52 @@ it.each([
   expect(rotas.replace).toHaveBeenCalledWith("/");
 });
 
+/** O banco recusa a sessão até ela sair do aparelho. */
+function recusarSessao(pedido: jest.Mock, depois: object) {
+  pedido.mockResolvedValue({ falha: "entre_de_novo" });
+  conta.encerrarSessao.mockImplementation(async () => {
+    pedido.mockResolvedValue(depois);
+    conta.lerConta.mockResolvedValue(valor(null));
+    return valor(null);
+  });
+}
+
+it("sessão recusada ao abrir: o convite aparece, com o Google e o código ainda guardado", async () => {
+  entrarCom();
+  rotas.parametros = { "#": CODIGO };
+  recusarSessao(banco.verConvite, valor(VISTO));
+  await render(<TelaDeConvite capa={null} />);
+  expect(screen.getByText("Rafa chamou você para Leões")).toBeOnTheScreen();
+  expect(screen.getByText("Entre de novo")).toBeOnTheScreen();
+  expect(await AsyncStorage.getItem(GUARDADO)).toBe(CODIGO);
+  await tocar("Entrar com o Google");
+  expect(conta.entrarComGoogle).toHaveBeenCalledWith("/convite");
+});
+
+it("sessão recusada ao aceitar: mesma coisa", async () => {
+  await abrir({ "#": CODIGO }, { dentro: true });
+  recusarSessao(banco.aceitarConvite, valor("leoes"));
+  await tocar("Entrar na equipe");
+  expect(conta.encerrarSessao).toHaveBeenCalledTimes(1);
+  expect(screen.getByText("Entre de novo")).toBeOnTheScreen();
+  expect(screen.getByRole("button", { name: "Entrar com o Google" })).toBeOnTheScreen();
+  expect(await AsyncStorage.getItem(GUARDADO)).toBe(CODIGO);
+});
+
+it("recusado mesmo sem sessão, o problema é nosso, e a pessoa não fica entrando à toa", async () => {
+  await abrir({ "#": CODIGO }, { visto: { falha: "entre_de_novo" } as never });
+  expect(screen.getByText("Não deu certo")).toBeOnTheScreen();
+  expect(screen.queryByRole("button", { name: "Entrar com o Google" })).toBeNull();
+});
+
+it("dois toques em Entrar na equipe aceitam uma vez só", async () => {
+  await abrir({ "#": CODIGO }, { dentro: true });
+  banco.aceitarConvite.mockReturnValue(new Promise(() => {}));
+  await tocar("Entrar na equipe");
+  await tocar("Entrando…");
+  expect(banco.aceitarConvite).toHaveBeenCalledTimes(1);
+});
+
 it("link cortado, ou sem código nenhum, nem pergunta ao servidor", async () => {
   await abrir({ "#": CODIGO.slice(3) });
   expect(screen.getByText("Este convite não abriu")).toBeOnTheScreen();

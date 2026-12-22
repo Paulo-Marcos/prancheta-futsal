@@ -8,9 +8,9 @@ import { Etapa } from "./Etapa";
 import { dizerOQueSeApaga } from "./frases";
 import { equipesNoBanco } from "./lerMinhaEquipe";
 import { Pergunta } from "./Pergunta";
-import { useEnvio } from "./useEnvio";
+import { useEnvio, type Reler } from "./useEnvio";
 
-type Props = { equipe: Equipe; reler: () => Promise<unknown>; aoFechar: () => void };
+type Props = { equipe: Equipe; reler: Reler; aoFechar: () => void };
 
 /** Apaga a equipe de todo mundo. Quem não está só escreve o nome dela antes. */
 export function FolhaDeExcluir({ equipe, reler, aoFechar }: Props) {

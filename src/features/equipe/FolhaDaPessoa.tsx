@@ -14,14 +14,14 @@ import { Etapa } from "./Etapa";
 import { fraseDaPosse, FRASES } from "./frases";
 import { equipesNoBanco } from "./lerMinhaEquipe";
 import { Pergunta } from "./Pergunta";
-import { useEnvio } from "./useEnvio";
+import { useEnvio, type Reler } from "./useEnvio";
 
 type Props = {
   equipe: Equipe;
   membro: Membro;
   ehVoce: boolean;
   /** Traz como a equipe ficou. */
-  reler: () => Promise<unknown>;
+  reler: Reler;
   aoFechar: () => void;
 };
 

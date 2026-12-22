@@ -1,11 +1,15 @@
 import { useRef, useState } from "react";
 import type { Falha, Resposta } from "@/dominio/equipe/falhas";
 
+/** Traz como a equipe ficou, sabendo o que falhou, se algo falhou. */
+export type Reler = (falha: Falha | null) => Promise<unknown>;
+
 /**
- * Um pedido ao servidor por vez: o segundo toque não manda outro. Dando certo ou não, `reler` traz como
- * a equipe ficou, e o envio só termina quando a tela já mostra.
+ * Um pedido ao servidor por vez: o segundo toque não manda outro. Dando certo, o envio só termina quando
+ * a tela já mostra como a equipe ficou. Falhando, termina junto com o aviso: com a rede ruim, reler
+ * deixaria o botão ocupado mais meio minuto.
  */
-export function useEnvio(reler: () => Promise<unknown>) {
+export function useEnvio(reler: Reler) {
   const ocupado = useRef(false);
   const [enviando, setEnviando] = useState(false);
   const [falha, setFalha] = useState<Falha | null>(null);
@@ -19,9 +23,18 @@ export function useEnvio(reler: () => Promise<unknown>) {
     setEnviando(true);
     setFalha(null);
     const resposta = await pedir();
-    if ("falha" in resposta) setFalha(resposta.falha);
-    else await aoDarCerto?.(resposta.valor);
-    await reler();
+    if ("falha" in resposta) {
+      setFalha(resposta.falha);
+      terminar();
+      await reler(resposta.falha);
+      return;
+    }
+    await aoDarCerto?.(resposta.valor);
+    await reler(null);
+    terminar();
+  }
+
+  function terminar() {
     ocupado.current = false;
     setEnviando(false);
   }

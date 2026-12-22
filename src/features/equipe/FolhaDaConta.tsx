@@ -16,17 +16,17 @@ import { pode } from "@/dominio/equipe/papeis";
 import { sair } from "@/infraestrutura/equipe/conta";
 import { Etapa } from "./Etapa";
 import { FRASES } from "./frases";
-import { equipesNoBanco } from "./lerMinhaEquipe";
+import { equipesNoBanco, excluirContaDe } from "./lerMinhaEquipe";
 import { Pergunta } from "./Pergunta";
 import { QuemFica } from "./QuemFica";
-import { useEnvio } from "./useEnvio";
+import { useEnvio, type Reler } from "./useEnvio";
 
 type Props = {
   conta: Conta;
   equipes: readonly Equipe[];
   /** Nula para quem ainda não tem equipe. */
   equipe: Equipe | null;
-  reler: () => Promise<unknown>;
+  reler: Reler;
   aoExcluir: () => void;
   /** Leva à lista da equipe, para passar a posse. */
   aoEscolherQuemFica: (equipeId: string) => void;
@@ -117,7 +117,7 @@ export function FolhaDaConta(props: Props) {
         <Etapa key="excluir">
           <Pergunta
             textos={[
-              "Seu nome, foto, e-mail e o que você marcou como estudado são apagados. As táticas que você criou ficam com a equipe. Não dá para desfazer.",
+              `A conta ${conta.email} é excluída: nome, foto, e-mail e o que você marcou como estudado são apagados. As táticas que você criou ficam com a equipe. Não dá para desfazer.`,
               ...(equipes.some(({ meuPapel }) => pode(meuPapel, "convidarAtleta"))
                 ? ["Os convites que você criou deixam de valer."]
                 : []),
@@ -132,10 +132,13 @@ export function FolhaDaConta(props: Props) {
               nome: envio.enviando ? "Excluindo…" : "Excluir minha conta",
               tipo: "definitivo",
               aoTocar: () =>
-                void envio.enviar(equipesNoBanco.excluirConta, async () => {
-                  aoExcluir();
-                  await sair();
-                }),
+                void envio.enviar(
+                  () => excluirContaDe(conta.pessoaId),
+                  async () => {
+                    aoExcluir();
+                    await sair();
+                  },
+                ),
             }}
             aoVoltar={voltar}
           />

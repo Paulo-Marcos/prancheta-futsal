@@ -22,12 +22,14 @@ import { NaoAbriu } from "./NaoAbriu";
 import { Pagina } from "./Pagina";
 import { TrocarDeEquipe } from "./TrocarDeEquipe";
 import { useChegada } from "./useChegada";
-import { useEnvio } from "./useEnvio";
+import { useEnvio, type Reler } from "./useEnvio";
+import { useQueda } from "./useQueda";
 
 export function TelaDeEquipe() {
   const chegada = useChegada();
   const [buscar] = useState(() => criarLeitura(chegada));
   const { leitura, reler } = useLeitura(buscar);
+  const { caiu, relerDepois } = useQueda(reler);
   const [excluiu, setExcluiu] = useState(false);
 
   if (typeof leitura === "string") {
@@ -44,7 +46,7 @@ export function TelaDeEquipe() {
     );
   }
   if (leitura.estado === "fora") {
-    if (leitura.falha === "entre_de_novo") return <EntreDeNovo />;
+    if (caiu || leitura.falha === "entre_de_novo") return <EntreDeNovo />;
     // A `key` traz a falha nova a quem já estava nesta tela.
     return <Entrar key={leitura.falha} falhaDaVolta={leitura.falha} excluiu={excluiu} />;
   }
@@ -61,7 +63,15 @@ export function TelaDeEquipe() {
       </Pagina>
     );
   }
-  return <Dentro {...leitura} reler={reler} aoExcluir={() => setExcluiu(true)} />;
+  return (
+    // Outra aba pode trocar de conta. Pela `key`, nada do que uma abriu passa a valer para a outra.
+    <Dentro
+      key={leitura.conta.pessoaId}
+      {...leitura}
+      reler={relerDepois}
+      aoExcluir={() => setExcluiu(true)}
+    />
+  );
 }
 
 type Folha = "convidar" | "conta" | "criar" | "renomear" | "excluir" | { pessoaId: string };
@@ -70,7 +80,7 @@ type Props = {
   conta: Conta;
   equipes: readonly Equipe[];
   escolhida: string | null;
-  reler: () => Promise<unknown>;
+  reler: Reler;
   aoExcluir: () => void;
 };
 
@@ -168,7 +178,9 @@ function Dentro({ conta, equipes, escolhida, reler, aoExcluir }: Props) {
         <CriarEquipe pessoa={conta.nome} envio={nome} aoCriar={criar} />
       )}
 
-      {folha === "convidar" && equipe && <FolhaDeConvidar equipe={equipe} aoFechar={fechar} />}
+      {folha === "convidar" && equipe && (
+        <FolhaDeConvidar equipe={equipe} reler={reler} aoFechar={fechar} />
+      )}
       {folha === "conta" && (
         <FolhaDaConta
           conta={conta}
