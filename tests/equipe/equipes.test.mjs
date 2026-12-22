@@ -83,6 +83,22 @@ for (const papel of ["dono", "editor", "atleta"]) {
   });
 }
 
+test("nome que vem com letra invisível, ou só com ela, não estraga a tela", async () => {
+  const { app, id } = await entrar("Dani\u202e  Prado\n");
+  const equipe = valorDe(await app.criar("Leões\u202e  do\tBairro"));
+  const [lida] = valorDe(await app.ler(id));
+  assert.equal(lida.nome, "Leões do Bairro");
+  assert.equal(lida.membros[0].nome, "Dani Prado");
+  const { codigo } = valorDe(await app.convidar(equipe, "atleta", 1));
+  const visto = valorDe(await cena.anonimo.app.verConvite(codigo));
+  assert.deepEqual([visto.convidou, visto.equipe], ["Dani", "Leões do Bairro"]);
+
+  const invisivel = '[{"convidou":"\u202eBia","equipe":"\u200b","papel":"atleta"}]';
+  const responder = abrirApp(null, async () => new Response(invisivel));
+  const { convidou, equipe: nome } = valorDe(await responder.verConvite("a"));
+  assert.deepEqual([convidou, nome], ["Bia", "Sem nome"]);
+});
+
 test("quem é de fora só recebe a própria equipe, e quem não entrou não recebe nenhuma", async () => {
   const doEstranho = valorDe(await cena.estranho.app.ler(cena.estranho.id));
   assert.deepEqual(
