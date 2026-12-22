@@ -1,108 +1,8 @@
-// As regras de public/sw.js, com navegador e rede de mentira. No navegador de verdade, a prova é
-// tests/navegador/provar-sem-internet.mjs.
+// As regras de public/sw.js e da saída de emergência, com navegador e rede de mentira. No navegador
+// de verdade, a prova é tests/navegador/provar-sem-internet.mjs.
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
-
-const SITE = "https://dono.github.io/app/";
-const CODIGO = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
-const somar = (texto) => createHash("sha256").update(texto).digest("base64");
-
-/** Uma entrega do site: as páginas e o código dela dizem o próprio nome. */
-function criarEntrega(versao) {
-  const arquivos = {
-    "index.html": `lista ${versao}`,
-    "404.html": `casca ${versao}`,
-    "criar/index.html": `criar ${versao}`,
-    "tatica/diagonal.html": `diagonal ${versao}`,
-    [`js/${versao}/criar.js`]: `código ${versao}`,
-    "fonte.ttf": "a mesma fonte",
-  };
-  const somas = Object.fromEntries(Object.entries(arquivos).map(([n, texto]) => [n, somar(texto)]));
-  return { ...arquivos, "versao.json": JSON.stringify({ versao, arquivos: somas }) };
-}
-
-/** Os caches do domínio inteiro, como o navegador os guarda. */
-function criarCaches() {
-  const guardados = new Map();
-  const abrir = (nome) => {
-    if (!guardados.has(nome)) guardados.set(nome, new Map());
-    const itens = guardados.get(nome);
-    return {
-      match: async (url) => itens.get(url)?.clone(),
-      put: async (url, resposta) => {
-        if (criado.semEspaco) throw new DOMException("cheio", "QuotaExceededError");
-        itens.set(url, new Response(await resposta.text()));
-      },
-    };
-  };
-  const criado = {
-    semEspaco: false,
-    open: async (nome) => abrir(nome),
-    keys: async () => [...guardados.keys()],
-    delete: async (nome) => guardados.delete(nome),
-  };
-  return criado;
-}
-
-function ligar(entrega) {
-  const caches = criarCaches();
-  const mundo = { site: entrega, rede: "boa", janelas: [], pedidos: [], caches };
-  const ouvintes = {};
-  const self = {
-    registration: { scope: SITE },
-    addEventListener: (nome, ouvir) => (ouvintes[nome] = ouvir),
-    skipWaiting: async () => undefined,
-    clients: { claim: async () => undefined, matchAll: async () => mundo.janelas },
-  };
-  async function buscar(alvo) {
-    const nome = (alvo.url ?? alvo).slice(SITE.length) || "index.html";
-    mundo.pedidos.push(nome);
-    if (mundo.rede === "pendurada" || mundo.rede.pendura === nome) return new Promise(() => {});
-    if (mundo.rede === "fora" || mundo.rede.corta === nome) throw new TypeError("sem rede");
-    const corpo = mundo.site[nome];
-    if (mundo.rede === "erro") return new Response("fora do ar", { status: 503 });
-    return new Response(corpo ?? "não achei", { status: corpo === undefined ? 404 : 200 });
-  }
-  class Pedido {
-    constructor({ url }) {
-      this.url = url;
-    }
-  }
-  // Os prazos valem, só que cem vezes mais curtos.
-  const logo = (fazer, prazo, ...resto) => setTimeout(fazer, prazo / 100, ...resto);
-  new Function("self", "caches", "fetch", "Request", "setTimeout", CODIGO)(
-    self,
-    caches,
-    buscar,
-    Pedido,
-    logo,
-  );
-
-  mundo.disparar = async (nome, dados = {}) => {
-    const esperas = [];
-    let resposta;
-    ouvintes[nome]({
-      ...dados,
-      waitUntil: (espera) => esperas.push(espera),
-      respondWith: (promessa) => (resposta = promessa),
-    });
-    const respondida = await resposta;
-    return { texto: await respondida?.text(), terminar: () => Promise.all(esperas) };
-  };
-  mundo.abrir = (rota = "", mode = "navigate") =>
-    mundo.disparar("fetch", { request: { method: "GET", mode, url: SITE + rota } });
-  mundo.instalar = async () => (await mundo.disparar("install")).terminar();
-  return mundo;
-}
-
-async function visitar() {
-  const mundo = ligar(criarEntrega("v1"));
-  await mundo.instalar();
-  mundo.pedidos.length = 0;
-  return mundo;
-}
+import { criarEntrega, dormir, ligar, SITE, visitar } from "./navegadorDeMentira.mjs";
 
 test("sem rede, abre toda rota como o GitHub Pages abriria", async () => {
   const mundo = await visitar();
@@ -146,7 +46,7 @@ test("atualização cortada no meio: segue a antiga inteira, e depois continua",
   assert.equal(texto, "lista v1");
   await terminar();
   // Os que estavam no ar na hora do corte ainda chegam.
-  await new Promise((pronto) => setTimeout(pronto, 20));
+  await dormir(20);
   mundo.rede = "boa";
   mundo.pedidos.length = 0;
   assert.equal((await mundo.abrir()).texto, "lista v2");
@@ -192,7 +92,7 @@ test("site sem a lista de versão: ninguém fica preso na guardada", async () =>
 
 test("site fora do ar, com erro do servidor: abre a guardada", async () => {
   const mundo = await visitar();
-  mundo.rede = "erro";
+  mundo.rede = { status: 503 };
   assert.equal((await mundo.abrir()).texto, "lista v1");
 });
 
@@ -224,4 +124,205 @@ test("primeira visita sem espaço: tudo vem do site, sem erro", async () => {
   await mundo.instalar();
   assert.equal((await mundo.abrir()).texto, "lista v1");
   assert.equal((await mundo.abrir("fonte.ttf", "cors")).texto, "a mesma fonte");
+});
+
+/** Abre com a v2 no ar e um arquivo dela que só chega quando o teste soltar. */
+async function deixarBaixando() {
+  const mundo = await visitar();
+  mundo.site = criarEntrega("v2");
+  let soltar;
+  const ate = new Promise((pronto) => (soltar = pronto));
+  mundo.rede = { segura: "js/v2/criar.js", ate };
+  const { texto, terminar } = await mundo.abrir();
+  assert.equal(texto, "lista v1");
+  return { mundo, soltar, terminar };
+}
+
+test("a que não coube no prazo termina depois, e quem segura o navegador é o waitUntil", async () => {
+  const { mundo, soltar, terminar } = await deixarBaixando();
+  soltar();
+  await terminar();
+  mundo.rede = "fora";
+  assert.equal((await mundo.abrir()).texto, "lista v2");
+});
+
+for (const janelas of [[], [{ url: `${SITE}criar` }]]) {
+  test(`o site volta à v1 com a v2 baixando, ${janelas.length} página aberta: fica a v1`, async () => {
+    const { mundo, soltar, terminar } = await deixarBaixando();
+    mundo.janelas = janelas;
+    mundo.site = { ...criarEntrega("v1"), "js/v2/criar.js": "código v2" };
+    assert.equal((await mundo.abrir()).texto, "lista v1");
+    soltar();
+    await terminar();
+    mundo.rede = "fora";
+    assert.equal((await mundo.abrir()).texto, "lista v1");
+    mundo.rede = "boa";
+    mundo.site = criarEntrega("v2");
+    assert.equal((await mundo.abrir()).texto, "lista v2");
+    mundo.rede = "fora";
+    assert.equal((await mundo.abrir("criar")).texto, "criar v2");
+  });
+}
+
+test("limpar no instante em que a versão passa a valer não a apaga", async () => {
+  const mundo = await visitar();
+  mundo.site = criarEntrega("v2");
+  let outra;
+  mundo.caches.antesDeGravar = async (nome) => {
+    if (nome !== "prancheta:estado" || outra) return;
+    mundo.site = criarEntrega("v1");
+    outra = mundo.abrir();
+    await dormir(20);
+  };
+  await (await mundo.abrir()).terminar();
+  await (await outra).terminar();
+  mundo.rede = "fora";
+  assert.match((await mundo.abrir()).texto, /^lista v[12]$/);
+});
+
+test("a versão apagada por fora enquanto baixava nunca passa a valer", async () => {
+  const { mundo, soltar, terminar } = await deixarBaixando();
+  // É o que faria a versão anterior deste mesmo arquivo, ainda terminando uma abertura.
+  await mundo.caches.delete("prancheta:v2");
+  soltar();
+  await terminar();
+  mundo.rede = "fora";
+  assert.equal((await mundo.abrir()).texto, "lista v1");
+});
+
+test("se o navegador apagar a versão guardada, a abertura seguinte a guarda de novo", async () => {
+  const mundo = await visitar();
+  await mundo.caches.delete("prancheta:v1");
+  assert.equal((await mundo.abrir()).texto, "lista v1", "vem do site");
+  await (await mundo.abrir()).terminar();
+  mundo.rede = "fora";
+  assert.equal((await mundo.abrir()).texto, "lista v1");
+});
+
+for (const status of [403, 429, 500, 503]) {
+  test(`o site recusa com ${status}: abre a guardada, não o erro`, async () => {
+    const mundo = await visitar();
+    mundo.site = criarEntrega("v2");
+    mundo.rede = { status };
+    assert.equal((await mundo.abrir()).texto, "lista v1");
+    mundo.rede = { status, recusa: "versao.json" };
+    assert.equal((await mundo.abrir()).texto, "lista v1");
+    // A versão nova não cabe e a página dela é recusada.
+    mundo.caches.semEspaco = true;
+    mundo.rede = { status, recusa: "index.html" };
+    assert.equal((await mundo.abrir()).texto, "lista v1");
+  });
+}
+
+test("publicação pela metade, página nova sem o código dela: abre a guardada", async () => {
+  const pagina = { "index.html": 'lista v2<script src="/app/js/v2/criar.js"></script>' };
+  const mundo = await visitar();
+  mundo.site = criarEntrega("v2", pagina);
+  delete mundo.site["js/v2/criar.js"];
+  assert.equal((await mundo.abrir()).texto, "lista v1");
+  mundo.site = criarEntrega("v2", pagina);
+  assert.match((await mundo.abrir()).texto, /^lista v2/);
+});
+
+for (const lista of ["{}", "null", "[]", '"v2"', '{"versao":"v2"}', "<h1>entre na rede</h1>"]) {
+  test(`versao.json com ${lista}: vale o que o site mandar`, async () => {
+    const mundo = await visitar();
+    mundo.site = { ...criarEntrega("v2"), "versao.json": lista };
+    assert.equal((await mundo.abrir()).texto, "lista v2");
+  });
+}
+
+test("sem espaço, endereço que o site redireciona segue o redirecionamento", async () => {
+  const mundo = await visitar();
+  mundo.site = criarEntrega("v2");
+  mundo.caches.semEspaco = true;
+  mundo.rede = { redireciona: "criar" };
+  assert.equal((await mundo.abrir("criar")).respondida.type, "opaqueredirect");
+});
+
+test("a espera toda tem um limite só, de 4 segundos, mesmo com a página do site pendurada", async () => {
+  const mundo = await visitar();
+  mundo.site = criarEntrega("v2");
+  mundo.caches.semEspaco = true;
+  mundo.rede = { pendura: "index.html" };
+  assert.equal((await mundo.abrir()).texto, "lista v1");
+  assert.deepEqual(mundo.prazos, [1500, 4000]);
+});
+
+test("cópia recente do cache comum não esconde a entrega nova", async () => {
+  const mundo = await visitar();
+  mundo.comum = criarEntrega("v1");
+  mundo.site = criarEntrega("v2");
+  assert.equal((await mundo.abrir()).texto, "lista v2");
+  mundo.rede = "fora";
+  assert.equal((await mundo.abrir("criar")).texto, "criar v2");
+
+  const cheio = await visitar();
+  cheio.comum = criarEntrega("v1");
+  cheio.site = criarEntrega("v2");
+  cheio.caches.semEspaco = true;
+  assert.equal((await cheio.abrir()).texto, "lista v2");
+});
+
+test("service worker novo assume logo, até quando não consegue baixar nada", async () => {
+  const mundo = ligar(criarEntrega("v1"));
+  mundo.rede = "fora";
+  await mundo.instalar();
+  await (await mundo.disparar("activate")).terminar();
+  assert.deepEqual(mundo.feitos, ["skipWaiting", "claim"]);
+});
+
+test("página aberta que ele ainda não controla também conta como aberta", async () => {
+  const mundo = await visitar();
+  mundo.site = criarEntrega("v2");
+  mundo.janelas = [{ url: `${SITE}criar`, semControle: true }];
+  await (await mundo.abrir()).terminar();
+  await (await mundo.abrir()).terminar();
+  assert.ok((await mundo.caches.keys()).includes("prancheta:v1"));
+});
+
+test("aparelho que bloqueia o cache: tudo vem do site", async () => {
+  const mundo = ligar(criarEntrega("v1"));
+  mundo.caches.bloqueado = true;
+  await mundo.instalar();
+  assert.equal((await mundo.abrir()).texto, "lista v1");
+});
+
+test("só responde por leitura", async () => {
+  const mundo = await visitar();
+  assert.equal((await mundo.abrir("", "cors", "POST")).respondida, undefined);
+});
+
+const emergencia = () => ligar(criarEntrega("v2"), "scripts/desligar-sem-internet.js");
+
+/** O que uma pessoa com a v1 guardada tem no aparelho quando a emergência chega. */
+async function guardarV1(mundo) {
+  await mundo.caches.open("outro-site");
+  const cache = await mundo.caches.open("prancheta:v1");
+  await cache.put(`${SITE}js/v1/criar.js`, new Response("código v1"));
+  await cache.put(`${SITE}fonte.ttf`, new Response("fonte estragada"));
+}
+
+test("emergência com página antiga aberta: não tira o código de baixo dela", async () => {
+  const mundo = emergencia();
+  await guardarV1(mundo);
+  mundo.janelas = [{ url: `${SITE}criar` }];
+  await mundo.instalar();
+  await (await mundo.disparar("activate")).terminar();
+  await (await mundo.abrir()).terminar();
+  assert.equal((await mundo.abrir("js/v1/criar.js", "cors")).texto, "código v1");
+  assert.equal((await mundo.abrir("fonte.ttf", "cors")).texto, "a mesma fonte", "o site vale mais");
+  mundo.rede = "fora";
+  assert.equal((await mundo.abrir("js/v1/criar.js", "cors")).texto, "código v1");
+  assert.deepEqual(mundo.feitos, ["skipWaiting"]);
+});
+
+test("emergência sem página antiga: apaga só o que é do app e sai, sem responder por página", async () => {
+  const mundo = emergencia();
+  await guardarV1(mundo);
+  const { respondida, terminar } = await mundo.abrir();
+  await terminar();
+  assert.equal(respondida, undefined);
+  assert.deepEqual(await mundo.caches.keys(), ["outro-site"]);
+  assert.deepEqual(mundo.feitos, ["unregister"]);
 });

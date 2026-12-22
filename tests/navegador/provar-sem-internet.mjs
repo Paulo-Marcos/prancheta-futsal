@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { subirServidor } from "./servidor.mjs";
 
@@ -17,10 +17,25 @@ const [pastaA, pastaB, filtro = ""] = process.argv.slice(2);
 const lerVersao = (pasta) => JSON.parse(readFileSync(join(pasta, "versao.json"), "utf8")).versao;
 const [A, B] = [lerVersao(pastaA), lerVersao(pastaB)];
 assert.notEqual(A, B, "as duas exportações precisam ser diferentes");
-const SAIDA = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../scripts/desligar-sem-internet.js",
-);
+
+/** Some só com o processo: um pedido atrasado ainda pode procurar arquivo aqui. */
+const temporaria = mkdtempSync(join(tmpdir(), "prancheta-prova-"));
+process.on("exit", () => rmSync(temporaria, { recursive: true, force: true }));
+
+/** Uma variação de uma exportação, como a publicada pela metade ou a de emergência. */
+function variar(pasta, nome, mudar) {
+  const outra = join(temporaria, nome);
+  cpSync(pasta, outra, { recursive: true });
+  mudar(outra);
+  return outra;
+}
+
+/** A versão B como sai com a chave de `semInternet.json` desligada. */
+const publicarSaida = () => variar(pastaB, "saida", (pasta) => cpSync(SAIDA, join(pasta, "sw.js")));
+const SAIDA = fileURLToPath(new URL("../../scripts/desligar-sem-internet.js", import.meta.url));
+
+/** Numa página que já abriu pelo service worker antigo: outro assumiu o lugar dele. */
+const trocouPelaSaida = () => window.trocouDeServiceWorker === true;
 
 const servidor = await subirServidor(4702);
 const site = servidor.endereco;
@@ -38,6 +53,11 @@ async function novoAparelho(opcoes = {}) {
     ...opcoes,
   });
   contexto.setDefaultTimeout(8000);
+  await contexto.addInitScript(() => {
+    navigator.serviceWorker?.addEventListener("controllerchange", () => {
+      window.trocouDeServiceWorker = true;
+    });
+  });
   const erros = [];
   contexto.on("weberror", (erro) => erros.push(erro.error().message));
   contexto.on("requestfailed", (pedido) => {
@@ -451,97 +471,137 @@ const casos = {
   },
 
   async "saída: um service worker com defeito some na segunda abertura"() {
-    const defeituosa = mkdtempSync(join(tmpdir(), "prancheta-defeito-"));
-    const saida = mkdtempSync(join(tmpdir(), "prancheta-saida-"));
-    try {
-      cpSync(pastaA, defeituosa, { recursive: true });
+    const defeituosa = variar(pastaA, "defeito", (pasta) =>
       writeFileSync(
-        join(defeituosa, "sw.js"),
+        join(pasta, "sw.js"),
         `self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
          self.addEventListener("fetch", (e) => {
            if (e.request.mode === "navigate") e.respondWith(new Response("com defeito"));
          });`,
-      );
-      cpSync(pastaB, saida, { recursive: true });
-      cpSync(SAIDA, join(saida, "sw.js"));
+      ),
+    );
+    const { contexto } = await novoAparelho();
+    servidor.publicar(defeituosa);
+    const pagina = (await abrir(contexto)).pagina;
+    await insistir(pagina, () => navigator.serviceWorker.controller !== null);
+    await pagina.evaluate(() => caches.open("prancheta:velho"));
+    await pagina.goto(`${site}/`);
+    assert.equal(await pagina.evaluate(() => document.body.innerText), "com defeito");
+    await pagina.close();
 
-      const { contexto } = await novoAparelho();
-      servidor.publicar(defeituosa);
-      const pagina = (await abrir(contexto)).pagina;
-      await insistir(pagina, () => navigator.serviceWorker.controller !== null);
-      await pagina.evaluate(() => caches.open("prancheta:velho"));
-      await pagina.goto(`${site}/`);
-      assert.equal(await pagina.evaluate(() => document.body.innerText), "com defeito");
-      await pagina.close();
+    servidor.publicar(publicarSaida());
+    const primeira = await contexto.newPage();
+    await primeira.goto(`${site}/`);
+    await insistir(primeira, trocouPelaSaida);
+    // A partir daqui vale o de sempre: o navegador pode mostrar a cópia dele por dez minutos.
+    await esquecerCacheComum(contexto, primeira);
+    await primeira.close();
+    const segunda = await abrir(contexto);
+    assert.equal(segunda.versao, B);
+    await insistir(segunda.pagina, async () => (await caches.keys()).length === 0);
+  },
 
-      servidor.publicar(saida);
-      const primeira = await contexto.newPage();
-      await primeira.goto(`${site}/`);
-      await insistir(primeira, async () => !(await caches.has("prancheta:velho")));
-      // A partir daqui vale o de sempre: o navegador pode mostrar a cópia dele por dez minutos.
-      await esquecerCacheComum(contexto, primeira);
-      await primeira.close();
-      assert.equal((await abrir(contexto)).versao, B);
-    } finally {
-      rmSync(defeituosa, { recursive: true });
-      rmSync(saida, { recursive: true });
-    }
+  async "saída com edição em curso: a página antiga chega ao fim, e só depois tudo é apagado"() {
+    const { contexto, erros } = await novoAparelho();
+    await (await visitar(contexto)).close();
+    servidor.publicar(publicarSaida());
+    // Lenta para trocar: a primeira abertura ainda é a versão antiga.
+    await servidor.mudarRede({ atraso: 400, bytesPorDecimo: 5000 });
+    const antiga = await abrir(contexto, "/criar");
+    assert.equal(antiga.versao, A);
+    await insistir(antiga.pagina, trocouPelaSaida, undefined, 20_000);
+    await servidor.mudarRede({});
+    await esquecerCacheComum(contexto, antiga.pagina);
+    await antiga.pagina.getByLabel("Nome", { exact: true }).fill("Edição em curso");
+    await antiga.pagina.getByRole("radio", { name: "3-1", exact: true }).click();
+    await antiga.pagina.getByRole("button", { name: "Abrir a quadra" }).click();
+    await antiga.pagina.getByText("Monte a posição inicial").waitFor();
+    assert.equal(await versaoDe(antiga.pagina), A);
+    assert.deepEqual(erros, []);
+    await antiga.pagina.close();
+    const nova = await abrir(contexto);
+    assert.equal(nova.versao, B);
+    await insistir(nova.pagina, async () => (await caches.keys()).length === 0);
+  },
+
+  async "a lista volta à versão antiga com a nova baixando: continua abrindo sem rede"() {
+    const { contexto } = await novoAparelho();
+    await (await visitar(contexto)).close();
+    servidor.publicar(pastaB);
+    await servidor.mudarRede({ atraso: 400, bytesPorDecimo: 5000 });
+    const primeira = await abrir(contexto);
+    assert.equal(primeira.versao, A);
+    await primeira.pagina.close();
+    // Uma parte da rede do site ainda responde a lista de antes, e o resto já é da nova.
+    const lista = readFileSync(join(pastaA, "versao.json"));
+    servidor.publicar(
+      variar(pastaB, "lista-velha", (p) => writeFileSync(join(p, "versao.json"), lista)),
+    );
+    const segunda = await abrir(contexto);
+    assert.equal(segunda.versao, A);
+    await segunda.pagina.waitForTimeout(8000);
+    await esquecerCacheComum(contexto, segunda.pagina);
+    await segunda.pagina.close();
+    await servidor.mudarRede({ fora: true });
+    assert.equal((await abrir(contexto)).versao, A);
+    await servidor.mudarRede({});
+    servidor.publicar(pastaB);
+    assert.equal((await abrir(contexto)).versao, B);
+  },
+
+  async "publicação pela metade, sem o código da nova: abre a antiga"() {
+    const { contexto } = await novoAparelho();
+    await (await visitar(contexto)).close();
+    servidor.publicar(
+      variar(pastaB, "metade", (pasta) =>
+        rmSync(join(pasta, "_expo/static/js", B), { recursive: true }),
+      ),
+    );
+    assert.equal((await abrir(contexto)).versao, A);
+    servidor.publicar(pastaB);
+    assert.equal((await abrir(contexto)).versao, B);
   },
 
   async "se a lista de versão sumir do site, ninguém fica preso na antiga"() {
-    const semLista = mkdtempSync(join(tmpdir(), "prancheta-sem-lista-"));
-    try {
-      cpSync(pastaB, semLista, { recursive: true });
-      rmSync(join(semLista, "versao.json"));
-      rmSync(join(semLista, "sw.js"));
-      const { contexto } = await novoAparelho();
-      await (await visitar(contexto)).close();
-      servidor.publicar(semLista);
-      assert.equal((await abrir(contexto)).versao, B);
-      assert.equal((await abrir(contexto, "/criar")).versao, B);
-    } finally {
-      rmSync(semLista, { recursive: true });
-    }
+    const semLista = variar(pastaB, "sem-lista", (pasta) => {
+      rmSync(join(pasta, "versao.json"));
+      rmSync(join(pasta, "sw.js"));
+    });
+    const { contexto } = await novoAparelho();
+    await (await visitar(contexto)).close();
+    servidor.publicar(semLista);
+    assert.equal((await abrir(contexto)).versao, B);
+    assert.equal((await abrir(contexto, "/criar")).versao, B);
   },
 
   async "service worker novo: assume com a página antiga aberta, e as duas seguem inteiras"() {
-    const comOutro = mkdtempSync(join(tmpdir(), "prancheta-outro-"));
-    try {
-      cpSync(pastaB, comOutro, { recursive: true });
+    const comOutro = variar(pastaB, "outro", (pasta) => {
       const codigo = readFileSync(join(pastaB, "sw.js"), "utf8");
-      writeFileSync(
-        join(comOutro, "sw.js"),
-        `${codigo}\nself.addEventListener("message", (e) => e.source.postMessage("outro"));`,
-      );
-      const { contexto, erros } = await novoAparelho();
-      await (await visitar(contexto)).close();
-      const antiga = (await abrir(contexto, "/criar")).pagina;
-      servidor.publicar(comOutro);
-      const nova = await abrir(contexto);
-      assert.equal(nova.versao, B);
-      await insistir(
-        antiga,
-        () =>
-          new Promise((responder) => {
-            navigator.serviceWorker.addEventListener("message", () => responder(true), {
-              once: true,
-            });
-            navigator.serviceWorker.startMessages();
-            navigator.serviceWorker.controller.postMessage("quem é?");
-            setTimeout(responder, 300, false);
-          }),
-      );
-      await servidor.mudarRede({ fora: true });
-      await antiga.getByLabel("Nome", { exact: true }).fill("Segue aberta");
-      await antiga.getByRole("radio", { name: "3-1", exact: true }).click();
-      await antiga.getByRole("button", { name: "Abrir a quadra" }).click();
-      await antiga.getByText("Monte a posição inicial").waitFor();
-      assert.equal(await versaoDe(antiga), A);
-      assert.equal((await abrir(contexto, "/criar/copiar")).versao, B);
-      assert.deepEqual(erros, []);
-    } finally {
-      rmSync(comOutro, { recursive: true });
-    }
+      const resposta = `self.addEventListener("message", (e) => e.source.postMessage("outro"));`;
+      writeFileSync(join(pasta, "sw.js"), `${codigo}\n${resposta}`);
+    });
+    const { contexto, erros } = await novoAparelho();
+    await (await visitar(contexto)).close();
+    const antiga = (await abrir(contexto, "/criar")).pagina;
+    servidor.publicar(comOutro);
+    assert.equal((await abrir(contexto)).versao, B);
+    await insistir(antiga, async () => {
+      const resposta = new Promise((responder) => {
+        const { serviceWorker } = navigator;
+        serviceWorker.addEventListener("message", () => responder(true), { once: true });
+        serviceWorker.startMessages();
+        serviceWorker.controller.postMessage("quem é?");
+      });
+      return Promise.race([resposta, new Promise((r) => setTimeout(r, 300, false))]);
+    });
+    await servidor.mudarRede({ fora: true });
+    await antiga.getByLabel("Nome", { exact: true }).fill("Segue aberta");
+    await antiga.getByRole("radio", { name: "3-1", exact: true }).click();
+    await antiga.getByRole("button", { name: "Abrir a quadra" }).click();
+    await antiga.getByText("Monte a posição inicial").waitFor();
+    assert.equal(await versaoDe(antiga), A);
+    assert.equal((await abrir(contexto, "/criar/copiar")).versao, B);
+    assert.deepEqual(erros, []);
   },
 
   async "peso da primeira visita"() {

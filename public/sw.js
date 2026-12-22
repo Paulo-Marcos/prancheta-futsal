@@ -8,9 +8,9 @@ const NOME = "prancheta:";
 /** Lista da versão em uso. Gravá-la é o último passo de guardar uma versão. */
 const ESTADO = `${NOME}estado`;
 const LISTA = `${SITE}versao.json`;
-/** Quanto a abertura espera, em milissegundos: saber se há versão nova e, se houver, baixá-la. */
+/** Quanto a abertura espera, em milissegundos: pela resposta sobre a versão e, ao todo, pela nova. */
 const PRAZO_DA_PERGUNTA = 1500;
-const PRAZO_DA_TROCA = 2500;
+const PRAZO = 4000;
 const DEMOROU = Symbol("demorou");
 
 self.addEventListener("install", (evento) => {
@@ -47,17 +47,21 @@ async function abrirPagina(evento) {
   evento.waitUntil(troca.catch(() => undefined));
   if (!emUso) return buscarPagina(evento.request);
 
+  const fimDaPergunta = esgotar(PRAZO_DA_PERGUNTA);
+  const fim = esgotar(PRAZO);
   try {
-    const nova = await esperar(pergunta, PRAZO_DA_PERGUNTA);
+    const nova = await Promise.race([pergunta, fimDaPergunta]);
     if (nova === DEMOROU || nova.versao === emUso.versao) return await lerPagina(emUso, evento);
-    const trocou = (await esperar(troca, PRAZO_DA_TROCA)) !== DEMOROU;
+    const trocou = (await Promise.race([troca, fim])) !== DEMOROU;
     return await lerPagina(trocou ? nova : emUso, evento);
   } catch (erro) {
-    // Há rede, mas a versão nova não pôde ser guardada, como num aparelho sem espaço. Ficar na
-    // velha prenderia a pessoa nela: a página vem do site, como se este arquivo não existisse.
-    if (!semRede(erro)) {
-      const doSite = await esperar(buscarPagina(evento.request), PRAZO_DA_TROCA).catch(() => null);
-      if (doSite && doSite !== DEMOROU && doSite.status < 500) return doSite;
+    // O site atende, mas a versão nova não pôde ser guardada, como num aparelho sem espaço. Ficar
+    // na velha prenderia a pessoa nela: a página vem do site, como se este arquivo não existisse.
+    if (!semSite(erro)) {
+      const doSite = await Promise.race([buscarPaginaInteira(evento.request), fim]).catch(
+        () => null,
+      );
+      if (doSite && doSite !== DEMOROU) return doSite;
     }
     return lerPagina(emUso, evento);
   }
@@ -76,22 +80,27 @@ async function abrirArquivo(request) {
 }
 
 async function perguntarVersao() {
-  const resposta = await fetch(LISTA, { cache: "no-store" });
-  if (!resposta.ok) throw new Error(`versao.json respondeu ${resposta.status}`);
-  return resposta.json();
+  const resposta = await buscar(LISTA, { cache: "no-store" });
+  const lista = resposta.ok && (await resposta.json());
+  if (!lista?.versao || !lista.arquivos) throw new Error("versao.json não diz a versão");
+  return lista;
 }
 
 let guardando = null;
 
 /** Abas que abrem juntas dividem o mesmo trabalho. */
 function guardarVersao(nova, emUso) {
-  if (nova.versao === emUso?.versao) return Promise.resolve();
+  if (nova.versao === emUso?.versao) {
+    // O site voltou para a que está em uso: outra que ainda esteja baixando não vale mais.
+    guardando = null;
+    return Promise.resolve();
+  }
   if (guardando?.versao !== nova.versao) {
     const vez = { versao: nova.versao };
     vez.fim = copiarArquivos(nova, emUso)
       .then(() => {
         // Outra versão saiu no meio do caminho: a que vale é a dela.
-        if (guardando === vez) return usarVersao(nova);
+        if (guardando === vez) return umPorVez(() => usarVersao(nova));
       })
       .finally(() => {
         if (guardando === vez) guardando = null;
@@ -121,7 +130,7 @@ async function copiarArquivos({ versao, arquivos }, emUso) {
     await Promise.all([1, 2, 3, 4].map(copiarDaFila));
   } catch (erro) {
     fila.length = 0;
-    if (!semRede(erro)) await caches.delete(NOME + versao);
+    if (!semSite(erro)) await caches.delete(NOME + versao);
     throw erro;
   }
 }
@@ -129,7 +138,7 @@ async function copiarArquivos({ versao, arquivos }, emUso) {
 /** Aproveita o que o navegador acabou de baixar para a página, desde que seja desta versão. */
 async function baixar(nome, soma) {
   for (const cache of ["default", "reload"]) {
-    const resposta = await fetch(SITE + nome, { cache });
+    const resposta = await buscar(SITE + nome, { cache });
     if (resposta.ok && (await somar(resposta.clone())) === soma) return resposta;
   }
   throw new Error(`${nome} não é o desta versão`);
@@ -145,17 +154,32 @@ async function lerEmUso() {
   return lista?.json();
 }
 
+let ultima = Promise.resolve();
+
+/** Usar uma versão e apagar outra ao mesmo tempo deixaria em uso uma que já não está guardada. */
+function umPorVez(fazer) {
+  ultima = ultima.then(fazer, fazer);
+  return ultima;
+}
+
 async function usarVersao(lista) {
+  const guardados = await (await caches.open(NOME + lista.versao)).keys();
+  if (guardados.length < Object.keys(lista.arquivos).length) {
+    throw new Error("a versão foi apagada enquanto terminava de baixar");
+  }
   await (await caches.open(ESTADO)).put(LISTA, new Response(JSON.stringify(lista)));
 }
 
 /** Uma página aberta ainda busca arquivos da versão dela. Só se apaga quando não há nenhuma. */
-async function limparVelhas(ficam) {
-  const nomes = [ESTADO, ...ficam.map((versao) => NOME + versao)];
-  const velhas = (await caches.keys()).filter(
-    (nome) => nome.startsWith(NOME) && !nomes.includes(nome),
-  );
-  await Promise.all(velhas.map((nome) => caches.delete(nome)));
+function limparVelhas(ficam) {
+  return umPorVez(async () => {
+    const versoes = [...ficam, (await lerEmUso())?.versao];
+    const nomes = [ESTADO, ...versoes.map((versao) => NOME + versao)];
+    const velhas = (await caches.keys()).filter(
+      (nome) => nome.startsWith(NOME) && !nomes.includes(nome),
+    );
+    await Promise.all(velhas.map((nome) => caches.delete(nome)));
+  });
 }
 
 async function semOutraJanela() {
@@ -166,7 +190,10 @@ async function semOutraJanela() {
 async function lerPagina(versao, { request }) {
   const cache = await caches.open(NOME + versao.versao);
   const pagina = await cache.match(SITE + acharPagina(versao.arquivos, request.url));
-  return pagina ?? buscarPagina(request);
+  if (pagina) return pagina;
+  // O navegador apagou a versão por conta própria: sem isto, ela nunca seria guardada de novo.
+  if ((await lerEmUso())?.versao === versao.versao) await caches.delete(ESTADO);
+  return buscarPagina(request);
 }
 
 /** O mesmo que o GitHub Pages faz com o endereço. Rota sem arquivo abre pela 404.html. */
@@ -179,14 +206,37 @@ function acharPagina(arquivos, url) {
 
 /** Confere com o site mesmo que o navegador tenha uma cópia recente, que pode ser da versão velha. */
 function buscarPagina(request) {
-  return fetch(new Request(request, { cache: "no-cache" }));
+  return buscar(new Request(request, { cache: "no-cache" }));
 }
 
-/** O `fetch` só falha com TypeError quando a rede falha. */
-function semRede(erro) {
+/** Numa publicação pela metade a página chega antes do código, e abriria em branco. */
+async function buscarPaginaInteira(request) {
+  const pagina = await buscarPagina(request);
+  const html = await pagina.clone().text();
+  const codigos = [...html.matchAll(/<script[^>]* src="([^"]+)"/g)].map(([, url]) => url);
+  const respostas = await Promise.all(
+    codigos.map((url) => buscar(new URL(url, SITE).href, { method: "HEAD", cache: "no-cache" })),
+  );
+  if (!respostas.every(({ ok }) => ok)) throw new Error("falta código no site");
+  return pagina;
+}
+
+/**
+ * Só "aqui está", "está em outro endereço" e "não existe" são respostas do site. O resto, como
+ * excesso de pedidos ou servidor fora do ar, vale o mesmo que não ter rede.
+ */
+async function buscar(alvo, opcoes) {
+  const resposta = await fetch(alvo, opcoes);
+  const { ok, status, type } = resposta;
+  if (ok || status === 404 || type === "opaqueredirect") return resposta;
+  throw new TypeError(`o site respondeu ${status}`);
+}
+
+/** Sem rede, o `fetch` falha com TypeError, e `buscar` faz o mesmo quando o site não atende. */
+function semSite(erro) {
   return erro instanceof TypeError;
 }
 
-function esperar(promessa, prazo) {
-  return Promise.race([promessa, new Promise((resolver) => setTimeout(resolver, prazo, DEMOROU))]);
+function esgotar(prazo) {
+  return new Promise((resolver) => setTimeout(resolver, prazo, DEMOROU));
 }
