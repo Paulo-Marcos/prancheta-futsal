@@ -1,0 +1,37 @@
+# 0004: A tática inteira vai dentro do link
+
+**Situação:** proposta em 22/12/2026.
+
+**Decisão.** Compartilhar gera `/recebida#<código>`, e o código é a tática inteira. Não há servidor, conta
+nem prazo. O navegador não envia ao site o que vem depois de `#`.
+
+O código só tem letras e números, que nenhum aplicativo de mensagem corta ou formata:
+
+| Parte    | Letras | Para quê                                                                   |
+| -------- | ------ | -------------------------------------------------------------------------- |
+| versão   | 1      | O app antigo diz "atualize", em vez de "estragado"                         |
+| tamanho  | 3      | Separa o link cortado do alterado e dispensa o que a mensagem colou no fim |
+| soma     | 6      | CRC-32: nenhuma letra trocada passa                                        |
+| conteúdo | resto  | A tática, comprimida                                                       |
+
+As três primeiras partes são iguais em toda versão.
+
+**Por quê.** A compressão é própria (`src/dominio/link/compressao.ts`) porque uma tática tem pouco texto para
+um compressor comum aprender: ela já parte de um vocabulário de futsal e sabe que campo vem a seguir. Com o
+endereço do site, os quatro exemplos dão de 270 a 524 letras, e uma tática de 4 variantes com 8 passos e todos
+os textos cheios, perto de 4.700. Em bytes, antes de virar letras, fica menor que deflate e brotli em todos os
+casos medidos, sem dependência nova.
+
+**Consequências.**
+
+- Link enviado não se desfaz nem se atualiza: quem recebeu tem a versão daquele dia.
+- Mudar o formato, os números da compressão ou uma palavra de `vocabulario.ts` muda o que os links antigos
+  dizem. Isso pede uma versão nova **e** a leitura da antiga ao lado. O teste com um link gravado acusa.
+- O link é dado de fora. Tudo passa pela conferência usada na leitura do aparelho, com limites antes de
+  alocar, e a guardada recebe id novo: um link nunca escreve por cima do que existe. O id de quem criou fica em
+  `origem`, só para reconhecer uma versão nova da mesma tática.
+- As posições vão em centímetros inteiros, como o editor já as grava.
+- No iPhone o link abre no Safari, que guarda separado do app da tela inicial. Por isso a lista tem "Abrir link
+  recebido", que aceita a mensagem inteira.
+- O app das lojas aponta para o endereço do site, escrito em `src/infraestrutura/aparelho/compartilhar.ts`.
+  Trocar de domínio inclui trocar essa linha.
