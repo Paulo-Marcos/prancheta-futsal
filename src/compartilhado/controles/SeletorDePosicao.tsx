@@ -1,25 +1,40 @@
 import { Pressable, StyleSheet, View } from "react-native";
-import { NOME_DA_POSICAO, POSICOES, type Posicao } from "@/dominio/jogada/jogada";
+import { nomearPosicao, type PosicaoNaEquipe } from "@/dominio/equipe/posicao";
+import { POSICOES, type Posicao } from "@/dominio/jogada/jogada";
 import { cores } from "../tema/tema";
 import { Texto } from "./Texto";
 import { useOpcoesPorTeclado } from "./useOpcoesPorTeclado";
 
-type Props = { escolhida: Posicao | null; aoEscolher: (posicao: Posicao) => void };
+type PropsDoGrupo<P> = {
+  /** O que está sendo escolhido, para leitor de tela. */
+  rotulo: string;
+  posicoes: readonly P[];
+  escolhida: P | null;
+  aoEscolher: (posicao: P) => void;
+};
+type Props = Omit<PropsDoGrupo<Posicao>, "rotulo" | "posicoes">;
 
 /** Como cabe embaixo da letra. O leitor de tela ouve o nome inteiro. */
-const NOME_CURTO: Record<Posicao, string> = {
+const NOME_CURTO: Record<PosicaoNaEquipe, string> = {
   F: "Fixo",
   D: "Ala dir.",
   E: "Ala esq.",
   P: "Pivô",
+  G: "Goleiro",
 };
 
 /** "Eu sou": o amarelo daqui é o mesmo da sua peça na quadra. */
-export function SeletorDePosicao({ escolhida, aoEscolher }: Props) {
-  const opcao = useOpcoesPorTeclado({ valores: POSICOES, escolhido: escolhida, aoEscolher });
+export function SeletorDePosicao(props: Props) {
+  return <EscolhaDePosicao rotulo="Eu sou" posicoes={POSICOES} {...props} />;
+}
+
+/** Uma posição entre as que quem usa oferecer: a da quadra, ou a de alguém da equipe. */
+export function EscolhaDePosicao<P extends PosicaoNaEquipe>(props: PropsDoGrupo<P>) {
+  const { rotulo, posicoes, escolhida, aoEscolher } = props;
+  const opcao = useOpcoesPorTeclado({ valores: posicoes, escolhido: escolhida, aoEscolher });
   return (
-    <View role="radiogroup" aria-label="Eu sou" style={estilos.opcoes}>
-      {POSICOES.map((posicao, i) => {
+    <View role="radiogroup" aria-label={rotulo} style={estilos.opcoes}>
+      {posicoes.map((posicao, i) => {
         const marcada = posicao === escolhida;
         return (
           <Pressable
@@ -27,7 +42,7 @@ export function SeletorDePosicao({ escolhida, aoEscolher }: Props) {
             {...opcao(i)}
             role="radio"
             aria-checked={marcada}
-            aria-label={comMaiuscula(NOME_DA_POSICAO[posicao])}
+            aria-label={nomearPosicao(posicao)}
             style={estilos.opcao}
           >
             <Letra posicao={posicao} tamanho={46} marcada={marcada} />
@@ -42,7 +57,7 @@ export function SeletorDePosicao({ escolhida, aoEscolher }: Props) {
 }
 
 type LetraProps = {
-  posicao: Posicao | null;
+  posicao: PosicaoNaEquipe | null;
   tamanho: number;
   marcada: boolean;
   /** Sobre o marinho a borda é branca, como a da peça. */
@@ -65,10 +80,6 @@ export function Letra({ posicao, tamanho, marcada, noEscuro = false }: LetraProp
       </Texto>
     </View>
   );
-}
-
-function comMaiuscula(texto: string): string {
-  return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
 const estilos = StyleSheet.create({

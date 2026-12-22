@@ -1,5 +1,5 @@
 import { useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { AppState } from "react-native";
 
 export type Leitura<T extends object> = "lendo" | "falhou" | T;
@@ -10,34 +10,37 @@ type Opcoes = {
 };
 
 /**
- * O que está guardado no aparelho, relido sempre que a tela, a aba do navegador ou o app volta a
- * aparecer: outra tela ou outra aba pode tê-lo mudado. `buscar` precisa ser sempre a mesma função.
+ * O que está guardado no aparelho ou na equipe, relido sempre que a tela, a aba do navegador ou o app
+ * volta a aparecer: outra tela ou outra aba pode tê-lo mudado. `buscar` precisa ser sempre a mesma
+ * função.
  */
 export function useLeitura<T extends object>(
   buscar: () => Promise<T>,
   { emEdicao = false }: Opcoes = {},
 ) {
   const [leitura, setLeitura] = useState<Leitura<T>>("lendo");
+  /** Só a última leitura pedida vale: uma antiga que chegue depois mostraria o que já mudou. */
+  const vez = useRef(0);
 
-  const ler = useCallback(() => {
-    let vale = true;
-    buscar().then(
-      (lido) => vale && setLeitura(lido),
+  const ler = useCallback(async () => {
+    const minha = ++vez.current;
+    try {
+      const lido = await buscar();
+      if (minha === vez.current) setLeitura(lido);
+    } catch {
       // Reler e falhar não apaga da tela o que já se leu.
-      () => vale && setLeitura((antes) => (typeof antes === "object" ? antes : "falhou")),
-    );
-    return () => {
-      vale = false;
-    };
+      if (minha === vez.current) {
+        setLeitura((antes) => (typeof antes === "object" ? antes : "falhou"));
+      }
+    }
   }, [buscar]);
 
   const acompanhar = useCallback(() => {
-    let largar = ler();
+    const largar = () => void vez.current++;
+    void ler();
     if (emEdicao) return largar;
     const volta = AppState.addEventListener("change", (estado) => {
-      if (estado !== "active") return;
-      largar();
-      largar = ler();
+      if (estado === "active") void ler();
     });
     return () => {
       largar();
@@ -48,9 +51,10 @@ export function useLeitura<T extends object>(
 
   /** Depois de gravar, a tela mostra o que ficou guardado. Devolve o que recebeu. */
   async function relerSe(guardou: boolean): Promise<boolean> {
-    if (guardou) ler();
+    if (guardou) void ler();
     return guardou;
   }
 
-  return { leitura, relerSe, reler: () => void ler() };
+  /** Termina quando a tela já mostra o que leu. */
+  return { leitura, relerSe, reler: ler };
 }
