@@ -39,6 +39,10 @@ async function novoAparelho(tamanho) {
     permissions: ["clipboard-read", "clipboard-write"],
   });
   contexto.setDefaultTimeout(8000);
+  return abrirAba(contexto);
+}
+
+async function abrirAba(contexto) {
   const pagina = await contexto.newPage();
   const erros = [];
   const enderecos = [];
@@ -154,6 +158,16 @@ const provas = {
       await aparelho.ver("Esta tática não está aqui");
       assert.equal(await pagina.getByText("Google").count(), 0);
     }
+    // De quando esteve ligada: o que era da conta sai na abertura, e só isso.
+    const daConta = { "prancheta:equipe:sessao": "{}", "prancheta:equipe:escolhida": "x" };
+    await pagina.evaluate((dados) => Object.assign(localStorage, dados), {
+      ...DA_PESSOA,
+      ...daConta,
+    });
+    await pagina.goto(`${site}/`);
+    await aparelho.ver("Táticas");
+    await pagina.waitForFunction(() => !Object.keys(localStorage).some((c) => /equipe/.test(c)));
+    assert.deepEqual(await lerAparelho(aparelho), DA_PESSOA);
     assert.deepEqual(erros, []);
     assert.deepEqual(
       enderecos.filter((url) => !url.startsWith(site)),
@@ -216,6 +230,99 @@ const provas = {
     await aparelho.ver("Entre de novo");
     await conferirTela(aparelho, "EqEntreDeNovo");
     assert.deepEqual(await lerAparelho(aparelho), {});
+  },
+
+  async "sessão recusada com um convite aberto: o Google aparece, e o convite espera"() {
+    servidor.publicar(comEquipe);
+    const [cria, some, cai, volta] = ["Lu Convida", "Ari Some", "Edi Cai", "Noa Volta"];
+    await servico.cadastrar(cria);
+    await servico.cadastrar(volta);
+    const chaves = [await servico.cadastrar(some), await servico.cadastrar(cai)];
+    const tecnico = await novoAparelho(TAMANHOS[1]);
+    await tecnico.pagina.goto(`${site}/equipe`);
+    await entrarComo(tecnico, cria);
+    const link = await criarEConvidar(tecnico, "Espera");
+
+    // Recusada já ao abrir o link.
+    const aparelho = await novoAparelho(TAMANHOS[1]);
+    const { pagina, tocar, ver } = aparelho;
+    await pagina.goto(`${site}/equipe`);
+    await entrarComo(aparelho, some);
+    await ver("Oi, Ari");
+    servico.api.encerrarSessao(chaves[0].chave);
+    await pagina.goto(link);
+    await ver("Entre de novo");
+    await ver("chamou você para Espera");
+    await conferirTela(aparelho, "estado-convite-entre-de-novo");
+    assert.deepEqual(Object.keys(await lerAparelho(aparelho)), ["prancheta:equipe:convite"]);
+    // E recusada ao aceitar.
+    await entrarComo(aparelho, cai);
+    await ver("Você entra como atleta");
+    servico.api.encerrarSessao(chaves[1].chave);
+    await tocar("Entrar na equipe");
+    await ver("Entre de novo");
+    await entrarComo(aparelho, volta);
+    await ver("Você entra como atleta");
+    await tocar("Entrar na equipe");
+    await ver("2 de 50");
+    assert.deepEqual(aparelho.erros.filter(naoEhRecusa), []);
+    await conferirSegredos(aparelho);
+  },
+
+  async "sessão recusada ao criar a equipe volta a oferecer o Google"() {
+    servidor.publicar(comEquipe);
+    const { chave } = await servico.cadastrar("Iza Atrasa");
+    const aparelho = await novoAparelho(TAMANHOS[1]);
+    await aparelho.pagina.goto(`${site}/equipe`);
+    await entrarComo(aparelho, "Iza Atrasa");
+    await aparelho.pagina.getByLabel("Nome da equipe").fill("Atrasados");
+    servico.api.encerrarSessao(chave);
+    await aparelho.tocar("Criar equipe");
+    await aparelho.ver("Entre de novo");
+    await aparelho.botao("Entrar com o Google").waitFor();
+    assert.deepEqual(await lerAparelho(aparelho), {});
+  },
+
+  async "duas abas: entrar ao mesmo tempo, e trocar de conta com a folha de excluir aberta"() {
+    servidor.publicar(comEquipe);
+    const [uma, outra] = ["Eli Uma", "Oli Outra"];
+    const pessoas = [await servico.cadastrar(uma), await servico.cadastrar(outra)];
+    const primeira = await novoAparelho(TAMANHOS[1]);
+    const segunda = await abrirAba(primeira.contexto);
+    // As duas saem para o Google antes de qualquer uma voltar.
+    for (const aba of [primeira, segunda]) {
+      await aba.pagina.goto(`${site}/equipe`);
+      await aba.tocar("Entrar com o Google");
+      await aba.pagina.getByRole("link", { name: uma }).waitFor();
+    }
+    await primeira.pagina.getByRole("link", { name: uma }).click();
+    await primeira.ver("Oi, Eli");
+    await primeira.tocar("Sua conta");
+    await primeira.tocar("Excluir minha conta");
+    await primeira.ver(`A conta ${pessoas[0].email} é excluída`);
+
+    await segunda.pagina.getByRole("link", { name: outra }).click();
+    await segunda.ver("Oi, Oli");
+    naRota(segunda, "/equipe");
+    // Voltar para a primeira aba.
+    await primeira.pagina.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await primeira.ver("Oi, Oli");
+    assert.equal(await primeira.botao("Excluir minha conta").count(), 0);
+    const ids = pessoas.map(({ id }) => id);
+    const contas = await servico.api.admin("select 1 from auth.users where id = any($1)", [ids]);
+    assert.equal(contas.length, 2, "ninguém foi excluído");
+    assert.deepEqual([...primeira.erros, ...segunda.erros], []);
+  },
+
+  async "código ou recusa repetidos no endereço não deixam a página branca"() {
+    servidor.publicar(comEquipe);
+    for (const repetido of ["code=a&code=b", "error=a&error=b"]) {
+      const aparelho = await novoAparelho(TAMANHOS[1]);
+      await aparelho.pagina.goto(`${site}/equipe?${repetido}`);
+      await aparelho.botao("Entrar com o Google").waitFor();
+      naRota(aparelho, "/equipe");
+      assert.deepEqual(aparelho.erros.filter(naoEhRecusa), []);
+    }
   },
 
   async "link com %23 no lugar de # também abre"() {
