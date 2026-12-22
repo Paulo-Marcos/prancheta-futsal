@@ -81,6 +81,7 @@ describe("mover uma peça", () => {
   it("ignora quem não está em quadra e quem não saiu do lugar", () => {
     expect(moverPeca(desenho, 1, "F", [1, 1])).toBe(desenho);
     expect(moverPeca(desenho, 1, "D", [12, 14])).toBe(desenho);
+    expect(moverPeca(desenho, 1, "P", [10.1, 6.1])).toBe(desenho);
   });
 });
 

@@ -30,14 +30,14 @@ export function trocarDesenho(tatica: Tatica, varianteId: string, desenho: Desen
   );
 }
 
-type NovaVariante = { de: string; passo: number; nome: string; quandoUsar: string };
+export type NovaVariante = { de: string; passo: number; nome: string; quandoUsar: string };
 
 /** Entra no fim da lista e repete a jogada de `de` até o passo pedido. */
 export function criarVariante(tatica: Tatica, nova: NovaVariante): { tatica: Tatica; id: string } {
   const { de, passo, nome, quandoUsar } = nova;
   const origem = tatica.variantes.find((variante) => variante.id === de) ?? tatica.variantes[0];
   const id = idLivre(tatica.variantes);
-  const desenho = derivarAte(origem.desenho, passo);
+  const desenho = semPassosVazios(derivarAte(origem.desenho, passo));
   return {
     id,
     tatica: { ...tatica, variantes: [...tatica.variantes, { id, nome, quandoUsar, desenho }] },

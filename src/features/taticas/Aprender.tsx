@@ -10,7 +10,7 @@ import { Quadra } from "@/compartilhado/quadra/Quadra";
 import { cores } from "@/compartilhado/tema/tema";
 import type { Posicao, Variante } from "@/dominio/jogada/jogada";
 import type { Tatica } from "@/dominio/tatica/tatica";
-import { Painel, PAINEL_ESSENCIAL } from "./Painel";
+import { Painel, PAINEL_ESSENCIAL } from "@/compartilhado/controles/Painel";
 import { useEcoDoToque } from "./useEcoDoToque";
 import { useReproducao } from "./useReproducao";
 

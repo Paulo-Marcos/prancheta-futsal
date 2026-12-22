@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { Aviso } from "@/compartilhado/controles/Aviso";
 import { Coluna } from "@/compartilhado/controles/Coluna";
 import { cores } from "@/compartilhado/tema/tema";
-import { Topo } from "./Topo";
+import { Topo } from "@/compartilhado/controles/Topo";
 
 export function TelaNaoEncontrada() {
   return (

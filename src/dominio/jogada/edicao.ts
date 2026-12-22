@@ -63,9 +63,11 @@ export function moverPeca(desenho: Desenho, numero: number, peca: Peca, ponto: P
     const { inicio } = desenho;
     return { ...desenho, inicio: { ...inicio, pecas: { ...inicio.pecas, [peca]: ate } } };
   }
+  const origem = quadroApos(desenho, numero - 1).pecas[peca]!;
+  const parada = distancia(origem, ate) < PARADA_EM_METROS;
+  if (parada && !desenho.passos[numero - 1]?.movimentos[peca]) return desenho;
   return trocarPasso(desenho, numero, (passo) => {
-    const origem = quadroApos(desenho, numero - 1).pecas[peca]!;
-    if (distancia(origem, ate) < PARADA_EM_METROS) return semMovimentoDe(passo, peca);
+    if (parada) return semMovimentoDe(passo, peca);
     const via = passo.movimentos[peca]?.via;
     const movimento = via ? { ate, via: acompanhar(via, atual, ate) } : { ate };
     return { ...passo, movimentos: { ...passo.movimentos, [peca]: movimento } };

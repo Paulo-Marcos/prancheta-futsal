@@ -12,6 +12,15 @@ const TRACOS = {
   baixar: "M12 4v11M8 11.5l4 4 4-4M5 19.5h14",
   fechar: "M6 6l12 12M18 6L6 18",
   pontos: "M12 5.5v.01M12 12v.01M12 18.5v.01",
+  abre: "M6 9l6 6 6-6",
+  desfazer: "M8 5L4 9l4 4M4.5 9H14a5.5 5.5 0 0 1 0 11h-3",
+  bola: "M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM12 8.5l3.3 2.4-1.3 3.9h-4l-1.3-3.9z",
+  curva: "M4 19C6 8 14 5 20 5M15 3l5 2-3 4.5",
+  bloqueio: "M5 12h14M12 5v3M12 16v3",
+  ramo: "M6 20V4M6 14c0-5 12-3 12-9M15 7l3-3 3 3",
+  lixeira: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
+  copiar: "M8 8h12v12H8zM16 8V4H4v12h4",
+  linhas: "M4 7h16M4 12h16M4 17h10",
 } as const;
 export type NomeDeIcone = keyof typeof TRACOS;
 

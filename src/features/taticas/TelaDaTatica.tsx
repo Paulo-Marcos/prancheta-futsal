@@ -8,7 +8,7 @@ import type { Area } from "@/compartilhado/quadra/enquadramento";
 import { alturas, cores } from "@/compartilhado/tema/tema";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { Aprender } from "./Aprender";
-import { Topo } from "./Topo";
+import { Topo } from "@/compartilhado/controles/Topo";
 import { Treinar } from "./Treinar";
 import { usePosicaoEscolhida } from "./usePosicaoEscolhida";
 

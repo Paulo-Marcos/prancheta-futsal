@@ -1,15 +1,7 @@
 import type { ReactNode } from "react";
-import { StyleSheet } from "react-native";
-import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
-import Svg from "react-native-svg";
-import type { Animacao } from "@/dominio/jogada/trajetoria";
-import { AMOSTRAS_POR_PASSO } from "@/dominio/jogada/trajetoria";
-import { METADE_DE_ATAQUE } from "./enquadramento";
-
-/** Lado do quadro da peça, em metros: cabe o anel de quem é você e a sombra. */
-const LADO = 3.2;
-const CANTO = LADO / 2;
-const { x: ESQUERDA, y: TOPO } = METADE_DE_ATAQUE;
+import { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
+import { AMOSTRAS_POR_PASSO, type Animacao } from "@/dominio/jogada/trajetoria";
+import { CamadaDaPeca, deslocarAte } from "./CamadaDaPeca";
 
 type Props = {
   amostras: Pick<Animacao, "x" | "y">;
@@ -19,7 +11,7 @@ type Props = {
   children: ReactNode;
 };
 
-/** O SVG da peça fica parado dentro de uma camada; só a camada anda, por transform. */
+/** A peça que segue o tempo da jogada. */
 export function PecaAnimada({ amostras, tempo, pixelsPorMetro, children }: Props) {
   const { x, y } = amostras;
   const estilo = useAnimatedStyle(() => {
@@ -27,23 +19,15 @@ export function PecaAnimada({ amostras, tempo, pixelsPorMetro, children }: Props
     const i = Math.floor(instante);
     const resto = instante - i;
     const ate = Math.min(i + 1, x.length - 1);
-    const px = x[i]! + (x[ate]! - x[i]!) * resto;
-    const py = y[i]! + (y[ate]! - y[i]!) * resto;
-    return {
-      transform: [
-        { translateX: (px - ESQUERDA - CANTO) * pixelsPorMetro },
-        { translateY: (py - TOPO - CANTO) * pixelsPorMetro },
-      ],
-    };
+    return deslocarAte(
+      x[i]! + (x[ate]! - x[i]!) * resto,
+      y[i]! + (y[ate]! - y[i]!) * resto,
+      pixelsPorMetro,
+    );
   });
-  const lado = LADO * pixelsPorMetro;
   return (
-    <Animated.View style={[estilos.camada, { width: lado, height: lado }, estilo]}>
-      <Svg width={lado} height={lado} viewBox={`${-CANTO} ${-CANTO} ${LADO} ${LADO}`}>
-        {children}
-      </Svg>
-    </Animated.View>
+    <CamadaDaPeca pixelsPorMetro={pixelsPorMetro} estilo={estilo}>
+      {children}
+    </CamadaDaPeca>
   );
 }
-
-const estilos = StyleSheet.create({ camada: { position: "absolute", left: 0, top: 0 } });
