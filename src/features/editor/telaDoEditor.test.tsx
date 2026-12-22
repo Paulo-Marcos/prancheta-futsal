@@ -438,6 +438,19 @@ it("a variante não nasce com nome que não se vê, nem com a marca que veio col
   expect(fundo).toMatchObject({ nome: "Fundo", quandoUsar: "Quando a ala fecha." });
 });
 
+it("o nome repetido conta mesmo se o da variante antiga tem o que não se vê", async () => {
+  const [principal, ...outras] = TATICA.variantes;
+  await abrirEditor({
+    ...TATICA,
+    variantes: [{ ...principal, nome: "\u200e Principal\u200f" }, ...outras],
+  });
+  await tocar("Mais opções do passo");
+  await tocar(/^Criar variante daqui/);
+  await escrever(/^Nome/, "Principal");
+  await tocar("Criar variante");
+  expect(screen.getByText("Já existe uma variante com esse nome.")).toBeOnTheScreen();
+});
+
 describe("com um passo antigo esvaziado", () => {
   beforeEach(async () => {
     await abrirEditor();

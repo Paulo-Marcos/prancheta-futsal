@@ -8,6 +8,7 @@ import { Painel } from "@/compartilhado/controles/Painel";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { Topo } from "@/compartilhado/controles/Topo";
 import { usePeloTeclado } from "@/compartilhado/controles/usePeloTeclado";
+import { JanelasDaGravacao } from "@/compartilhado/gravacao/JanelasDaGravacao";
 import { alturas, cores } from "@/compartilhado/tema/tema";
 import { parteDe } from "@/dominio/jogada/jogada";
 import { acharPassoPerdido, arrematar, semPassosEmBranco } from "@/dominio/tatica/criar";
@@ -16,7 +17,6 @@ import type { Tatica } from "@/dominio/tatica/tatica";
 import { FilaDePassos } from "./FilaDePassos";
 import { fraseDaSaida } from "./fraseDaSaida";
 import { JanelasDaEdicao, type Janela } from "./JanelasDaEdicao";
-import { JanelasDaGravacao } from "./JanelasDaGravacao";
 import { LinhaDoPainel } from "./LinhaDoPainel";
 import { PainelDaBola } from "./PainelDaBola";
 import { PainelDoInicio } from "./PainelDoInicio";
@@ -24,7 +24,7 @@ import { PainelDoPasso } from "./PainelDoPasso";
 import { QuadraDoEditor } from "./QuadraDoEditor";
 import { useEdicao } from "./useEdicao";
 import { useGestos } from "./useGestos";
-import { useGravacao, type Resultado } from "./useGravacao";
+import { useGravacao, type Resultado } from "@/compartilhado/gravacao/useGravacao";
 
 type Props = {
   tatica: Tatica;

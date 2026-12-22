@@ -8,6 +8,7 @@ import { taticasNoAparelho } from "@/infraestrutura/aparelho/taticas";
 import { AvisoDeLeitura } from "./AvisoDeLeitura";
 import { comecarTatica } from "./comeco";
 import { EditorDeNova } from "./EditorDeNova";
+import { EscolhaDeTipo } from "./EscolhaDeTipo";
 import { passarOEco, TATICA, tentarSair } from "./editorDeTeste";
 import { saida } from "./rotasDeTeste";
 import { TaticaPropria } from "./TaticaPropria";
@@ -383,6 +384,30 @@ describe("abrir uma tática da pessoa", () => {
       expect(screen.toJSON()).toBeNull();
       expect(await screen.findByText("Abrindo suas táticas…")).toBeOnTheScreen();
     });
+  });
+});
+
+it("o tipo de uma tática antiga, com o que não se vê, aparece marcado na lista", async () => {
+  await render(
+    <EscolhaDeTipo
+      grupos={agruparTipos(["\u200e Quadrante"])}
+      tipo={"\u200e Quadrante"}
+      aoEscolher={jest.fn()}
+      aoCriar={guardou}
+    />,
+  );
+  await tocar(/^Tipo: /);
+  expect(botao("Quadrante, marcado")).toBeOnTheScreen();
+  expect(screen.getAllByRole("button", { name: /, marcado$/ })).toHaveLength(1);
+});
+
+it("o nome que chega pelo endereço entra limpo", () => {
+  const nome = "\u200e Saída \u2066 nossa";
+  expect(comecarTatica("nova", { nome, tipo: "Rotação", formacao: "3-1" }, [])).toMatchObject({
+    nome: "Saída nossa",
+  });
+  expect(comecarTatica("nova", { nome, copiar: TATICA.id }, [TATICA])).toMatchObject({
+    nome: "Saída nossa",
   });
 });
 

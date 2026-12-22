@@ -126,6 +126,32 @@ A mesma tela quebrada diz se o link veio cortado, alterado ou de um app mais nov
 "Ver a recebida", o painel Opções troca as ações por uma só, "Guardar" ou "Guardar como cópia". O formato do
 link está no [ADR 0004](adr/0004-tatica-inteira-no-link.md).
 
+## Treinos
+
+As abas de baixo levam a Táticas e a Treinos; Equipe entra com o login. Os treinos ficam no aparelho, e o
+calendário começa vazio.
+
+| Tela              | Endereço                                 | Desenho                                                                                       |
+| ----------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Calendário        | `/treinos`                               | Calendario, TreinosVazio, TreinosDiaVazio                                                     |
+| Marcar treino     | `/treinos/novo?dia=…`                    | TreinoNovo, TreinoRoteiro, TreinoEscolher, TreinoAtividade, TreinoItem, TreinoDia, TreinoHora |
+| Treino            | `/treinos/<id>`                          | Treino, TreinoOpcoes, TreinoCopiar, TreinoCancelado                                           |
+| Editar            | `/treinos/<id>/editar`                   | as de marcar                                                                                  |
+| Tática do roteiro | `/tatica/<id>?variante=<id>&treino=<id>` | a da tática, com a seta de volta para o treino                                                |
+
+- **Data e hora são as do relógio do ginásio**, sem fuso: 20h continua 20h em viagem e no horário de verão. A
+  semana começa na segunda. Fim menor que o começo é do dia seguinte, e o treino pertence ao dia em que começa.
+- **Dia do calendário**: contorno azul é hoje; azul cheio é o dia mostrado embaixo ou, sem escolha, o do próximo
+  treino. Ponto é treino marcado, xis é cancelado, e o leitor de tela ouve o dia completo.
+- **Roteiro**: a soma aparece contra a duração e pode passar dela; a tela diz por quanto. A ordem muda pela
+  alça, por Subir e Descer e, no teclado, pelas setas na alça.
+- **Tática que sumiu** do aparelho fica no roteiro como indisponível, com o nome guardado no item.
+- **Foco e objetivo compridos** só param em duas linhas quando falta lugar para o roteiro; tocar neles mostra
+  os dois inteiros. Nas folhas, o calendário tem sempre a altura de seis semanas: as setas não andam.
+- **Táticas marcadas e não colocadas** não somem caladas: voltar pergunta se entram no roteiro.
+- Só rolam os próximos, o roteiro e a escolha de táticas, cada um na própria área. Em 360 × 560, os dados do
+  treino também, com o botão à vista. Com o teclado aberto, o campo em foco volta sozinho à vista.
+
 ## Capturas
 
 Onde as telas da tática e da lista diferem, vale a primeira imagem: as outras são anteriores ao painel lateral.
@@ -165,5 +191,10 @@ O que já virou código, capturado da versão web, ao lado do desenho.
 ![Opções da recebida: desenho e app](design/app/comparacao-recebida-opcoes.webp)
 ![Abrir link recebido: desenho e app](design/app/comparacao-colar-link.webp)
 ![Copiado, sem copiar, só ver e link alterado](design/app/estados-do-link.webp)
+![Calendário e sem treinos: desenho e app](design/app/comparacao-treinos-calendario.webp)
+![Marcar, roteiro e escolher táticas: desenho e app](design/app/comparacao-treinos-marcar.webp)
+![Atividade, item e opções: desenho e app](design/app/comparacao-treinos-folhas.webp)
+![Treino e cancelado: desenho e app](design/app/comparacao-treinos-treino.webp)
+![Dia sem treino, dia, hora e copiar: desenho e app](design/app/comparacao-treinos-dia-e-hora.webp)
 
 As demais estão em [design/app](design/app/).

@@ -3,13 +3,14 @@ import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Coluna } from "@/compartilhado/controles/Coluna";
 import { Texto } from "@/compartilhado/controles/Texto";
-import { Topo } from "@/compartilhado/controles/Topo";
+import { Topo, type Volta } from "@/compartilhado/controles/Topo";
 import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
 import { useMedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { alturas, cores } from "@/compartilhado/tema/tema";
 import { parteDe } from "@/dominio/jogada/jogada";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { Aprender, cabecalhoDoPasso, TEXTO_DO_INICIO } from "./Aprender";
+import type { Origem } from "./enderecarTatica";
 import type { PropsDasOpcoes } from "./Opcoes";
 import { alturaDaEtapa, LUGAR_DO_TEXTO, MedidorDeTextos } from "./TextoDoPasso";
 import { Treinar } from "./Treinar";
@@ -24,8 +25,12 @@ type Props = {
   tatica: Tatica;
   /** A pessoa criou esta tática e pode mudá-la. */
   editavel?: boolean;
-  /** Sem isto, abre na principal. */
+  /** A que abre primeiro. Sem ela, ou se ela não existe mais, a principal. */
   varianteInicial?: string;
+  /** Para onde a seta leva, quando não é a lista. */
+  volta?: Volta;
+  /** O que o endereço da edição leva, para a volta dela ser a mesma. */
+  origem?: Origem;
   /** Quem veio pelo teclado segue do botão principal. */
   comFoco?: boolean;
   /** Presente na que chegou por link e ainda não é da pessoa. */
@@ -37,14 +42,14 @@ type Props = {
  * posição valem para os dois modos: treina-se o que se acabou de ver.
  */
 export function TelaDaTatica(props: Props) {
-  const { tatica, editavel = false, varianteInicial, guardar } = props;
+  const { tatica, editavel = false, varianteInicial, volta, origem, guardar } = props;
   const margens = useSafeAreaInsets();
   const [entrada, setEntrada] = useState<Entrada>({
     modo: "aprender",
     passo: 0,
     comFoco: props.comFoco ?? false,
   });
-  const [varianteId, setVarianteId] = useState(varianteInicial ?? tatica.variantes[0].id);
+  const [varianteId, setVarianteId] = useState(varianteInicial);
   const [posicao, escolherPosicao] = usePosicaoEscolhida();
   const painel = usePainelDeOpcoes();
   const quadra = useMedidaDaQuadra(parteDe(tatica.variantes[0].desenho));
@@ -71,6 +76,7 @@ export function TelaDaTatica(props: Props) {
     aoEscolherVariante: setVarianteId,
     aoEscolherPosicao: escolherPosicao,
     editavel,
+    origem,
     guardar,
     medida: quadra,
     folga,
@@ -81,6 +87,7 @@ export function TelaDaTatica(props: Props) {
       <Coluna style={{ backgroundColor: cores.cartao, paddingBottom: margens.bottom }}>
         <Topo
           titulo={tatica.nome}
+          volta={volta}
           apoio={variante.nome}
           acao={<TrocaDeModo modo={modo} aoTrocar={abrir} />}
         />

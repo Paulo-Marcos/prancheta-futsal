@@ -12,7 +12,11 @@ module.exports = {
       displayName: "tela",
       preset: "jest-expo",
       resolver: "react-native-reanimated/jest/resolver",
-      testMatch: ["<rootDir>/src/{compartilhado,features,infraestrutura}/**/*.test.{ts,tsx}"],
+      testMatch: [
+        "<rootDir>/src/{compartilhado,features,infraestrutura}/**/*.test.{ts,tsx}",
+        // As rotas de `app/` se testam de fora: lá dentro, todo arquivo vira endereço.
+        "<rootDir>/tests/rotas/**/*.test.tsx",
+      ],
       setupFilesAfterEnv: ["<rootDir>/tests/prepararTela.js"],
     },
   ],
