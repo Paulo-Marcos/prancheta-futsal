@@ -11,6 +11,7 @@ import type { usePainelLateral } from "@/compartilhado/controles/usePainelLatera
 import { cores } from "@/compartilhado/tema/tema";
 import { NOME_DA_POSICAO, type Posicao, type Variante } from "@/dominio/jogada/jogada";
 import type { Tatica } from "@/dominio/tatica/tatica";
+import { enderecarTatica, type Origem } from "./enderecarTatica";
 
 export type PropsDasOpcoes = {
   painel: ReturnType<typeof usePainelLateral>;
@@ -22,6 +23,7 @@ export type PropsDasOpcoes = {
   aoEscolherPosicao: (posicao: Posicao) => void;
   /** A pessoa criou esta tática e pode mudá-la. As de exemplo só se copiam. */
   editavel: boolean;
+  origem?: Origem;
 };
 
 const LARGURA_DA_ABA = 68;
@@ -31,8 +33,8 @@ export const ESPACO_DA_ABA = LARGURA_DA_ABA - RESPIRO.painel + RESPIRO.texto;
 
 /** A aba na borda e o painel que ela abre. O que se escolhe vale na hora, com o painel aberto. */
 export function Opcoes(props: PropsDasOpcoes) {
-  const { painel, tatica, variante, aoEscolherVariante, posicao, aoEscolherPosicao, editavel } =
-    props;
+  const { painel, tatica, variante, aoEscolherVariante, posicao, aoEscolherPosicao } = props;
+  const { editavel, origem } = props;
 
   function irPara(destino: Href) {
     painel.sumir();
@@ -77,13 +79,13 @@ export function Opcoes(props: PropsDasOpcoes) {
                 icone="curva"
                 nome="Editar na quadra"
                 apoio="Passos e variantes"
-                aoTocar={() => irPara(`/tatica/${tatica.id}/editar`)}
+                aoTocar={() => irPara(enderecarTatica(tatica.id, origem, "/editar"))}
               />
               <LinhaDaGaveta
                 icone="linhas"
                 nome="Editar detalhes"
                 apoio="Nome, tipo, sistema e orientação"
-                aoTocar={() => irPara(`/tatica/${tatica.id}/detalhes`)}
+                aoTocar={() => irPara(enderecarTatica(tatica.id, origem, "/detalhes"))}
               />
             </>
           ) : (

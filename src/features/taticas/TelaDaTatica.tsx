@@ -11,6 +11,7 @@ import { useMedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { alturas, cores } from "@/compartilhado/tema/tema";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { Aprender, TEXTO_DO_INICIO } from "./Aprender";
+import type { Origem } from "./enderecarTatica";
 import { CABECALHO, LUGAR_DO_TEXTO, MedidorDeTextos } from "./TextoDoPasso";
 import { Treinar } from "./Treinar";
 import { usePosicaoEscolhida } from "./usePosicaoEscolhida";
@@ -27,13 +28,16 @@ type Props = {
   varianteInicial?: string;
   /** Para onde a seta leva, quando não é a lista. */
   volta?: Volta;
+  /** O que o endereço da edição leva, para a volta dela ser a mesma. */
+  origem?: Origem;
 };
 
 /**
  * Cabe inteira na tela, sem rolar: a quadra fica com a altura que o painel deixa. A variante e a
  * posição valem para os dois modos: treina-se o que se acabou de ver.
  */
-export function TelaDaTatica({ tatica, editavel = false, varianteInicial, volta }: Props) {
+export function TelaDaTatica(props: Props) {
+  const { tatica, editavel = false, varianteInicial, volta, origem } = props;
   const margens = useSafeAreaInsets();
   const [entrada, setEntrada] = useState<Entrada>({ modo: "aprender", passo: 0, comFoco: false });
   const [varianteId, setVarianteId] = useState(varianteInicial);
@@ -61,6 +65,7 @@ export function TelaDaTatica({ tatica, editavel = false, varianteInicial, volta 
     aoEscolherVariante: setVarianteId,
     aoEscolherPosicao: escolherPosicao,
     editavel,
+    origem,
     medida: quadra,
     folga,
   };
