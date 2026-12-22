@@ -1,21 +1,23 @@
+import { router, usePreventRemove } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Aviso } from "@/compartilhado/controles/Aviso";
 import { Coluna } from "@/compartilhado/controles/Coluna";
-import { Icone } from "@/compartilhado/controles/Icone";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { Topo, type Volta } from "@/compartilhado/controles/Topo";
-import { useOpcoesPorTeclado } from "@/compartilhado/controles/useOpcoesPorTeclado";
-import type { Area } from "@/compartilhado/quadra/enquadramento";
-import { alturas, cores, raios } from "@/compartilhado/tema/tema";
+import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
+import { usePainelLateral } from "@/compartilhado/controles/usePainelLateral";
+import { useMedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
+import { alturas, cores } from "@/compartilhado/tema/tema";
 import type { Tatica } from "@/dominio/tatica/tatica";
-import { Aprender } from "./Aprender";
-import { OpcoesDaTatica } from "./OpcoesDaTatica";
+import { Aprender, TEXTO_DO_INICIO } from "./Aprender";
+import { CABECALHO, LUGAR_DO_TEXTO, MedidorDeTextos } from "./TextoDoPasso";
 import { Treinar } from "./Treinar";
 import { usePosicaoEscolhida } from "./usePosicaoEscolhida";
 
 type Modo = "aprender" | "treinar";
+/** Como se entra num modo: em que passo, e se o foco vai junto. */
+type Entrada = { modo: Modo; passo: number; comFoco: boolean };
 
 type Props = {
   tatica: Tatica;
@@ -27,26 +29,41 @@ type Props = {
   volta?: Volta;
 };
 
-/** A variante e a posição valem para os dois modos: treina-se o que se acabou de ver. */
+/**
+ * Cabe inteira na tela, sem rolar: a quadra fica com a altura que o painel deixa. A variante e a
+ * posição valem para os dois modos: treina-se o que se acabou de ver.
+ */
 export function TelaDaTatica({ tatica, editavel = false, varianteInicial, volta }: Props) {
   const margens = useSafeAreaInsets();
-  const [modo, setModo] = useState<Modo>("aprender");
-  const [revisao, setRevisao] = useState({ passo: 0, comFoco: false });
+  const [entrada, setEntrada] = useState<Entrada>({ modo: "aprender", passo: 0, comFoco: false });
   const [varianteId, setVarianteId] = useState(varianteInicial);
   const [posicao, escolherPosicao] = usePosicaoEscolhida();
-  const [comOpcoes, setComOpcoes] = useState(false);
-  const [area, setArea] = useState<Area | null>(null);
+  const painel = usePainelLateral();
+  // Voltar, no navegador, fecha primeiro o painel. Quem chegou por um link não tem tela atrás: sai, como sempre.
+  usePreventRemove(painel.aberto && router.canGoBack(), painel.fechar);
+  const quadra = useMedidaDaQuadra();
   const variante = tatica.variantes.find(({ id }) => id === varianteId) ?? tatica.variantes[0];
-  const semPassos = variante.desenho.passos.length === 0;
-  const treinando = modo === "treinar" && posicao !== null;
+  const { modo, passo, comFoco } = entrada;
 
-  function abrir(novo: Modo, passo = 0, comFoco = false) {
-    setRevisao({ passo, comFoco });
-    setModo(novo);
-  }
+  // O que sobra embaixo da quadra vai para o texto, na medida do mais comprido da variante.
+  const [textoMaisAlto, setTextoMaisAlto] = useState(0);
+  const textos = variante.desenho.passos.map(({ texto }) => texto);
+  if (textos.length > 0) textos.push(variante.quandoUsar || TEXTO_DO_INICIO);
+  const folga = Math.max(0, Math.min(quadra.sobra, CABECALHO + textoMaisAlto - LUGAR_DO_TEXTO));
 
-  const medir = ({ nativeEvent: { layout } }: LayoutChangeEvent) =>
-    setArea({ largura: layout.width, altura: layout.height });
+  const abrir = (novo: Modo, noPasso = 0, levarFoco = false) =>
+    setEntrada({ modo: novo, passo: noPasso, comFoco: levarFoco });
+
+  const opcoes = {
+    painel,
+    tatica,
+    variante,
+    aoEscolherVariante: setVarianteId,
+    aoEscolherPosicao: escolherPosicao,
+    editavel,
+    medida: quadra,
+    folga,
+  };
 
   return (
     <View style={estilos.tela}>
@@ -54,102 +71,63 @@ export function TelaDaTatica({ tatica, editavel = false, varianteInicial, volta 
         <Topo
           titulo={tatica.nome}
           volta={volta}
-          apoio={treinando || semPassos ? variante.nome : undefined}
-          acao={
-            editavel && (
-              <Pressable
-                role="button"
-                aria-label="Opções da tática"
-                onPress={() => setComOpcoes(true)}
-                style={estilos.opcoes}
-              >
-                <Icone nome="pontos" cor={cores.cartao} />
-              </Pressable>
-            )
-          }
-        >
-          <Abas modo={modo} aoTrocar={(novo) => abrir(novo)} />
-        </Topo>
-        <ScrollView contentContainerStyle={estilos.conteudo} onLayout={medir} testID="conteudo">
-          {semPassos && modo === "treinar" ? (
-            <View style={estilos.semPassos}>
-              <Aviso
-                icone="quadra"
-                titulo="Ainda não há o que treinar"
-                texto="Esta variante só tem a posição inicial."
-              />
-            </View>
-          ) : treinando ? (
+          apoio={variante.nome}
+          acao={<TrocaDeModo modo={modo} aoTrocar={abrir} />}
+        />
+        {/* Só rola numa tela baixa demais para a quadra, como a do celular deitado. */}
+        <ScrollView contentContainerStyle={estilos.conteudo} bounces={false}>
+          {modo === "treinar" && posicao !== null ? (
             <Treinar
-              variante={variante}
+              {...opcoes}
               posicao={posicao}
-              aoEscolherPosicao={escolherPosicao}
-              aoRever={(passo, peloTeclado) => abrir("aprender", passo, peloTeclado)}
-              area={area}
+              comFoco={comFoco}
+              aoRever={(rever, peloTeclado) => abrir("aprender", rever, peloTeclado)}
             />
           ) : (
             <Aprender
-              tatica={tatica}
-              variante={variante}
-              aoEscolherVariante={setVarianteId}
+              {...opcoes}
               posicao={posicao}
-              aoEscolherPosicao={escolherPosicao}
-              passoInicial={revisao.passo}
-              comFoco={revisao.comFoco}
-              editavel={editavel}
-              area={area}
+              passoInicial={passo}
+              comFoco={comFoco}
+              aoTreinar={(peloTeclado) => abrir("treinar", 0, peloTeclado)}
             />
           )}
         </ScrollView>
+        <MedidorDeTextos textos={textos} aoMedir={setTextoMaisAlto} />
       </Coluna>
-      {comOpcoes && <OpcoesDaTatica tatica={tatica} aoFechar={() => setComOpcoes(false)} />}
     </View>
   );
 }
 
-const MODOS: readonly Modo[] = ["aprender", "treinar"];
-const NOME_DO_MODO: Record<Modo, string> = { aprender: "Aprender", treinar: "Treinar" };
+/** Um botão só, com o nome do outro modo. */
+function TrocaDeModo({ modo, aoTrocar }: { modo: Modo; aoTrocar: (modo: Modo) => void }) {
+  const { marcarMudanca, ehEco } = useEcoDoToque();
+  const outro = modo === "aprender" ? "treinar" : "aprender";
 
-function Abas({ modo, aoTrocar }: { modo: Modo; aoTrocar: (modo: Modo) => void }) {
-  const opcao = useOpcoesPorTeclado({ valores: MODOS, escolhido: modo, aoEscolher: aoTrocar });
+  function trocar() {
+    // O nome troca debaixo do dedo: um toque duplo voltaria para onde estava.
+    if (ehEco()) return;
+    marcarMudanca();
+    aoTrocar(outro);
+  }
+
   return (
-    <View role="tablist" style={estilos.modos}>
-      {MODOS.map((este, i) => (
-        <Pressable
-          key={este}
-          {...opcao(i)}
-          role="tab"
-          aria-selected={este === modo}
-          style={[estilos.aba, este === modo && estilos.abaAtiva]}
-        >
-          <Texto peso={700} cor={este === modo ? cores.marinho : cores.cartao}>
-            {NOME_DO_MODO[este]}
-          </Texto>
-        </Pressable>
-      ))}
-    </View>
+    <Pressable role="button" onPress={trocar} style={estilos.modo}>
+      <Texto peso={700} cor={cores.marinho}>
+        {outro === "treinar" ? "Treinar" : "Aprender"}
+      </Texto>
+    </Pressable>
   );
 }
 
 const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.fundo },
-  opcoes: {
-    width: alturas.toque,
-    height: alturas.toque,
-    borderRadius: raios.botao,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  modos: { flexDirection: "row", gap: 6, paddingHorizontal: 16, paddingBottom: 12 },
-  aba: {
-    flex: 1,
-    minHeight: alturas.toque,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.12)",
-  },
-  abaAtiva: { backgroundColor: cores.cartao },
   conteudo: { flexGrow: 1 },
-  semPassos: { flexGrow: 1, padding: 20, backgroundColor: cores.fundo },
+  modo: {
+    minHeight: alturas.toque,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    justifyContent: "center",
+    backgroundColor: cores.cartao,
+  },
 });

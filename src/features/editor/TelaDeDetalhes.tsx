@@ -74,7 +74,7 @@ export function TelaDeDetalhes(props: Props) {
           rotulo="Orientação para a equipe"
           value={tatica.texto ?? ""}
           onChangeText={(texto) => setTatica({ ...tatica, texto: texto || undefined })}
-          alto={120}
+          alto={100}
           maxLength={600}
         />
       </Formulario>

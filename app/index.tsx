@@ -16,7 +16,6 @@ export default function Inicio() {
       </Head>
       <ComAbas aberta="taticas">
         <TelaDeTaticas
-          equipe="Equipe de exemplo"
           taticas={[...proprias, ...TATICAS_DE_EXEMPLO]}
           convite={
             <>

@@ -1,4 +1,4 @@
-import { apagarPasso, passoVazio } from "@/dominio/jogada/edicao";
+import { apagarPasso, passoEmBranco } from "@/dominio/jogada/edicao";
 import type { Desenho, Variante } from "@/dominio/jogada/jogada";
 import { trocarDesenho } from "@/dominio/tatica/criar";
 import type { Tatica } from "@/dominio/tatica/tatica";
@@ -52,12 +52,12 @@ export function navegar(historico: Historico, para: Partial<Edicao>): Historico 
   return { ...historico, agora: { ...historico.agora, ...para }, grupo: null };
 }
 
-/** Passo vazio e sem texto não fica para trás: some quando a pessoa sai dele. */
+/** Passo em branco não fica para trás: some quando a pessoa sai dele. */
 export function largarPassoVazio(historico: Historico): { historico: Historico; largado: boolean } {
   const { agora } = historico;
   const { desenho } = varianteAberta(agora);
   const { passo } = agora;
-  const largado = passoVazio(desenho, passo) && desenho.passos[passo - 1]?.texto.trim() === "";
+  const largado = passoEmBranco(desenho, passo);
   if (!largado) return { historico, largado };
   const semEle = mudarDesenho(agora, (atual) => apagarPasso(atual, passo));
   return { historico: navegar(historico, { ...semEle, passo: passo - 1 }), largado };

@@ -3,7 +3,11 @@ import { render, screen } from "@testing-library/react-native";
 import { TATICA } from "./taticaDeTeste";
 import { TelaDaTatica } from "./TelaDaTatica";
 
-jest.mock("expo-router", () => ({ Link: ({ children }: { children: unknown }) => children }));
+jest.mock("expo-router", () => ({
+  Link: ({ children }: { children: unknown }) => children,
+  router: { canGoBack: () => true },
+  usePreventRemove: jest.fn(),
+}));
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));

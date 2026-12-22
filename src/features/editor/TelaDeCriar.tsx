@@ -4,7 +4,7 @@ import { CampoDeTexto } from "@/compartilhado/controles/CampoDeTexto";
 import { Icone } from "@/compartilhado/controles/Icone";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { useOpcoesPorTeclado } from "@/compartilhado/controles/useOpcoesPorTeclado";
-import { PROPORCAO } from "@/compartilhado/quadra/enquadramento";
+import { coresDaQuadra } from "@/compartilhado/quadra/cores";
 import { Miniatura } from "@/compartilhado/quadra/Miniatura";
 import { cores } from "@/compartilhado/tema/tema";
 import { desenharFormacao, FORMACOES, type Formacao } from "@/dominio/jogada/formacoes";
@@ -48,7 +48,7 @@ export function TelaDeCriar({ grupos, aoCriarTipo, aoAbrirQuadra, aoCopiar }: Pr
         erro={conferido && semNome ? "Dê um nome à tática." : null}
       />
       <EscolhaDeTipo grupos={grupos} tipo={tipo} aoEscolher={setTipo} aoCriar={aoCriarTipo} />
-      <Grupo nome="Começar de">
+      <Grupo nome="Começar de" cresce>
         <Comecos
           escolhida={formacao}
           aoEscolher={setFormacao}
@@ -82,7 +82,7 @@ function Comecos({ escolhida, aoEscolher, aoCopiar }: ComecosProps) {
           <View style={estilos.quadra}>
             <Miniatura desenho={desenharFormacao(formacao)} passo={0} />
           </View>
-          <Texto tamanho={14} peso={700}>
+          <Texto tamanho={13} peso={700} numberOfLines={1} style={estilos.nome}>
             {formacao}
           </Texto>
         </Pressable>
@@ -91,7 +91,7 @@ function Comecos({ escolhida, aoEscolher, aoCopiar }: ComecosProps) {
         <View style={[estilos.quadra, estilos.copiar]}>
           <Icone nome="copiar" cor={cores.marinho} />
         </View>
-        <Texto tamanho={14} peso={700}>
+        <Texto tamanho={13} peso={700} numberOfLines={1} style={estilos.nome}>
           Copiar pronta
         </Texto>
       </Pressable>
@@ -102,7 +102,15 @@ function Comecos({ escolhida, aoEscolher, aoCopiar }: ComecosProps) {
 const VAO = 8;
 
 const estilos = StyleSheet.create({
-  grade: { flexDirection: "row", flexWrap: "wrap", gap: VAO },
+  // As duas linhas dividem a altura que sobra, até a quadra ocupar a largura do cartão.
+  grade: {
+    flexGrow: 1,
+    maxHeight: 320,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignContent: "stretch",
+    gap: VAO,
+  },
   cartao: {
     // Três por linha: um terço da grade menos a sua parte dos dois vãos.
     flexBasis: "30%",
@@ -126,6 +134,16 @@ const estilos = StyleSheet.create({
     paddingTop: 5,
     paddingBottom: 7,
   },
-  quadra: { width: "100%", aspectRatio: PROPORCAO, borderRadius: 10, overflow: "hidden" },
+  // "Copiar pronta" cabe numa linha também em 360 px.
+  nome: { marginHorizontal: -4 },
+  // Em tela baixa a quadra encolhe, e o marinho preenche os lados, como na tática.
+  quadra: {
+    width: "100%",
+    flexGrow: 1,
+    flexBasis: 48,
+    borderRadius: 10,
+    overflow: "hidden",
+    backgroundColor: coresDaQuadra.entorno,
+  },
   copiar: { backgroundColor: cores.azulClaro, alignItems: "center", justifyContent: "center" },
 });

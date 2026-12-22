@@ -4,7 +4,8 @@ import { quadroApos } from "./quadro";
 
 /** Dois metros: perto o bastante para receber a bola sem mudar a corrida. */
 export const TOLERANCIA_EM_METROS = 2;
-const PARADO_EM_METROS = 0.1;
+/** Menos do que isto não é corrida: é a peça assentando no lugar. */
+export const PARADO_EM_METROS = 0.1;
 
 export type Resposta = {
   acertou: boolean;

@@ -18,13 +18,12 @@ type Props = {
   trocar?: { rotulo: string; aoTocar: () => void };
   /** Botão no canto direito. */
   acao?: ReactNode;
-  children?: ReactNode;
 };
 
 const LISTA = { para: "/", nome: "Voltar para Táticas" } as const;
 
 /** Faixa marinho com a volta, o nome do que está aberto e uma ação. */
-export function Topo({ titulo, apoio, volta = LISTA, trocar, acao, children }: Props) {
+export function Topo({ titulo, apoio, volta = LISTA, trocar, acao }: Props) {
   const margens = useSafeAreaInsets();
   const nome = <Nome titulo={titulo} apoio={apoio} comEscolha={trocar !== undefined} />;
   return (
@@ -50,7 +49,6 @@ export function Topo({ titulo, apoio, volta = LISTA, trocar, acao, children }: P
         )}
         {acao}
       </View>
-      {children}
     </View>
   );
 }
@@ -63,7 +61,7 @@ function Nome({ titulo, apoio, comEscolha }: NomeProps) {
       <Texto
         role="heading"
         aria-level={1}
-        tamanho={18}
+        tamanho={17}
         peso={700}
         cor={cores.cartao}
         numberOfLines={1}
@@ -73,13 +71,7 @@ function Nome({ titulo, apoio, comEscolha }: NomeProps) {
       </Texto>
       {apoio !== undefined && (
         <View style={estilos.linhaDeApoio}>
-          <Texto
-            tamanho={14}
-            peso={500}
-            cor={cores.suaveNoMarinho}
-            numberOfLines={1}
-            style={estilos.apoio}
-          >
+          <Texto tamanho={14} cor={cores.suaveNoMarinho} numberOfLines={1} style={estilos.apoio}>
             {apoio}
           </Texto>
           {comEscolha && (
@@ -93,7 +85,14 @@ function Nome({ titulo, apoio, comEscolha }: NomeProps) {
 
 const estilos = StyleSheet.create({
   topo: { backgroundColor: cores.marinho },
-  linha: { height: 60, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8 },
+  linha: {
+    height: 56,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingLeft: 4,
+    paddingRight: 12,
+  },
   voltar: {
     width: alturas.toque,
     height: alturas.toque,
@@ -103,7 +102,7 @@ const estilos = StyleSheet.create({
   },
   nome: { flex: 1 },
   escolha: { minHeight: alturas.toque, justifyContent: "center" },
-  titulo: { lineHeight: 21.6 },
+  titulo: { lineHeight: 20.4 },
   linhaDeApoio: { flexDirection: "row", alignItems: "center", gap: 4 },
   apoio: { lineHeight: 18.2, flexShrink: 1 },
 });
