@@ -27,6 +27,13 @@ casos medidos, sem dependência nova.
 - Link enviado não se desfaz nem se atualiza: quem recebeu tem a versão daquele dia.
 - Mudar o formato, os números da compressão ou uma palavra de `vocabulario.ts` muda o que os links antigos
   dizem. Isso pede uma versão nova **e** a leitura da antiga ao lado. O teste com um link gravado acusa.
+- **Campo novo na tática** (na variante, no desenho ou no passo) exige `VERSAO_DO_LINK` nova e a leitura da
+  antiga. Sem isso ele some em quem recebe, sem aviso. `link.test.ts` lista os campos um a um e deixa de
+  compilar quando surge outro.
+- O id da tática vai no link, e ele começa pela hora em que ela foi criada. Quem souber ler o código descobre
+  esse dia e hora; nada mais sobre a pessoa ou o aparelho vai junto.
+- O texto recebido perde caracteres de controle e marcas de inversão de direção, na mesma conferência que vale
+  para o que está guardado (`src/dominio/tatica/textos.ts`). Nome que não se vê é recusado.
 - O link é dado de fora. Tudo passa pela conferência usada na leitura do aparelho, com limites antes de
   alocar, e a guardada recebe id novo: um link nunca escreve por cima do que existe. O id de quem criou fica em
   `origem`, só para reconhecer uma versão nova da mesma tática.

@@ -97,8 +97,8 @@ que faltarem, e o filtro da lista mostra só os tipos que têm tática.
 | Tática recebida     | `/recebida#<código>`                   | Recebida, RecebidaIgual, RecebidaQuebrada |
 | Abrir link recebido | no mais da lista, ao lado de criar uma | CriarOuReceber, ColarLink, ColarLinkErro  |
 
-A mesma tela quebrada diz se o link veio cortado, alterado ou de um app mais novo. Depois de "Só ver", o
-painel Opções troca as ações por uma só, "Guardar". O formato do link está no
+Em RecebidaIgual o app acrescenta "Ver a recebida", que ainda não está no canvas. A mesma tela quebrada diz se o link veio cortado, alterado ou de um app mais novo. Depois de "Só ver", o
+painel Opções troca as ações por uma só, "Guardar" (ou "Guardar como cópia"). O formato do link está no
 [ADR 0004](adr/0004-tatica-inteira-no-link.md).
 
 ## Capturas
