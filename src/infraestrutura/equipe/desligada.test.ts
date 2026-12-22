@@ -1,0 +1,33 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { criarTatica } from "@/dominio/tatica/criar";
+import { limparSeDesligada } from "./lugar";
+import { guardarRascunho } from "./rascunhos";
+
+jest.mock("./configuracao", () => ({ EQUIPE_LIGADA: false }));
+
+const TATICA = criarTatica({ id: "a1", nome: "Do ônibus", tipo: "Rotação", formacao: "3-1" });
+const RASCUNHO = "prancheta:equipe:rascunho:leoes:tatica:a1";
+const NO_CELULAR = "prancheta:tatica:a1";
+
+async function desligar() {
+  limparSeDesligada();
+  await new Promise((pronto) => setTimeout(pronto, 20));
+  return [...(await AsyncStorage.getAllKeys())].sort();
+}
+
+beforeEach(async () => {
+  await AsyncStorage.clear();
+  await AsyncStorage.setItem("prancheta:equipe:sessao", "{}");
+  await guardarRascunho("leoes", { tipo: "tatica", registro: TATICA, revisao: "r1", pronto: true });
+});
+
+it("desligada a equipe, o que ela não chegou a ver fica no celular", async () => {
+  expect(await desligar()).toEqual([NO_CELULAR]);
+  expect(JSON.parse((await AsyncStorage.getItem(NO_CELULAR))!)).toEqual(TATICA);
+});
+
+it("se não coube, a sessão sai e o rascunho espera a abertura seguinte", async () => {
+  jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error("cheio"));
+  expect(await desligar()).toEqual([RASCUNHO]);
+  expect(await desligar()).toEqual([NO_CELULAR]);
+});

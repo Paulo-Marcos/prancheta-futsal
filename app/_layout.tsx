@@ -8,11 +8,16 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 import { cores } from "@/compartilhado/tema/tema";
+import { buscarTelas } from "@/features/equipe/buscarTelas";
 import { adiantarFontes } from "@/infraestrutura/aparelho/fontes";
 import { ligarSemInternet } from "@/infraestrutura/aparelho/semInternet";
-import { limparSeDesligada } from "@/infraestrutura/equipe/daConta";
+import { ligarServidor } from "@/infraestrutura/equipe/ligacao";
+import { limparSeDesligada } from "@/infraestrutura/equipe/lugar";
 
 void SplashScreen.preventAutoHideAsync();
+
+// Ler e gravar as táticas da equipe espera o mesmo pacote das telas dela.
+if (buscarTelas) ligarServidor(async () => (await buscarTelas!()).servidor);
 
 export default function Raiz() {
   const [carregadas, erro] = useFonts({
