@@ -27,3 +27,6 @@ Requer Node 22.18 ou mais novo: um teste importa TypeScript direto.
 npm install
 npm run portao   # tipos, lint, formatação e testes: o mesmo que o CI roda
 ```
+
+Sem mais nada, o app abre sem a aba Equipe. Para ligá-la, veja [`.env.example`](.env.example) e o
+[ADR 0008](docs/adr/0008-entrar-com-o-google.md).
