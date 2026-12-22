@@ -315,6 +315,16 @@ describe("Opções", () => {
     expect(opcao("Passa. Use quando o goleiro sai.")).not.toBeChecked();
   });
 
+  it("a aba conta se o painel está aberto", async () => {
+    const aba = () => screen.getByRole("button", { name: /^Abrir/, includeHiddenElements: true });
+    await abrir();
+    expect(aba()).toBeCollapsed();
+    await abrirOpcoes();
+    expect(aba()).toBeExpanded();
+    await fecharOpcoes();
+    expect(aba()).toBeCollapsed();
+  });
+
   it("puxar o painel branco abre as opções, menos com a resposta na tela", async () => {
     const branco = () => screen.getByTestId("painel-branco", { includeHiddenElements: true });
     await abrir();
