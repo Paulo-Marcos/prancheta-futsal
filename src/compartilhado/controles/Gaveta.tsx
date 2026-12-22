@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import {
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -9,18 +8,17 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { alturas, cores, LARGURA_DA_COLUNA } from "../tema/tema";
+import { cores, LARGURA_DA_COLUNA } from "../tema/tema";
 import { Botao } from "./Botao";
+import { BotaoDeFechar, Cobertura } from "./Cobertura";
 import { Icone, type NomeDeIcone } from "./Icone";
 import { Texto } from "./Texto";
-import { useEcoDoToque } from "./useEcoDoToque";
 
 type Props = {
   titulo: string;
   apoio?: string;
   /** Um X no alto, para a folha comprida que não termina em botões. */
   comFechar?: boolean;
-  /** Voltar do Android, Esc ou toque fora. Nunca é a opção que perde trabalho. */
   aoFechar: () => void;
   children: ReactNode;
 };
@@ -28,21 +26,12 @@ type Props = {
 /** Folha que sobe do pé da tela para uma escolha curta. Prende o foco enquanto está aberta. */
 export function Gaveta({ titulo, apoio, comFechar = false, aoFechar, children }: Props) {
   const margens = useSafeAreaInsets();
-  // A folha cobre o que a abriu: o segundo toque de um toque duplo cai do lado de fora dela.
-  const { ehEco } = useEcoDoToque(true);
   return (
-    <Modal transparent statusBarTranslucent onRequestClose={aoFechar} aria-label={titulo}>
+    <Cobertura titulo={titulo} aoFechar={aoFechar} testID="fora-da-gaveta">
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={[estilos.fundo, { paddingTop: margens.top + 16 }]}
       >
-        <View
-          testID="fora-da-gaveta"
-          aria-hidden
-          style={StyleSheet.absoluteFill}
-          onStartShouldSetResponder={() => true}
-          onResponderRelease={() => !ehEco() && aoFechar()}
-        />
         <View style={estilos.folha}>
           <View style={estilos.topo}>
             <View style={estilos.textos}>
@@ -55,16 +44,7 @@ export function Gaveta({ titulo, apoio, comFechar = false, aoFechar, children }:
                 </Texto>
               )}
             </View>
-            {comFechar && (
-              <Pressable
-                role="button"
-                aria-label="Fechar"
-                onPress={aoFechar}
-                style={estilos.fechar}
-              >
-                <Icone nome="fechar" cor={cores.tinta} />
-              </Pressable>
-            )}
+            {comFechar && <BotaoDeFechar aoFechar={aoFechar} />}
           </View>
           <ScrollView
             style={estilos.rolagem}
@@ -76,7 +56,7 @@ export function Gaveta({ titulo, apoio, comFechar = false, aoFechar, children }:
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </Cobertura>
   );
 }
 
@@ -128,7 +108,7 @@ export function ParDeBotoes({ cancelar, confirmar }: { cancelar: Acao; confirmar
 }
 
 const estilos = StyleSheet.create({
-  fundo: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(6,19,48,0.6)" },
+  fundo: { flex: 1, justifyContent: "flex-end", pointerEvents: "box-none" },
   folha: {
     flexShrink: 1,
     width: "100%",
@@ -144,14 +124,6 @@ const estilos = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 24,
     paddingBottom: 8,
-  },
-  fechar: {
-    width: alturas.toque,
-    height: alturas.toque,
-    marginVertical: -8,
-    marginRight: -10,
-    alignItems: "center",
-    justifyContent: "center",
   },
   rolagem: { flexGrow: 0 },
   conteudo: { paddingHorizontal: 20, paddingTop: 8, gap: 16 },
