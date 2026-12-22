@@ -9,12 +9,11 @@ import { DesenhoDaBola } from "./DesenhoDaBola";
 import { DesenhoDaPeca } from "./DesenhoDaPeca";
 import { Folha } from "./Folha";
 import { PontoCombinado, ToqueDoAtleta, type Marca } from "./MarcaDoToque";
-import { MolduraDaQuadra, type MedidaDaQuadra } from "./MolduraDaQuadra";
+import { MolduraDaQuadra, type PropsDaMoldura } from "./MolduraDaQuadra";
 import { PecaAnimada } from "./PecaAnimada";
 import { Bloqueio, Setas } from "./Setas";
 
-type Props = {
-  medida: MedidaDaQuadra;
+type Props = Omit<PropsDaMoldura, "children"> & {
   desenho: Desenho;
   /** Passo cujas setas e bloqueio aparecem. Zero é a posição inicial. */
   passo: number;
@@ -34,7 +33,18 @@ type Props = {
  * para a bola nunca sumir e a seta nunca cobrir uma letra.
  */
 export function Quadra(props: Props) {
-  const { medida, desenho, passo, tempo, voce, rotulo, comSetas = true, marca, toque } = props;
+  const {
+    medida,
+    coberto,
+    desenho,
+    passo,
+    tempo,
+    voce,
+    rotulo,
+    comSetas = true,
+    marca,
+    toque,
+  } = props;
   const { largura } = medida;
   const camadas = useMemo(() => camadasDe(desenho), [desenho]);
   const desenharEm = (pixelsPorMetro: number) => {
@@ -63,7 +73,7 @@ export function Quadra(props: Props) {
   };
 
   return (
-    <MolduraDaQuadra medida={medida}>
+    <MolduraDaQuadra medida={medida} coberto={coberto}>
       {(pixelsPorMetro) => (
         <>
           <View accessible role="img" aria-label={rotulo} style={StyleSheet.absoluteFill}>

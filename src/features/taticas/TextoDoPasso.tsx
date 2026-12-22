@@ -1,39 +1,115 @@
+import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { Icone } from "@/compartilhado/controles/Icone";
 import { Texto } from "@/compartilhado/controles/Texto";
+import { useIdDeSvg } from "@/compartilhado/quadra/useIdDeSvg";
 import { cores } from "@/compartilhado/tema/tema";
+import { ESPACO_DA_ABA } from "./Opcoes";
 
 /**
  * Lugar do que se lê no painel, com altura para o maior caso comum: título e três linhas. É o mesmo
  * em todo passo, na pergunta e na resposta, para a quadra não pular quando o texto muda.
  */
 export const LUGAR_DO_TEXTO = 95;
+/** O que vai acima do texto no maior caso: o selo da resposta e o respiro. */
+export const CABECALHO = 36;
 
 /** Acima disto o texto não cabe em três linhas no celular estreito: a letra diminui. */
 const TEXTO_COMPRIDO = 90;
 
-/** O texto do técnico. Pode ser longo: aí só ele rola, e os botões ficam onde estão. */
-export function TextoDoPasso({ children }: { children: string }) {
+function Letras({ children }: { children: string }) {
   const comprido = children.length > TEXTO_COMPRIDO;
   return (
-    <ScrollView key={children} nestedScrollEnabled bounces={false} style={estilos.rolagem}>
-      <Texto tamanho={comprido ? 15 : 17} peso={600} style={!comprido && estilos.texto}>
-        {children}
-      </Texto>
-    </ScrollView>
+    <Texto tamanho={comprido ? 15 : 17} peso={600} style={!comprido && estilos.texto}>
+      {children}
+    </Texto>
+  );
+}
+
+/** Invisíveis e lado a lado, os textos da variante dão a altura do mais alto. */
+export function MedidorDeTextos(props: { textos: string[]; aoMedir: (altura: number) => void }) {
+  return (
+    <View
+      aria-hidden
+      testID="medidor-de-textos"
+      style={estilos.medidor}
+      onLayout={({ nativeEvent }) => props.aoMedir(nativeEvent.layout.height)}
+    >
+      {props.textos.map((texto, i) => (
+        <View key={i} style={estilos.medido}>
+          <Letras>{texto}</Letras>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** O texto do técnico. Pode ser longo: aí só ele rola, e os botões ficam onde estão. */
+export function TextoDoPasso({ children }: { children: string }) {
+  // Texto novo começa do alto.
+  return <TextoQueRola key={children}>{children}</TextoQueRola>;
+}
+
+function TextoQueRola({ children }: { children: string }) {
+  const [visivel, setVisivel] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [rolado, setRolado] = useState(0);
+  // A folga perdoa o arredondamento das medidas.
+  const temMais = visivel > 0 && total - visivel - rolado > 4;
+  return (
+    <View style={estilos.rolagem}>
+      <ScrollView
+        testID="texto-do-passo"
+        nestedScrollEnabled
+        bounces={false}
+        style={estilos.rolagem}
+        scrollEventThrottle={32}
+        onLayout={({ nativeEvent }) => setVisivel(nativeEvent.layout.height)}
+        onContentSizeChange={(_, altura) => setTotal(altura)}
+        onScroll={({ nativeEvent }) => setRolado(nativeEvent.contentOffset.y)}
+      >
+        <Letras>{children}</Letras>
+      </ScrollView>
+      {temMais && <TemMais />}
+    </View>
+  );
+}
+
+/** O texto se apaga na borda e a seta diz para onde ele segue. */
+function TemMais() {
+  const id = useIdDeSvg();
+  return (
+    <View aria-hidden testID="tem-mais-texto" style={estilos.temMais}>
+      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+        <Defs>
+          <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={cores.cartao} stopOpacity={0} />
+            <Stop offset="0.7" stopColor={cores.cartao} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill={`url(#${id})`} />
+      </Svg>
+      <View>
+        <Icone nome="abre" tamanho={18} cor={cores.azul} espessura={3.4} />
+      </View>
+    </View>
   );
 }
 
 type Props = {
   titulo: string;
+  /** Altura do lugar todo. */
+  altura: number;
   /** O que a pessoa faz neste passo. */
   acao?: string | null;
   texto: string;
 };
 
 /** A dica da etapa: onde estou, o que eu faço e o que acontece. */
-export function DicaDaEtapa({ titulo, acao, texto }: Props) {
+export function DicaDaEtapa({ altura, titulo, acao, texto }: Props) {
   return (
-    <View aria-live="polite" testID="lugar-do-texto" style={estilos.dica}>
+    <View aria-live="polite" testID="lugar-do-texto" style={[estilos.dica, { height: altura }]}>
       <View style={estilos.titulo}>
         <Texto tamanho={14} peso={700} cor={cores.suave}>
           {titulo}
@@ -55,8 +131,29 @@ export function DicaDaEtapa({ titulo, acao, texto }: Props) {
 const estilos = StyleSheet.create({
   rolagem: { flexGrow: 0, flexShrink: 1 },
   texto: { lineHeight: 23 },
+  // A mesma largura do lugar do texto ao lado da aba.
+  medidor: {
+    position: "absolute",
+    left: 20,
+    right: 20 + ESPACO_DA_ABA,
+    flexDirection: "row",
+    overflow: "hidden",
+    opacity: 0,
+    pointerEvents: "none",
+  },
+  medido: { width: "100%", flexShrink: 0 },
+  temMais: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 28,
+    alignItems: "center",
+    justifyContent: "flex-end",
+    pointerEvents: "none",
+  },
   // Não segura o toque: ele é das barras de passo, cujo alvo desce até aqui.
-  dica: { flex: 1, height: LUGAR_DO_TEXTO, gap: 2, pointerEvents: "box-none" },
+  dica: { flex: 1, gap: 2, pointerEvents: "box-none" },
   // "Você toca no espaço e corre" não cabe ao lado do passo em celular estreito: desce uma linha.
   titulo: {
     flexDirection: "row",

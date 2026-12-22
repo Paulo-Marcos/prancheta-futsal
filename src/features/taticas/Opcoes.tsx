@@ -23,6 +23,11 @@ export type PropsDasOpcoes = {
   editavel: boolean;
 };
 
+const LARGURA_DA_ABA = 68;
+const RESPIRO = { painel: 20, texto: 12 };
+/** Quanto a aba tira da largura do texto ao lado dela. */
+export const ESPACO_DA_ABA = LARGURA_DA_ABA - RESPIRO.painel + RESPIRO.texto;
+
 /** A aba na borda e o painel que ela abre. O que se escolhe vale na hora, com o painel aberto. */
 export function Opcoes(props: PropsDasOpcoes) {
   const { tatica, variante, aoEscolherVariante, posicao, aoEscolherPosicao, editavel } = props;
@@ -144,9 +149,9 @@ function EscolhaDeVariante({ variantes, escolhida, aoEscolher }: EscolhaProps) {
 
 const estilos = StyleSheet.create({
   // Cola na borda da tela, passando pelo respiro do painel.
-  aba: { alignSelf: "flex-start", marginRight: -20 },
+  aba: { alignSelf: "flex-start", marginRight: -RESPIRO.painel, marginLeft: RESPIRO.texto },
   botaoDaAba: {
-    width: 68,
+    width: LARGURA_DA_ABA,
     minHeight: 60,
     borderTopLeftRadius: 16,
     borderBottomLeftRadius: 16,

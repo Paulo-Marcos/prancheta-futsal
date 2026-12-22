@@ -8,7 +8,8 @@ import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
 import { useMedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { alturas, cores } from "@/compartilhado/tema/tema";
 import type { Tatica } from "@/dominio/tatica/tatica";
-import { Aprender } from "./Aprender";
+import { Aprender, TEXTO_DO_INICIO } from "./Aprender";
+import { CABECALHO, LUGAR_DO_TEXTO, MedidorDeTextos } from "./TextoDoPasso";
 import { Treinar } from "./Treinar";
 import { usePosicaoEscolhida } from "./usePosicaoEscolhida";
 
@@ -31,9 +32,15 @@ export function TelaDaTatica({ tatica, editavel = false }: Props) {
   const [entrada, setEntrada] = useState<Entrada>({ modo: "aprender", passo: 0, comFoco: false });
   const [varianteId, setVarianteId] = useState(tatica.variantes[0].id);
   const [posicao, escolherPosicao] = usePosicaoEscolhida();
-  const medida = useMedidaDaQuadra();
+  const quadra = useMedidaDaQuadra();
   const variante = tatica.variantes.find(({ id }) => id === varianteId) ?? tatica.variantes[0];
   const { modo, passo, comFoco } = entrada;
+
+  // O que sobra embaixo da quadra vai para o texto, na medida do mais comprido da variante.
+  const [textoMaisAlto, setTextoMaisAlto] = useState(0);
+  const textos = variante.desenho.passos.map(({ texto }) => texto);
+  if (textos.length > 0) textos.push(variante.quandoUsar || TEXTO_DO_INICIO);
+  const folga = Math.max(0, Math.min(quadra.sobra, CABECALHO + textoMaisAlto - LUGAR_DO_TEXTO));
 
   const abrir = (novo: Modo, noPasso = 0, levarFoco = false) =>
     setEntrada({ modo: novo, passo: noPasso, comFoco: levarFoco });
@@ -44,6 +51,8 @@ export function TelaDaTatica({ tatica, editavel = false }: Props) {
     aoEscolherVariante: setVarianteId,
     aoEscolherPosicao: escolherPosicao,
     editavel,
+    medida: quadra,
+    folga,
   };
 
   return (
@@ -59,7 +68,6 @@ export function TelaDaTatica({ tatica, editavel = false }: Props) {
           {modo === "treinar" && posicao !== null ? (
             <Treinar
               {...opcoes}
-              medida={medida}
               posicao={posicao}
               comFoco={comFoco}
               aoRever={(rever, peloTeclado) => abrir("aprender", rever, peloTeclado)}
@@ -67,7 +75,6 @@ export function TelaDaTatica({ tatica, editavel = false }: Props) {
           ) : (
             <Aprender
               {...opcoes}
-              medida={medida}
               posicao={posicao}
               passoInicial={passo}
               comFoco={comFoco}
@@ -75,6 +82,7 @@ export function TelaDaTatica({ tatica, editavel = false }: Props) {
             />
           )}
         </ScrollView>
+        <MedidorDeTextos textos={textos} aoMedir={setTextoMaisAlto} />
       </Coluna>
     </View>
   );

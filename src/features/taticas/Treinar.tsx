@@ -23,6 +23,8 @@ import { useReproducao } from "./useReproducao";
 
 type Props = PropsDasOpcoes & {
   medida: MedidaDaQuadra;
+  /** Quanto o painel cresce sobre a sobra da quadra, para o texto. */
+  folga: number;
   posicao: Posicao;
   /** Quem veio pelo teclado segue da mira na quadra. */
   comFoco: boolean;
@@ -33,7 +35,7 @@ type Props = PropsDasOpcoes & {
 type Tentativa = { toque: Ponto; semToque: boolean; resposta: Resposta };
 
 /** O atleta diz para onde vai antes de ver: lembrar fixa mais do que assistir. */
-export function Treinar({ medida, comFoco, aoRever, ...opcoes }: Props) {
+export function Treinar({ medida, folga, comFoco, aoRever, ...opcoes }: Props) {
   const { posicao } = opcoes;
   const { desenho } = opcoes.variante;
   const total = desenho.passos.length;
@@ -101,6 +103,8 @@ export function Treinar({ medida, comFoco, aoRever, ...opcoes }: Props) {
     opcoes.aoEscolherVariante(id);
   }
 
+  // No fim os cartões tomam o lugar das barras: o painel fica com a mesma altura.
+  const lugarDoTexto = LUGAR_DO_TEXTO + folga + (acabou ? ALTURA_DA_BARRA - alturas.toque : 0);
   const marca = tentativa && marcaDe(desenho, feitos + 1, posicao, tentativa);
   const quemSou = `Você é ${posicao}, ${NOME_DA_POSICAO[posicao]}.`;
 
@@ -108,6 +112,7 @@ export function Treinar({ medida, comFoco, aoRever, ...opcoes }: Props) {
     <View style={estilos.tela} {...ouvir}>
       <Quadra
         medida={medida}
+        coberto={folga}
         desenho={desenho}
         passo={passo}
         tempo={tempo}
@@ -126,11 +131,11 @@ export function Treinar({ medida, comFoco, aoRever, ...opcoes }: Props) {
               }
         }
       />
-      <Painel>
+      <Painel style={{ marginTop: -folga }}>
         {!acabou && <BarrasDePasso total={total} feitos={respostas.length} />}
         <View
           testID="lugar-do-texto"
-          style={[estilos.linha, total > 0 && (acabou ? estilos.doResultado : estilos.doPasso)]}
+          style={[estilos.linha, total > 0 && { height: lugarDoTexto }]}
         >
           {total === 0 ? (
             <SemPassos
@@ -230,11 +235,8 @@ function descreverMarca(marca: Marca | null): string {
 
 const estilos = StyleSheet.create({
   tela: { flexGrow: 1 },
-  linha: { flexDirection: "row", gap: 12 },
+  linha: { flexDirection: "row" },
   fala: { flex: 1 },
-  doPasso: { height: LUGAR_DO_TEXTO },
-  // Os cartões tomam o lugar das barras: o painel fica com a mesma altura, e a quadra não encolhe.
-  doResultado: { height: LUGAR_DO_TEXTO + ALTURA_DA_BARRA - alturas.toque },
   resposta: { flex: 1, gap: 6 },
   titulo: { letterSpacing: -0.3 },
   apoio: { marginTop: 2 },

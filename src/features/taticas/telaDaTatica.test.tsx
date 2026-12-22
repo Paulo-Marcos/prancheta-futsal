@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, screen } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
+import { PROPORCAO } from "@/compartilhado/quadra/enquadramento";
 import { TATICA } from "./taticaDeTeste";
 import { LUGAR_DO_TEXTO } from "./TextoDoPasso";
 import {
@@ -212,6 +213,73 @@ describe("textos do técnico", () => {
       await screen.unmount();
     }
     expect(new Set(alturas)).toEqual(new Set([LUGAR_DO_TEXTO]));
+  });
+
+  /** Mede o espaço da quadra e o texto mais comprido da variante. */
+  async function medir(alturaDoEntorno: number, textoMaisAlto: number) {
+    await medirQuadra(390, alturaDoEntorno);
+    await avisarAltura("medidor-de-textos", textoMaisAlto);
+  }
+  const avisarAltura = (id: string, height: number) =>
+    fireEvent(screen.getByTestId(id, { includeHiddenElements: true }), "layout", {
+      nativeEvent: { layout: { x: 0, y: 0, width: 300, height } },
+    });
+  const estiloDe = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style);
+
+  it("quando sobra altura, cresce igual em toda etapa, sem mexer na quadra", async () => {
+    await abrir(comTexto("palavra ".repeat(25).trim()));
+    await medir(600, 150);
+    const conferir = () => {
+      // O selo da resposta e o respiro, mais o texto inteiro.
+      expect(alturaDoLugar()).toBe(36 + 150);
+      expect(larguraDaQuadra()).toBe(390);
+      // O painel sobe sobre a sobra, e a quadra fica no meio do que resta dela.
+      expect(estiloDe("entorno").paddingBottom).toBe(36 + 150 - LUGAR_DO_TEXTO);
+    };
+    conferir();
+    await tocar("Ver o primeiro passo");
+    conferir();
+    await tocar("Próximo passo");
+    conferir();
+    await respirar();
+    await tocar("Treinar");
+    conferir();
+    await respirar();
+    await tocar("Fico parado");
+    conferir();
+  });
+
+  it.each([
+    ["só até onde sobra", 430, 150, LUGAR_DO_TEXTO + 430 - 390 / PROPORCAO],
+    ["nada, quando a quadra usa tudo", 307, 150, LUGAR_DO_TEXTO],
+    ["nada, quando o texto já cabe", 600, 46, LUGAR_DO_TEXTO],
+  ])("cresce %s", async (_, entorno, texto, altura) => {
+    await abrir();
+    await medir(entorno, texto);
+    expect(alturaDoLugar()).toBeCloseTo(altura);
+  });
+
+  it("mede todos os textos da variante, sem lê-los em voz alta", async () => {
+    await abrir();
+    for (const texto of ["E conduz.", "E chuta.", "Use quando o gol está aberto."]) {
+      const doMedidor = screen
+        .getAllByText(texto, { includeHiddenElements: true })
+        .filter((no) => !screen.queryAllByText(texto).includes(no));
+      expect(doMedidor).toHaveLength(1);
+    }
+  });
+
+  it("mostra que há mais texto até a pessoa chegar ao fim dele", async () => {
+    const pista = () => screen.queryByTestId("tem-mais-texto", { includeHiddenElements: true });
+    await abrir();
+    const texto = () => screen.getByTestId("texto-do-passo");
+    await avisarAltura("texto-do-passo", 73);
+    await fireEvent(texto(), "contentSizeChange", 300, 73);
+    expect(pista()).toBeNull();
+    await fireEvent(texto(), "contentSizeChange", 300, 126);
+    expect(pista()).not.toBeNull();
+    await fireEvent.scroll(texto(), { nativeEvent: { contentOffset: { x: 0, y: 52 } } });
+    expect(pista()).toBeNull();
   });
 });
 
