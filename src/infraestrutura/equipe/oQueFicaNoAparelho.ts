@@ -1,13 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { lerCodigoDoConvite } from "@/dominio/equipe/convite";
 import { guardar, ler } from "../aparelho/memoria";
-import { acharChaves } from "../aparelho/registros";
+import { acharDaConta, PREFIXO_DA_CONTA } from "./daConta";
 
-/** Tudo o que a conta põe no aparelho começa assim: sair é apagar o que tem este começo, e só. */
-const PREFIXO = "prancheta:equipe:";
-export const CHAVE_DA_SESSAO = `${PREFIXO}sessao`;
-const CHAVE_DA_ESCOLHIDA = `${PREFIXO}escolhida`;
-const CHAVE_DO_CONVITE = `${PREFIXO}convite`;
+export const CHAVE_DA_SESSAO = `${PREFIXO_DA_CONTA}sessao`;
+const CHAVE_DA_ESCOLHIDA = `${PREFIXO_DA_CONTA}escolhida`;
+const CHAVE_DO_CONVITE = `${PREFIXO_DA_CONTA}convite`;
 
 /** A equipe que a pessoa estava vendo. */
 export const lerEscolhida = (): Promise<string | null> => ler(CHAVE_DA_ESCOLHIDA);
@@ -22,9 +20,22 @@ export const lerConviteGuardado = async (): Promise<string | null> =>
 export const esquecerConvite = (): Promise<void> =>
   AsyncStorage.removeItem(CHAVE_DO_CONVITE).catch(() => undefined);
 
-/** Falha se o aparelho não apagar: a pessoa precisa saber que os dados dela continuam ali. */
-export async function apagarDaConta(): Promise<void> {
-  await AsyncStorage.multiRemove(await acharChaves(PREFIXO));
+/** Tudo da conta, menos o convite que a pessoa ainda não respondeu: ele não é de conta nenhuma. */
+export async function apagarMenosOConvite(): Promise<void> {
+  const chaves = await acharDaConta();
+  await AsyncStorage.multiRemove(chaves.filter((chave) => chave !== CHAVE_DO_CONVITE));
+}
+
+/** De quem é a sessão guardada, valendo ou não, sem falar com a rede. */
+export async function lerDonoDaSessao(): Promise<string | null> {
+  try {
+    const { user } = JSON.parse((await ler(CHAVE_DA_SESSAO)) ?? "{}") as {
+      user?: { id?: unknown };
+    };
+    return typeof user?.id === "string" ? user.id : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

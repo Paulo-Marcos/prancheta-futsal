@@ -1,9 +1,15 @@
+import { createHash } from "node:crypto";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { banco } from "./cliente";
-import { concluirEntrada, entrarComGoogle, lerConta, sair } from "./conta";
+import { concluirEntrada, encerrarSessao, entrarComGoogle, lerConta, sair } from "./conta";
 import { criarEquipes } from "./equipes";
 import * as navegador from "./navegador";
-import { esquecerConvite, guardarConvite, lerConviteGuardado } from "./oQueFicaNoAparelho";
+import {
+  esquecerConvite,
+  guardarConvite,
+  lerConviteGuardado,
+  lerDonoDaSessao,
+} from "./oQueFicaNoAparelho";
 
 /** O cliente de login de verdade, com a rede de mentira. */
 jest.mock("./configuracao", () => ({
@@ -72,7 +78,7 @@ it("vai ao Google com PKCE, pede para escolher a conta e não leva o código do 
   const { provider, redirect_to, code_challenge, prompt } = Object.fromEntries(ida.searchParams);
   expect({ provider, redirect_to, prompt }).toEqual({
     provider: "google",
-    redirect_to: "https://site.test/app/convite",
+    redirect_to: expect.stringMatching(/^https:\/\/site\.test\/app\/convite\?sb_flow_id=[\w-]+$/),
     prompt: "select_account",
   });
   expect(code_challenge).toBeTruthy();
@@ -124,6 +130,46 @@ it("sair apaga tudo da conta e nada da pessoa, mesmo sem internet", async () => 
   expect(await sair()).toEqual({ valor: null });
   expect(await guardados()).toEqual(DA_PESSOA);
   expect(await lerConta()).toEqual({ valor: null });
+});
+
+it("a sessão que o banco recusou sai, e o convite que a pessoa abria fica", async () => {
+  await entrar();
+  await guardarConvite(CODIGO);
+  expect(await lerDonoDaSessao()).toBe("p1");
+  expect(await encerrarSessao()).toEqual({ valor: null });
+  expect(await lerConta()).toEqual({ valor: null });
+  expect(await lerDonoDaSessao()).toBeNull();
+  expect(await guardados()).toEqual({ ...DA_PESSOA, "prancheta:equipe:convite": CODIGO });
+});
+
+it("de quem é a sessão se lê mesmo vencida e sem rede", async () => {
+  await entrarComGoogle("/equipe");
+  responder(sessao(-10));
+  await concluirEntrada({ code: "codigo" });
+  expect(await lerDonoDaSessao()).toBe("p1");
+  await AsyncStorage.setItem("prancheta:equipe:sessao", "lixo");
+  expect(await lerDonoDaSessao()).toBeNull();
+});
+
+it("duas abas entrando ao mesmo tempo: cada volta usa o segredo da própria ida", async () => {
+  const idaDe = async () => {
+    await entrarComGoogle("/equipe");
+    const { searchParams } = new URL(irPara.mock.lastCall![0]);
+    return {
+      desafio: searchParams.get("code_challenge"),
+      sb_flow_id: new URL(searchParams.get("redirect_to")!).searchParams.get("sb_flow_id")!,
+    };
+  };
+  const [primeira, segunda] = [await idaDe(), await idaDe()];
+  for (const { desafio, sb_flow_id } of [primeira, segunda]) {
+    responder(sessao());
+    expect(await concluirEntrada({ code: "codigo", sb_flow_id })).toBeNull();
+    const { code_verifier } = JSON.parse(rede.mock.lastCall![1].body as string);
+    expect(createHash("sha256").update(code_verifier).digest("base64url")).toBe(desafio);
+  }
+  // A volta de uma ida que não é deste aparelho falha sem estragar a próxima.
+  expect(await concluirEntrada({ code: "codigo", sb_flow_id: "0".repeat(32) })).toBe("defeito");
+  expect(await entrar()).toBeNull();
 });
 
 it("sair com a sessão vencida e a rede caindo não espera, e a renovação atrasada não a traz de volta", async () => {

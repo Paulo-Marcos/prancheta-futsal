@@ -6,7 +6,8 @@ import { enderecoCompleto } from "../aparelho/compartilhar";
 import { lerSessao, login } from "./cliente";
 import { esperarAte } from "./esperarAte";
 import { estaSemSinal, irPara } from "./navegador";
-import { apagarDaConta } from "./oQueFicaNoAparelho";
+import { apagarDaConta } from "./daConta";
+import { apagarMenosOConvite } from "./oQueFicaNoAparelho";
 
 const AVISO_DE_SAIDA_EM_MS = 2000;
 
@@ -14,7 +15,12 @@ const AVISO_DE_SAIDA_EM_MS = 2000;
 export type RotaDeVolta = "/equipe" | "/convite";
 
 /** O que o Google acrescenta ao endereço da volta. */
-export type VoltaDoGoogle = { code?: string; error?: string };
+export type VoltaDoGoogle = {
+  code?: string;
+  error?: string;
+  /** De qual ida é esta volta, com mais de uma aba entrando. */
+  sb_flow_id?: string;
+};
 
 /** Troca o app pela página do Google. Só devolve algo se não conseguiu ir. */
 export async function entrarComGoogle(volta: RotaDeVolta): Promise<Falha | null> {
@@ -38,11 +44,12 @@ export async function entrarComGoogle(volta: RotaDeVolta): Promise<Falha | null>
 }
 
 /** Termina o que o Google começou. Desistir lá não é falha: a pessoa só volta para onde estava. */
-export async function concluirEntrada({ code, error }: VoltaDoGoogle): Promise<Falha | null> {
+export async function concluirEntrada(volta: VoltaDoGoogle): Promise<Falha | null> {
+  const { code, error, sb_flow_id: flowId } = volta;
   if (error !== undefined) return error === "access_denied" ? null : "defeito";
   if (code === undefined) return null;
   try {
-    const troca = await login.exchangeCodeForSession(code);
+    const troca = await login.exchangeCodeForSession(code, { flowId });
     if (!troca.error) return null;
     return isAuthRetryableFetchError(troca.error) ? "sem_internet" : "defeito";
   } catch {
@@ -70,13 +77,21 @@ export async function lerConta(): Promise<Resposta<Conta | null>> {
  * Tira do aparelho tudo o que é da conta, com ou sem internet. As táticas, os treinos e as marcas da
  * pessoa ficam.
  */
-export async function sair(): Promise<Resposta<null>> {
+export const sair = (): Promise<Resposta<null>> => encerrar(apagarDaConta);
+
+/**
+ * O banco não aceita mais a sessão: ela sai do aparelho para a pessoa entrar de novo. O convite que ela
+ * estava abrindo fica.
+ */
+export const encerrarSessao = (): Promise<Resposta<null>> => encerrar(apagarMenosOConvite);
+
+async function encerrar(apagar: () => Promise<void>): Promise<Resposta<null>> {
   // Avisar o servidor pode falhar ou demorar, e não segura a saída. Se a sessão estava sendo renovada,
   // o pacote vê que ela sumiu do aparelho e não a grava de novo.
   const aviso = login.signOut({ scope: "local" }).catch(() => undefined);
   await esperarAte(aviso, AVISO_DE_SAIDA_EM_MS, undefined);
   try {
-    await apagarDaConta();
+    await apagar();
     return { valor: null };
   } catch {
     return { falha: "defeito" };

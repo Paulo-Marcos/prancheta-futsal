@@ -24,6 +24,8 @@ export const login = new AuthClient({
   detectSessionInUrl: false,
   // A sessão se renova quando um pedido precisa dela, sem relógio rodando no fundo.
   autoRefreshToken: false,
+  // Duas abas entrando ao mesmo tempo: cada volta do Google traz de qual ida ela é.
+  experimental: { appendPkceFlowIdToRedirects: true },
 });
 
 /** As tabelas e funções da equipe, com a permissão de quem entrou. */
