@@ -1,12 +1,14 @@
 import { useRef, useState, type ComponentRef } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Icone } from "@/compartilhado/controles/Icone";
+import { pararNaPonta } from "@/compartilhado/controles/pararNaPonta";
 import { Texto } from "@/compartilhado/controles/Texto";
 import type { Volta } from "@/compartilhado/controles/Topo";
 import { useFocoAoAbrir } from "@/compartilhado/controles/useFocoAoAbrir";
 import { alturas, cores, raios } from "@/compartilhado/tema/tema";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { limparLinha } from "@/dominio/tatica/textos";
+import { LIMITES_DO_TREINO } from "@/dominio/treino/limites";
 import {
   colocarAtividade,
   moverItem,
@@ -37,6 +39,7 @@ export function EtapaDoRoteiro(props: Props) {
   const { treino, taticas, volta, aoMudar, aoEscolherTaticas, aoSalvar } = props;
   const { folha, aoMudarFolha: setFolha } = props;
   const { roteiro } = treino;
+  const cheio = roteiro.length >= LIMITES_DO_TREINO.itens;
   const [arrastando, setArrastando] = useState(false);
   const [movido, setMovido] = useState<string | null>(null);
   const fechar = () => setFolha(null);
@@ -86,11 +89,17 @@ export function EtapaDoRoteiro(props: Props) {
       </ScrollView>
       <View style={estilos.pe}>
         <View style={estilos.botoes}>
-          <BotaoDeColocar nome="Tática" comFoco aoTocar={aoEscolherTaticas} />
-          <BotaoDeColocar nome="Atividade" aoTocar={() => setFolha("atividade")} />
+          <BotaoDeColocar nome="Tática" comFoco desativado={cheio} aoTocar={aoEscolherTaticas} />
+          <BotaoDeColocar
+            nome="Atividade"
+            desativado={cheio}
+            aoTocar={() => setFolha("atividade")}
+          />
         </View>
         <Texto tamanho={14} cor={cores.suave} role="status">
-          {orientar(linhas, movido)}
+          {cheio
+            ? `São ${LIMITES_DO_TREINO.itens} itens, o limite do treino.`
+            : orientar(linhas, movido)}
         </Texto>
       </View>
       {folha === "atividade" && (
@@ -157,21 +166,31 @@ function Linha({ linha, aoTocar }: { linha: ItemDescrito; aoTocar: () => void })
   );
 }
 
-type ColocarProps = { nome: string; comFoco?: boolean; aoTocar: () => void };
+type ColocarProps = {
+  nome: string;
+  comFoco?: boolean;
+  desativado: boolean;
+  aoTocar: () => void;
+};
 
-function BotaoDeColocar({ nome, comFoco = false, aoTocar }: ColocarProps) {
-  const botao = useRef<ComponentRef<typeof View>>(null);
+function BotaoDeColocar({ nome, comFoco = false, desativado, aoTocar }: ColocarProps) {
+  const cor = desativado ? cores.contorno : cores.azul;
+  const botao = useRef<ComponentRef<typeof View> | null>(null);
   useFocoAoAbrir(botao, comFoco);
+  const { ref: marcar, ...toque } = pararNaPonta(desativado, aoTocar);
   return (
     <Pressable
-      ref={botao}
+      {...toque}
+      ref={(este) => {
+        botao.current = este;
+        marcar(este);
+      }}
       role="button"
       aria-label={`Colocar ${nome.toLowerCase()}`}
-      onPress={aoTocar}
       style={estilos.colocar}
     >
-      <Icone nome="mais" cor={cores.azul} tamanho={20} espessura={2.4} />
-      <Texto tamanho={16} peso={700} cor={cores.azul}>
+      <Icone nome="mais" cor={cor} tamanho={20} espessura={2.4} />
+      <Texto tamanho={16} peso={700} cor={cor}>
         {nome}
       </Texto>
     </Pressable>

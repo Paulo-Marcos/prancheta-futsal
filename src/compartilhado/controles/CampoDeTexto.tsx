@@ -2,6 +2,7 @@ import type { ComponentProps } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
 import { alturas, cores, fontes } from "../tema/tema";
 import { Texto } from "./Texto";
+import { cortarTexto } from "@/dominio/tatica/textos";
 
 type Props = Omit<ComponentProps<typeof TextInput>, "style" | "multiline"> & {
   rotulo: string;
@@ -11,7 +12,8 @@ type Props = Omit<ComponentProps<typeof TextInput>, "style" | "multiline"> & {
   alto?: number;
 };
 
-export function CampoDeTexto({ rotulo, erro, alto, ref, ...resto }: Props) {
+export function CampoDeTexto({ rotulo, erro, alto, ref, onChangeText, ...resto }: Props) {
+  const { maxLength = Infinity } = resto;
   return (
     <View style={estilos.grupo}>
       <Texto tamanho={14} peso={700}>
@@ -19,6 +21,8 @@ export function CampoDeTexto({ rotulo, erro, alto, ref, ...resto }: Props) {
       </Texto>
       <TextInput
         {...resto}
+        // O navegador corta no meio de um emoji.
+        onChangeText={(texto) => onChangeText?.(cortarTexto(texto, maxLength))}
         ref={ref}
         aria-label={erro ? `${rotulo}. ${erro}` : rotulo}
         multiline={alto !== undefined}

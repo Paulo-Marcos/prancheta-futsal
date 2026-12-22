@@ -3,6 +3,7 @@ import { useRef, useState, type ComponentRef } from "react";
 import type { TextInput } from "react-native";
 import { CampoDeTexto } from "@/compartilhado/controles/CampoDeTexto";
 import { Chips } from "@/compartilhado/controles/Chips";
+import { LIMITES, NOME_ESCRITO } from "@/dominio/tatica/limites";
 import { SISTEMAS, type Tatica } from "@/dominio/tatica/tatica";
 import { limparLinha } from "@/dominio/tatica/textos";
 import type { GrupoDeTipos } from "@/dominio/tatica/tipos";
@@ -53,7 +54,7 @@ export function TelaDeDetalhes(props: Props) {
           rotulo="Nome"
           value={tatica.nome}
           onChangeText={(novo) => setTatica({ ...tatica, nome: novo })}
-          maxLength={60}
+          maxLength={NOME_ESCRITO}
           erro={nome ? null : "Dê um nome à tática."}
         />
         <EscolhaDeTipo
@@ -76,7 +77,7 @@ export function TelaDeDetalhes(props: Props) {
           value={tatica.texto ?? ""}
           onChangeText={(texto) => setTatica({ ...tatica, texto: texto || undefined })}
           alto={100}
-          maxLength={600}
+          maxLength={LIMITES.orientacao}
         />
       </Formulario>
       <JanelasDaGravacao

@@ -8,17 +8,22 @@ import { Texto } from "@/compartilhado/controles/Texto";
 import { cores } from "@/compartilhado/tema/tema";
 import type { Variante } from "@/dominio/jogada/jogada";
 import { limparLinha, limparTexto } from "@/dominio/tatica/textos";
+import { LIMITES } from "@/dominio/tatica/limites";
 
 type OpcoesProps = {
   passo: number;
+  /** Quantas variantes a tática já tem. */
+  variantes: number;
   ajuda?: string;
   aoCriarVariante: () => void;
   aoApagar: () => void;
   aoFechar: () => void;
 };
 
-export function OpcoesDoPasso({ passo, ajuda, aoCriarVariante, aoApagar, aoFechar }: OpcoesProps) {
+export function OpcoesDoPasso(props: OpcoesProps) {
+  const { passo, variantes, ajuda, aoCriarVariante, aoApagar, aoFechar } = props;
   const noInicio = passo === 0;
+  const cheia = variantes >= LIMITES.variantes;
   return (
     <Gaveta
       titulo={noInicio ? "Posição inicial" : `Passo ${passo}`}
@@ -29,7 +34,14 @@ export function OpcoesDoPasso({ passo, ajuda, aoCriarVariante, aoApagar, aoFecha
         <LinhaDaGaveta
           icone="ramo"
           nome="Criar variante daqui"
-          apoio={noInicio ? "Repete só a posição inicial" : "Repete a tática até este passo"}
+          apoio={
+            cheia
+              ? `São ${LIMITES.variantes} variantes, o limite da tática.`
+              : noInicio
+                ? "Repete só a posição inicial"
+                : "Repete a tática até este passo"
+          }
+          desativada={cheia}
           aoTocar={aoCriarVariante}
         />
         {!noInicio && (
@@ -62,7 +74,7 @@ export function TextoNaFolha({ passo, texto, aoEscrever, aoFechar, aoSair }: Tex
         rotulo="O que acontece neste passo"
         value={texto}
         onChangeText={aoEscrever}
-        maxLength={200}
+        maxLength={LIMITES.textoDoPasso}
         alto={96}
         autoFocus
       />
@@ -110,7 +122,7 @@ export function NovaVariante({ ate, existentes, aoCriar, aoFechar }: NovaProps) 
         rotulo="Nome"
         value={escrito.nome}
         onChangeText={(novo) => setEscrito({ ...escrito, nome: novo })}
-        maxLength={60}
+        maxLength={LIMITES.nomeDaVariante}
         erro={conferido ? erros.nome : null}
       />
       <CampoDeTexto
@@ -118,7 +130,7 @@ export function NovaVariante({ ate, existentes, aoCriar, aoFechar }: NovaProps) 
         value={escrito.quandoUsar}
         onChangeText={(novo) => setEscrito({ ...escrito, quandoUsar: novo })}
         alto={76}
-        maxLength={200}
+        maxLength={LIMITES.quandoUsar}
         erro={conferido ? erros.quandoUsar : null}
       />
       <ParDeBotoes

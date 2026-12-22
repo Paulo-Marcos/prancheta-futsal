@@ -4,6 +4,7 @@ import type { Volta } from "@/compartilhado/controles/Topo";
 import { alternarComEspaco } from "@/compartilhado/controles/alternarComEspaco";
 import { Aviso } from "@/compartilhado/controles/Aviso";
 import { Botao } from "@/compartilhado/controles/Botao";
+import { Caixa } from "@/compartilhado/controles/Caixa";
 import { Gaveta } from "@/compartilhado/controles/Gaveta";
 import { Icone } from "@/compartilhado/controles/Icone";
 import { Texto } from "@/compartilhado/controles/Texto";
@@ -12,6 +13,7 @@ import { Miniatura } from "@/compartilhado/quadra/Miniatura";
 import { alturas, cores, fontes, raios } from "@/compartilhado/tema/tema";
 import type { Variante } from "@/dominio/jogada/jogada";
 import { filtrarTaticas, type Tatica } from "@/dominio/tatica/tatica";
+import { LIMITES_DO_TREINO } from "@/dominio/treino/limites";
 import type { Escolha } from "@/dominio/treino/roteiro";
 import type { Item } from "@/dominio/treino/treino";
 import { Quadro } from "./Quadro";
@@ -37,11 +39,14 @@ export function EtapaDasTaticas(props: Props) {
     nome: `Colocar ${escolhas.length} no roteiro`,
     aoTocar: () => aoEncerrar(escolhas),
   };
+  const cabem = LIMITES_DO_TREINO.itens - roteiro.length;
+  const cheio = escolhas.length >= cabem;
   const achadas = filtrarTaticas(taticas, { busca, tipo: null });
 
   function alternar(escolha: Escolha) {
     const semEla = escolhas.filter((esta) => !ehAMesma(esta, escolha));
-    aoMarcar(semEla.length < escolhas.length ? semEla : [...escolhas, escolha]);
+    if (semEla.length < escolhas.length) aoMarcar(semEla);
+    else if (!cheio) aoMarcar([...escolhas, escolha]);
   }
 
   return (
@@ -51,7 +56,14 @@ export function EtapaDasTaticas(props: Props) {
       comBarra
       rodape={
         escolhas.length > 0 ? (
-          <Botao aoTocar={colocar.aoTocar}>{colocar.nome}</Botao>
+          <>
+            {cheio && (
+              <Texto role="status" tamanho={14} cor={cores.suave}>
+                {`São ${LIMITES_DO_TREINO.itens} itens, o limite do treino.`}
+              </Texto>
+            )}
+            <Botao aoTocar={colocar.aoTocar}>{colocar.nome}</Botao>
+          </>
         ) : (
           <View style={estilos.semEscolha}>
             <Texto cor={cores.suave}>Marque as variantes que entram no treino.</Texto>
@@ -199,9 +211,7 @@ function LinhaDeVariante({ nome, comFoco, marcada, noRoteiro, aoAlternar }: Linh
       onKeyDown={alternarComEspaco(aoAlternar)}
       style={estilos.linha}
     >
-      <View style={[estilos.caixa, marcada && estilos.caixaMarcada]}>
-        {marcada && <Icone nome="certo" cor={cores.cartao} tamanho={18} espessura={3.2} />}
-      </View>
+      <Caixa marcada={marcada} />
       <Texto tamanho={16} style={estilos.nome}>
         {nome}
       </Texto>
@@ -248,16 +258,6 @@ const estilos = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: cores.linha,
   },
-  caixa: {
-    width: 26,
-    height: 26,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: cores.contorno,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  caixaMarcada: { backgroundColor: cores.azul, borderColor: cores.azul },
   pilha: { gap: 10 },
   semEscolha: { minHeight: alturas.botao, alignItems: "center", justifyContent: "center" },
 });

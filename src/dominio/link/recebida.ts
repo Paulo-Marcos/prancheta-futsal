@@ -1,19 +1,17 @@
+import { nomearCopia } from "../tatica/criar";
 import { limparTatica } from "../tatica/limparTatica";
+import { NOME_ESCRITO } from "../tatica/limites";
 import type { Tatica } from "../tatica/tatica";
-import { cortarTexto } from "../tatica/textos";
 import { idDeOrigem, percorrerTatica } from "./formato";
 
 export type JaTenho = { id: string; igual: boolean };
-
-const TAMANHO_DO_NOME = 60;
-const COPIA = " (cópia)";
 
 /** Procura a recebida entre as que a pessoa vê na lista. Nulo se ela ainda não tem nenhuma versão. */
 export function procurarRecebida(recebida: Tatica, daLista: readonly Tatica[]): JaTenho | null {
   // Ao compartilhar, a dela foi limpa: é assim que ela volta.
   const limpas = daLista.map(limparTatica);
   const versoes = limpas.filter((tatica) => idDeOrigem(tatica) === recebida.id);
-  const copia = { ...recebida, nome: nomearCopia(recebida.nome) };
+  const copia = { ...recebida, nome: nomearCopia(recebida.nome, NOME_ESCRITO) };
   const igual =
     limpas.find((tatica) => mesmoConteudo(tatica, recebida)) ??
     versoes.find((tatica) => mesmoConteudo(tatica, copia));
@@ -23,12 +21,8 @@ export function procurarRecebida(recebida: Tatica, daLista: readonly Tatica[]): 
 
 /** A recebida vira da pessoa, com id novo: um link nunca escreve por cima do que ela já tem. */
 export function adotarRecebida(recebida: Tatica, id: string, comoCopia: boolean): Tatica {
-  const nome = comoCopia ? nomearCopia(recebida.nome) : recebida.nome;
+  const nome = comoCopia ? nomearCopia(recebida.nome, NOME_ESCRITO) : recebida.nome;
   return { ...recebida, id, origem: recebida.id, nome };
-}
-
-function nomearCopia(nome: string): string {
-  return cortarTexto(nome, TAMANHO_DO_NOME - COPIA.length).trimEnd() + COPIA;
 }
 
 /** São iguais quando o link das duas diria a mesma coisa. */

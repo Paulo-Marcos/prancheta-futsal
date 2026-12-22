@@ -3,7 +3,9 @@ import { comecarDesenho, type Formacao } from "../jogada/formacoes";
 import type { Desenho, Variante } from "../jogada/jogada";
 import type { Parte } from "../quadra/medidas";
 import { escolherCapa } from "./capa";
+import { LIMITES } from "./limites";
 import { SISTEMAS, type Tatica } from "./tatica";
+import { cortarTexto } from "./textos";
 
 type Nova = { id: string; nome: string; tipo: string; parte?: Parte; formacao: Formacao };
 
@@ -22,7 +24,13 @@ export function criarTatica({ id, nome, tipo, parte, formacao }: Nova): Tatica {
 
 /** A cópia é de quem copiou: mudar uma não mexe na outra. */
 export function copiarTatica(original: Tatica, { id, nome }: Pick<Tatica, "id" | "nome">): Tatica {
-  return { ...original, id, nome: nome || `${original.nome} (cópia)` };
+  return { ...original, id, nome: nome || nomearCopia(original.nome, LIMITES.nome) };
+}
+
+const COPIA = " (cópia)";
+/** O nome comprido encolhe, para o aviso de que é cópia caber. */
+export function nomearCopia(nome: string, maximo: number): string {
+  return cortarTexto(nome, maximo - COPIA.length).trimEnd() + COPIA;
 }
 
 export function trocarDesenho(tatica: Tatica, varianteId: string, desenho: Desenho): Tatica {
