@@ -9,10 +9,12 @@ import { pode } from "@/dominio/equipe/papeis";
 import { guardarEscolhida } from "@/infraestrutura/equipe/oQueFicaNoAparelho";
 import { CriarEquipe, NomeDaEquipe } from "./CriarEquipe";
 import { Entrar } from "./Entrar";
+import { EntreDeNovo } from "./EntreDeNovo";
 import { Etapa } from "./Etapa";
 import { FolhaDaConta } from "./FolhaDaConta";
 import { FolhaDaPessoa } from "./FolhaDaPessoa";
 import { FolhaDeConvidar } from "./FolhaDeConvidar";
+import { fraseDaAbertura } from "./frases";
 import { criarLeitura, equipesNoBanco } from "./lerMinhaEquipe";
 import { Membros } from "./Membros";
 import { NaoAbriu } from "./NaoAbriu";
@@ -41,6 +43,7 @@ export function TelaDeEquipe() {
     );
   }
   if (leitura.estado === "fora") {
+    if (leitura.falha === "entre_de_novo") return <EntreDeNovo />;
     // A `key` traz a falha nova a quem já estava nesta tela.
     return <Entrar key={leitura.falha} falhaDaVolta={leitura.falha} excluiu={excluiu} />;
   }
@@ -48,7 +51,11 @@ export function TelaDeEquipe() {
     return (
       <Pagina>
         <View style={estilos.recado}>
-          <NaoAbriu falha={leitura.falha} aoTentar={() => void reler()} />
+          <NaoAbriu
+            falha={leitura.falha}
+            frase={fraseDaAbertura(leitura.falha)}
+            aoTentar={() => void reler()}
+          />
         </View>
       </Pagina>
     );

@@ -1,3 +1,4 @@
+import type { OQueTem } from "@/dominio/equipe/exclusao";
 import type { Falha } from "@/dominio/equipe/falhas";
 
 type Frase = { titulo: string; texto: string };
@@ -27,11 +28,11 @@ export const FRASES: Record<Falha, Frase> = {
   },
   limite_atingido: {
     titulo: "Você já tem 10 equipes",
-    texto: "É o máximo para um Técnico. Para criar outra, passe a posse de uma delas.",
+    texto: "É o máximo para um técnico. Para criar outra, passe a posse de uma delas ou a exclua.",
   },
   transfira_a_posse: {
     titulo: "Antes, passe a posse",
-    texto: "Toda equipe precisa de um Técnico. Escolha em “Quem está aqui” quem fica no seu lugar.",
+    texto: "Toda equipe precisa de um técnico. Escolha em “Quem está aqui” quem fica no seu lugar.",
   },
   pessoa_fora_da_equipe: {
     titulo: "Essa pessoa não está mais aqui",
@@ -39,7 +40,7 @@ export const FRASES: Record<Falha, Frase> = {
   },
   sem_permissao: {
     titulo: "Você não pode mais fazer isso",
-    texto: "O seu papel na equipe mudou. Fale com o Técnico.",
+    texto: "O seu papel na equipe mudou. Fale com o técnico.",
   },
   mudou_no_servidor: {
     titulo: "Alguém mudou antes de você",
@@ -76,3 +77,34 @@ export const fraseDaEntrada = (falha: Falha): Frase =>
 /** Ao criar um link, "vencido" quer dizer que o relógio do celular está atrasado. */
 export const fraseDoLink = (falha: Falha): Frase =>
   FRASES[falha === "convite_vencido" ? "convite_acima_do_limite" : falha];
+
+/** Quando a tela toda depende do que não chegou: lembra o que continua servindo. */
+export const fraseDaAbertura = (falha: Falha): Frase =>
+  falha === "sem_internet"
+    ? {
+        titulo: FRASES.sem_internet.titulo,
+        texto: "Não deu para abrir a equipe. Suas táticas continuam em Táticas.",
+      }
+    : FRASES[falha];
+
+/** O que se apaga com a equipe. Sem a contagem, fala sem números; com zero, não promete o que não há. */
+export function dizerOQueSeApaga(tem: OQueTem | null, sozinho: boolean): string {
+  const semVolta = "Não dá para desfazer.";
+  if (!tem) {
+    const paraQuem = sozinho ? "" : " para todo mundo";
+    return `As táticas e os treinos da equipe são apagados${paraQuem}. ${semVolta}`;
+  }
+  const { taticas, treinos, pessoas } = tem;
+  const paraQuem = sozinho ? "" : ` para as ${pessoas} pessoas`;
+  if (taticas + treinos === 0) {
+    return `A equipe ainda não tem táticas nem treinos. Ela é apagada${paraQuem}. ${semVolta}`;
+  }
+  const partes = [
+    taticas > 0 && (taticas === 1 ? "a tática" : `as ${taticas} táticas`),
+    treinos > 0 && (treinos === 1 ? "o treino" : `os ${treinos} treinos`),
+  ].filter((parte) => parte !== false);
+  const apagado = treinos === 0 ? "apagada" : "apagado";
+  const verbo = taticas + treinos === 1 ? `é ${apagado}` : `são ${apagado}s`;
+  const oQue = partes.join(" e ");
+  return `${oQue.charAt(0).toUpperCase()}${oQue.slice(1)} da equipe ${verbo}${paraQuem}. ${semVolta}`;
+}

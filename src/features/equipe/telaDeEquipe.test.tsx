@@ -137,6 +137,8 @@ describe("o que cada papel vê", () => {
   it("atleta vê a lista e nada que não possa fazer", async () => {
     await abrir(montarEquipe("atleta"));
     expect(screen.getByText("Rafa Dias")).toBeOnTheScreen();
+    expect(screen.getAllByText("Sem posição")).toHaveLength(4);
+    expect(screen.queryByText("–", { includeHiddenElements: true })).toBeNull();
     expect(screen.getByText("4 de 50")).toBeOnTheScreen();
     expect(temBotao("Convidar")).toBe(false);
     expect(temBotao(/Lima|Souza|Dias|Prado/)).toBe(false);
@@ -165,7 +167,7 @@ describe("mudar alguém", () => {
 
   it.each([
     ["Remover", "remover", /links de convite são cancelados/],
-    ["Passar a posse", "passarPosse", /você, como Editor/],
+    ["Passar a posse", "passarPosse", /você, como editor/],
   ] as const)("%s só acontece depois de confirmar", async (nome, pedido, aviso) => {
     await abrir(montarEquipe("dono"));
     await tocar(/^Cris Lima/);
@@ -335,6 +337,7 @@ describe("o servidor", () => {
     banco.ler.mockResolvedValueOnce({ falha: "sem_internet" });
     await render(<TelaDeEquipe />);
     expect(screen.getByText("Sem internet")).toBeOnTheScreen();
+    expect(screen.getByText(/Suas táticas continuam em Táticas/)).toBeOnTheScreen();
     await usuario.press(botao("Tentar de novo"));
     expect(screen.getByText("Quem está aqui")).toBeOnTheScreen();
   });
@@ -355,5 +358,7 @@ describe("o servidor", () => {
     await render(<TelaDeEquipe />);
     expect(screen.getByText("Entre de novo")).toBeOnTheScreen();
     expect(conta.sair).toHaveBeenCalledTimes(1);
+    await usuario.press(botao("Entrar com o Google"));
+    expect(conta.entrarComGoogle).toHaveBeenCalledWith("/equipe");
   });
 });

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { cores, raios } from "../tema/tema";
 import { Botao } from "./Botao";
@@ -9,10 +10,12 @@ type Props = {
   titulo: string;
   texto: string;
   acao?: { nome: string; aoTocar: () => void; tipo?: "principal" | "secundario" };
+  /** No lugar da ação, quando ela pede outro botão ou a largura toda. */
+  children?: ReactNode;
 };
 
 /** Cartão de estado: o que aconteceu e o próximo passo. */
-export function Aviso({ icone, titulo, texto, acao }: Props) {
+export function Aviso({ icone, titulo, texto, acao, children }: Props) {
   return (
     <View style={estilos.cartao}>
       <View style={estilos.icone}>
@@ -31,6 +34,7 @@ export function Aviso({ icone, titulo, texto, acao }: Props) {
           {acao.nome}
         </Botao>
       )}
+      {children !== undefined && <View style={estilos.largo}>{children}</View>}
     </View>
   );
 }
@@ -53,4 +57,5 @@ const estilos = StyleSheet.create({
   },
   texto: { marginTop: 4 },
   botao: { paddingHorizontal: 20 },
+  largo: { alignSelf: "stretch" },
 });

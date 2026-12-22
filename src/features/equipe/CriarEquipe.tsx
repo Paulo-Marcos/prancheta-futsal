@@ -1,13 +1,11 @@
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet } from "react-native";
 import { Alerta } from "@/compartilhado/controles/Alerta";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { CampoDeTexto } from "@/compartilhado/controles/CampoDeTexto";
-import { Icone } from "@/compartilhado/controles/Icone";
-import { Texto } from "@/compartilhado/controles/Texto";
-import { cores } from "@/compartilhado/tema/tema";
 import { primeiroNome, TAMANHO_DO_NOME_DA_EQUIPE } from "@/dominio/equipe/equipe";
 import { limparLinha } from "@/dominio/tatica/textos";
+import { Dica } from "./Dica";
 import { FRASES } from "./frases";
 import { Abertura, Corpo } from "./Pagina";
 import type { Envio } from "./useEnvio";
@@ -24,12 +22,7 @@ export function CriarEquipe({ pessoa, envio, aoCriar }: Props) {
         texto="Dê um nome para a sua equipe. Dá para mudar depois."
       />
       <NomeDaEquipe acao="Criar equipe" fazendo="Criando…" envio={envio} aoConfirmar={aoCriar}>
-        <View style={estilos.dica}>
-          <Icone nome="elo" cor={cores.azul} tamanho={22} />
-          <Texto peso={500} style={estilos.texto}>
-            Recebeu um convite? Abra o link que mandaram para você.
-          </Texto>
-        </View>
+        <Dica icone="elo">Recebeu um convite? Abra o link que mandaram para você.</Dica>
       </NomeDaEquipe>
     </Corpo>
   );
@@ -81,13 +74,5 @@ export function NomeDaEquipe(props: PropsDoNome) {
 }
 
 const estilos = StyleSheet.create({
-  dica: {
-    flexDirection: "row",
-    gap: 12,
-    padding: 14,
-    borderRadius: 14,
-    backgroundColor: cores.azulClaro,
-  },
-  texto: { flex: 1, lineHeight: 20.3 },
   botao: { marginTop: "auto" },
 });

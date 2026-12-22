@@ -41,6 +41,7 @@ export const TRACOS = {
   alerta: "M12 4l9 16H3zM12 10v4M12 17v.01",
   gente:
     "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.4-3.6 3-6 6.5-6s6.1 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5c2 .8 3.2 2.8 3.5 5.5",
+  pessoa: "M12 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c.5-4 3.5-6.5 7.5-6.5s7 2.5 7.5 6.5",
   semSinal: "M3 9a14 14 0 0 1 18 0M6.5 13a9 9 0 0 1 11 0M12 18v.01M4 4l16 16",
 } as const;
 export type NomeDeIcone = keyof typeof TRACOS;

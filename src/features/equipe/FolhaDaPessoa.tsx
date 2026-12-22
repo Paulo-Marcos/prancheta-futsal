@@ -38,8 +38,7 @@ export function FolhaDaPessoa({ equipe, membro, ehVoce, reler, aoFechar }: Props
         <Etapa key="remover">
           <Pergunta
             textos={[
-              `${nome} deixa de ver as táticas e os treinos de ${equipe.nome}.`,
-              "Todos os links de convite são cancelados. Para chamar mais gente, crie outro.",
+              `${nome} deixa de ver as táticas e os treinos. Os links de convite são cancelados; para chamar mais gente, crie outro.`,
             ]}
             falha={envio.falha}
             confirmar={{
@@ -59,10 +58,7 @@ export function FolhaDaPessoa({ equipe, membro, ehVoce, reler, aoFechar }: Props
       <Gaveta titulo={`Passar a posse para ${nome}?`} comFechar aoFechar={aoFechar}>
         <Etapa key="passar">
           <Pergunta
-            textos={[
-              `${nome} fica como Técnico de ${equipe.nome}, e você, como Editor. Depois, só ${nome} pode devolver.`,
-              "Os links que chamam editor são cancelados.",
-            ]}
+            textos={[`${nome} fica como técnico, e você, como editor. Só ${nome} pode devolver.`]}
             falha={envio.falha}
             confirmar={{
               nome: envio.enviando ? "Passando…" : "Passar a posse",

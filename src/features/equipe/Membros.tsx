@@ -1,4 +1,5 @@
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Icone } from "@/compartilhado/controles/Icone";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { cores, raios } from "@/compartilhado/tema/tema";
 import {
@@ -10,11 +11,18 @@ import {
   type Membro,
 } from "@/dominio/equipe/equipe";
 import { nomearPosicao } from "@/dominio/equipe/posicao";
+import { Dica } from "./Dica";
 
-type Props = { equipe: Equipe; eu: string; aoAbrir: (pessoaId: string) => void };
+type Props = {
+  equipe: Equipe;
+  eu: string;
+  /** O que fazer na lista, para quem foi trazido até ela. */
+  dica?: string;
+  aoAbrir: (pessoaId: string) => void;
+};
 
 /** Quem está na equipe. Só abre a pessoa com quem dá para fazer alguma coisa. */
-export function Membros({ equipe, eu, aoAbrir }: Props) {
+export function Membros({ equipe, eu, dica, aoAbrir }: Props) {
   const { meuPapel, membros } = equipe;
   return (
     <View role="region" aria-label="Quem está aqui" style={estilos.cartao}>
@@ -26,6 +34,11 @@ export function Membros({ equipe, eu, aoAbrir }: Props) {
           {`${membros.length} de ${PESSOAS_MAXIMAS}`}
         </Texto>
       </View>
+      {dica !== undefined && (
+        <View role="status" style={estilos.dica}>
+          <Dica icone="gente">{dica}</Dica>
+        </View>
+      )}
       <ScrollView testID="lista-de-pessoas" contentContainerStyle={estilos.lista}>
         {ordenarMembros(membros).map((membro) => {
           const { pessoaId } = membro;
@@ -50,12 +63,17 @@ type PropsDaPessoa = { membro: Membro; ehVoce: boolean; aoTocar?: () => void };
 function Pessoa({ membro: { nome, papel, posicao }, ehVoce, aoTocar }: PropsDaPessoa) {
   const quem = ehVoce ? `${nome} (você)` : nome;
   const onde = posicao ? nomearPosicao(posicao) : "Sem posição";
+  const corNoDisco = ehVoce ? cores.tinta : cores.cartao;
   const linha = (
     <>
       <View aria-hidden style={[estilos.disco, ehVoce && estilos.voce]}>
-        <Texto tamanho={16} peso={800} cor={ehVoce ? cores.tinta : cores.cartao}>
-          {posicao ?? "–"}
-        </Texto>
+        {posicao ? (
+          <Texto tamanho={16} peso={800} cor={corNoDisco}>
+            {posicao}
+          </Texto>
+        ) : (
+          <Icone nome="pessoa" cor={corNoDisco} tamanho={20} />
+        )}
       </View>
       <View style={estilos.textos}>
         <Texto tamanho={16} peso={700} numberOfLines={1}>
@@ -98,6 +116,7 @@ const estilos = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: 8,
   },
+  dica: { marginBottom: 12 },
   lista: { paddingBottom: 8 },
   linha: {
     minHeight: 57,
