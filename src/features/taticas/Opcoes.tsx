@@ -9,19 +9,19 @@ import { PainelLateral, PUXAVEL } from "@/compartilhado/controles/PainelLateral"
 import { Letra, SeletorDePosicao } from "@/compartilhado/controles/SeletorDePosicao";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { useOpcoesPorTeclado } from "@/compartilhado/controles/useOpcoesPorTeclado";
-import {
-  LARGURA_DO_PAINEL,
-  type usePainelLateral,
-} from "@/compartilhado/controles/usePainelLateral";
+import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
+import { LARGURA_DO_PAINEL } from "@/compartilhado/controles/usePainelLateral";
 import { cores } from "@/compartilhado/tema/tema";
 import { tentarGuardar } from "@/compartilhado/tentarGuardar";
 import { NOME_DA_POSICAO, type Posicao, type Variante } from "@/dominio/jogada/jogada";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { FolhaDeCompartilhar } from "./compartilhar/FolhaDeCompartilhar";
 import { enderecarTatica, type Origem } from "./enderecarTatica";
+import { FolhaDoArquivo, type Arquivo } from "./FolhaDoArquivo";
+import type { usePainelDeOpcoes } from "./usePainelDeOpcoes";
 
 export type PropsDasOpcoes = {
-  painel: ReturnType<typeof usePainelLateral>;
+  painel: ReturnType<typeof usePainelDeOpcoes>;
   tatica: Tatica;
   variante: Variante;
   aoEscolherVariante: (id: string) => void;
@@ -33,6 +33,8 @@ export type PropsDasOpcoes = {
   origem?: Origem;
   /** Ausente na que chegou por link: só se marca a que está na lista. */
   estudo?: Estudo;
+  /** Também ausente nela. */
+  arquivo?: Arquivo;
   /** Presente na que chegou por link: antes de ser da pessoa, só se guarda. */
   guardar?: { aoTocar: () => void; comoCopia: boolean };
 };
@@ -58,11 +60,19 @@ export const ESPACO_DA_ABA = LARGURA_DA_ABA - RESPIRO.painel + RESPIRO.texto;
 /** A aba na borda e o painel que ela abre. O que se escolhe vale na hora, com o painel aberto. */
 export function Opcoes({ aoSair, ...props }: Props) {
   const { painel, tatica, variante, aoEscolherVariante, posicao, aoEscolherPosicao } = props;
+  const { editavel, arquivo } = props;
   const [compartilhando, setCompartilhando] = useState(false);
 
   function sair() {
     painel.sumir();
     aoSair?.();
+  }
+
+  /** A tática deixou a lista: a tela solta a saída, que as folhas seguravam, e vai embora. */
+  function irEmbora() {
+    sair();
+    painel.soltar();
+    arquivo?.aoConcluir();
   }
 
   return (
@@ -84,7 +94,23 @@ export function Opcoes({ aoSair, ...props }: Props) {
           </Texto>
         </Pressable>
       </View>
-      <PainelLateral titulo="Opções" painel={painel} espaco={14}>
+      <PainelLateral
+        titulo="Opções"
+        painel={painel}
+        espaco={14}
+        porCima={
+          arquivo &&
+          painel.folha && (
+            <FolhaDoArquivo
+              nome={tatica.nome}
+              minha={editavel}
+              arquivo={{ ...arquivo, aoConcluir: irEmbora }}
+              folha={painel.folha}
+              aoMudarFolha={painel.mudarFolha}
+            />
+          )
+        }
+      >
         <Secao titulo="Eu sou">
           <SeletorDePosicao escolhida={posicao} aoEscolher={aoEscolherPosicao} />
         </Secao>
@@ -106,14 +132,34 @@ export function Opcoes({ aoSair, ...props }: Props) {
   );
 }
 
-type AcoesProps = Pick<PropsDasOpcoes, "tatica" | "editavel" | "origem" | "estudo" | "guardar"> & {
+type AcoesProps = Pick<
+  PropsDasOpcoes,
+  "painel" | "tatica" | "editavel" | "origem" | "estudo" | "arquivo" | "guardar"
+> & {
   /** Fecha o painel, porque a ação leva a outro lugar. */
   aoSair: () => void;
   aoCompartilhar: () => void;
 };
 
 function Acoes(props: AcoesProps) {
-  const { tatica, editavel, origem, estudo, guardar, aoSair, aoCompartilhar } = props;
+  const { painel, tatica, editavel, origem, estudo, arquivo, guardar } = props;
+  const { aoSair, aoCompartilhar } = props;
+  const [falha, setFalha] = useState<string | null>(null);
+  // "Arquivar" e "Desarquivar" nascem um no lugar do outro.
+  const { marcarMudanca, ehEco } = useEcoDoToque();
+
+  async function perguntar({ aoConferirUso }: Arquivo) {
+    if (ehEco()) return;
+    marcarMudanca();
+    painel.mudarFolha({ pergunta: "arquivar", uso: await aoConferirUso(), falha: null });
+  }
+
+  async function desarquivar({ aoArquivar }: Arquivo) {
+    if (ehEco()) return;
+    marcarMudanca();
+    setFalha(await tentarGuardar(() => aoArquivar(false)));
+  }
+
   const sairPara = (acao: () => void) => () => {
     aoSair();
     acao();
@@ -134,6 +180,14 @@ function Acoes(props: AcoesProps) {
   return (
     <View style={estilos.acoes}>
       {estudo && <ChaveDoEstudo {...estudo} />}
+      {arquivo?.arquivada && (
+        <View style={estilos.aviso}>
+          <Texto peso={600} style={estilos.textoDoAviso}>
+            Esta tática está arquivada.
+          </Texto>
+        </View>
+      )}
+      <NaoGuardou falha={falha} />
       <View testID="acoes-da-tatica" style={estilos.grade}>
         <Acao icone="compartilhar" nome="Compartilhar" aoTocar={sairPara(aoCompartilhar)} />
         {editavel ? (
@@ -159,6 +213,16 @@ function Acoes(props: AcoesProps) {
             })}
           />
         )}
+        {arquivo &&
+          (arquivo.arquivada ? (
+            <Acao
+              icone="desarquivar"
+              nome="Desarquivar"
+              aoTocar={() => void desarquivar(arquivo)}
+            />
+          ) : (
+            <Acao icone="arquivar" nome="Arquivar" aoTocar={() => void perguntar(arquivo)} />
+          ))}
       </View>
     </View>
   );
@@ -275,6 +339,13 @@ const estilos = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: cores.linha,
   },
+  aviso: {
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: cores.fundo,
+  },
+  textoDoAviso: { lineHeight: 19.5 },
   grade: { flexDirection: "row", flexWrap: "wrap", gap: ENTRE_ACOES },
   // Duas por linha, e a que sobra fica do mesmo tamanho.
   acao: {

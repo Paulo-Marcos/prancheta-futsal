@@ -3,6 +3,7 @@ import type { TextInput } from "react-native";
 import { JanelasDaGravacao } from "@/compartilhado/gravacao/JanelasDaGravacao";
 import { useGravacao, type Resultado } from "@/compartilhado/gravacao/useGravacao";
 import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
+import { tirarArquivadas } from "@/dominio/tatica/lista";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import type { Dia } from "@/dominio/treino/dia";
 import { colocarTaticas, type Escolha } from "@/dominio/treino/roteiro";
@@ -28,11 +29,15 @@ type Props = {
   /** Os já marcados, para o calendário da escolha do dia. */
   treinos: readonly Treino[];
   taticas: readonly Tatica[];
+  /** As que não se escolhem mais. As que já estão no roteiro continuam nele. */
+  arquivadas?: ReadonlySet<string>;
   volta: Volta;
   /** Diz se guardou. */
   aoSalvar: (treino: Treino) => Promise<boolean>;
   aoConcluir: () => void;
 };
+
+const NENHUMA: ReadonlySet<string> = new Set();
 
 /**
  * Dados, roteiro e escolha de táticas são etapas de um rascunho só: voltar de uma leva à anterior, e
@@ -40,7 +45,7 @@ type Props = {
  */
 export function EditorDeTreino(props: Props) {
   const { treino: original, novo, etapaInicial = "dados", hoje, treinos, taticas } = props;
-  const { volta, aoSalvar, aoConcluir } = props;
+  const { arquivadas = NENHUMA, volta, aoSalvar, aoConcluir } = props;
   const [treino, setTreino] = useState(original);
   const [etapa, setEtapa] = useState<Etapa | "taticas">(etapaInicial);
   const [folha, setFolha] = useState<Folha>(null);
@@ -142,7 +147,7 @@ export function EditorDeTreino(props: Props) {
       )}
       {etapa === "taticas" && (
         <EtapaDasTaticas
-          taticas={taticas}
+          taticas={tirarArquivadas(taticas, arquivadas)}
           roteiro={treino.roteiro}
           escolhas={marcadas}
           aoMarcar={setMarcadas}

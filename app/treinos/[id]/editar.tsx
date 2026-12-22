@@ -12,7 +12,8 @@ import { mudarTreino } from "@/infraestrutura/aparelho/treinos";
 export default function RotaDeEditarTreino() {
   const { id, etapa } = useLocalSearchParams<{ id: string; etapa?: string }>();
   const { leitura, tentarDeNovo } = useTreinosGuardados({ emEdicao: true });
-  const taticas = juntarTaticas(useTaticasGuardadas().leitura);
+  const { leitura: daPessoa, marcas } = useTaticasGuardadas();
+  const taticas = juntarTaticas(daPessoa);
   const agora = useRelogio();
   return (
     <TreinoGuardado
@@ -32,6 +33,7 @@ export default function RotaDeEditarTreino() {
             hoje={agora!.dia}
             treinos={treinos}
             taticas={taticas!}
+            arquivadas={marcas.arquivadas}
             volta={{ para: `/treinos/${id}`, nome: "Voltar para o treino" }}
             aoSalvar={(editado) =>
               mudarTreino(editado, (guardado) => manterCancelamento(editado, guardado))

@@ -1,5 +1,6 @@
 import { ehTreinoDeVersaoFutura, lerTreino } from "@/dominio/treino/lerTreino";
 import { arrematarTreino, type Treino } from "@/dominio/treino/treino";
+import { acharUso, type Uso } from "@/dominio/treino/uso";
 import { criarDeposito, RegistroIlegivel, type Registros } from "./registros";
 
 export type TreinosGuardados = Registros<Treino>;
@@ -18,6 +19,14 @@ export const treinosNoAparelho: RepositorioDeTreinos = criarDeposito({
   ehDeVersaoFutura: ehTreinoDeVersaoFutura,
   limpar: arrematarTreino,
 });
+
+/** Se algum treino guardado agora usa a tática. Sem conseguir ler, não há como saber. */
+export async function conferirUso(idDaTatica: string): Promise<Uso> {
+  const guardados = await treinosNoAparelho.ler().catch(() => null);
+  if (guardados === null) return "sem saber";
+  const { bons, danificados, futuros } = guardados;
+  return acharUso(idDaTatica, { lidos: bons, semAbrir: danificados.length + futuros.length });
+}
 
 /**
  * Muda o que está guardado agora, e não o que a tela leu antes: outra aba pode ter mudado o resto.

@@ -7,13 +7,14 @@ import { acharChaves } from "./registros";
  * Uma chave por marca, fora da tática: a chave existir é a marca. Assim a de exemplo também se marca,
  * o formato da tática não muda e marcar uma nunca regrava outra (ADR 0006).
  */
-const PREFIXOS = { estudo: "prancheta:estudo:" } as const;
+const PREFIXOS = { estudo: "prancheta:estudo:", arquivo: "prancheta:arquivada:" } as const;
 export type Marca = keyof typeof PREFIXOS;
 
 export const marcasNoAparelho = {
   /** Falha quando não dá para ler nada, para ninguém confundir com "nenhuma". */
   async ler(): Promise<Marcas> {
-    return { estudadas: await lerIds("estudo") };
+    const [estudadas, arquivadas] = await Promise.all([lerIds("estudo"), lerIds("arquivo")]);
+    return { estudadas, arquivadas };
   },
 
   /** Diz se guardou. Só falha quando falta espaço, para a tela poder dizer isso. */
@@ -29,6 +30,10 @@ export const marcasNoAparelho = {
     }
   },
 };
+
+/** Todas as que uma tática pode ter, para irem embora com ela. */
+export const chavesDasMarcas = (idDaTatica: string): string[] =>
+  Object.values(PREFIXOS).map((prefixo) => prefixo + idDaTatica);
 
 async function lerIds(marca: Marca): Promise<ReadonlySet<string>> {
   const prefixo = PREFIXOS[marca];

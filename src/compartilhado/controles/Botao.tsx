@@ -10,7 +10,7 @@ type Props = {
   aoTocar: () => void;
   /**
    * Uma ação principal por tela. "perigo" é a que perde trabalho; "texto", a que menos pesa; "feito",
-   * a que já valeu.
+   * a que já valeu; "definitivo", a que não se desfaz.
    */
   tipo?: keyof typeof COR_DO_TEXTO;
   /** À esquerda do nome. */
@@ -32,6 +32,7 @@ const COR_DO_TEXTO = {
   perigo: cores.erro,
   texto: cores.azul,
   feito: cores.ok,
+  definitivo: cores.cartao,
 } as const;
 
 export function Botao(props: Props) {
@@ -125,6 +126,7 @@ const estilos = StyleSheet.create({
   perigo: { backgroundColor: "transparent" },
   texto: { minHeight: alturas.toque, backgroundColor: "transparent" },
   feito: { backgroundColor: cores.okFundo },
+  definitivo: { backgroundColor: cores.erro },
   quadrado: { width: alturas.botao, height: alturas.botao, paddingHorizontal: 0 },
   pressionado: { opacity: 0.8 },
 });

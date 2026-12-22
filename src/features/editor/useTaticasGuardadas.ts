@@ -24,6 +24,8 @@ export function useTaticasGuardadas(opcoes?: Parameters<typeof useLeitura>[1]) {
     /** Diz se guardou. */
     marcar: async (marca: Marca, idDaTatica: string, ligar: boolean) =>
       relerSe(await marcasNoAparelho.marcar(marca, idDaTatica, ligar)),
+    // Não relê: a tela que mostra a tática ainda está aberta, e diria que ela sumiu.
+    apagar: taticasNoAparelho.apagar,
     tentarDeNovo: reler,
   };
 }

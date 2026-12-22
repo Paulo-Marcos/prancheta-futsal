@@ -17,7 +17,9 @@ acesso para todos e sem desculpa.
 - Quadra com atletas, marcadores opcionais, bola e passos, no ataque, na defesa ou inteira.
 - Nome, tipo, sistema e texto. Variantes, cada uma dizendo **quando usar**.
 - Links de vídeo e áudio gravado no app.
-- Busca e filtro por situação ("Falta estudar", "Já estudei") ou por tipo, um de cada vez. Tática se arquiva, não se apaga: o treino antigo continua apontando para ela.
+- Busca e filtro por situação ("Falta estudar", "Já estudei") ou por tipo, um de cada vez.
+- Tática se arquiva: sai da lista e da escolha para o roteiro, e continua abrindo pelos treinos. Só se apaga a que
+  nenhum treino usa, nem cancelado.
 - Catálogo de movimentos prontos para copiar e ajustar.
 - Compartilhar por link, sem conta: quem abre vê a tática e pode guardar uma cópia. O que a pessoa já tem nunca muda por causa de um link.
 

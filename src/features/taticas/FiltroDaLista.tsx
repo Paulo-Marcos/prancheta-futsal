@@ -10,6 +10,8 @@ import { nomearMostrar } from "./nomearMostrar";
 
 type Props = {
   tipos: readonly string[];
+  /** Sem nenhuma arquivada, não há o que escolher. */
+  temArquivadas: boolean;
   escolhido: Mostrar;
   aoEscolher: (mostrar: Mostrar) => void;
   /** Quantas táticas a escolha mostraria. */
@@ -19,9 +21,14 @@ type Props = {
 const SITUACOES: readonly Situacao[] = ["todas", "falta estudar", "estudadas"];
 
 /** O botão ao lado da busca e o painel "Mostrar". Com filtro ligado, o botão muda de cor e diz qual é. */
-export function FiltroDaLista({ tipos, escolhido, aoEscolher, contar }: Props) {
+export function FiltroDaLista(props: Props) {
+  const { tipos, temArquivadas, escolhido, aoEscolher, contar } = props;
   const painel = usePainelLateral();
-  const valores: readonly Mostrar[] = [...SITUACOES, ...tipos.map(mostrarTipo)];
+  const valores: readonly Mostrar[] = [
+    ...SITUACOES,
+    ...tipos.map(mostrarTipo),
+    ...(temArquivadas ? (["arquivadas"] as const) : []),
+  ];
   const opcao = useOpcoesPorTeclado({ valores, escolhido, aoEscolher });
   const ligado = escolhido !== "todas";
 
@@ -58,6 +65,7 @@ export function FiltroDaLista({ tipos, escolhido, aoEscolher, contar }: Props) {
               <View style={estilos.linhas}>{tipos.map(mostrarTipo).map(linha)}</View>
             </View>
           )}
+          {temArquivadas && <View style={estilos.arquivadas}>{linha("arquivadas")}</View>}
         </View>
       </PainelLateral>
     </>
@@ -124,6 +132,12 @@ const estilos = StyleSheet.create({
   escolhas: { flexGrow: 1, gap: 16 },
   tipos: { gap: 8 },
   linhas: { gap: 4 },
+  arquivadas: {
+    marginTop: "auto",
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: cores.linha,
+  },
   linha: {
     minHeight: 48,
     paddingHorizontal: 14,

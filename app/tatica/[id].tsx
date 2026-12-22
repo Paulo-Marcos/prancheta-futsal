@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, type Href } from "expo-router";
 import Head from "expo-router/head";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { TaticaPropria } from "@/features/editor/TaticaPropria";
@@ -8,6 +8,7 @@ import { TATICAS_DE_EXEMPLO } from "@/features/exemplo/taticas";
 import type { Origem } from "@/features/taticas/enderecarTatica";
 import { TelaDaTatica } from "@/features/taticas/TelaDaTatica";
 import { TelaNaoEncontrada } from "@/features/taticas/TelaNaoEncontrada";
+import { conferirUso } from "@/infraestrutura/aparelho/treinos";
 
 export function generateStaticParams() {
   return TATICAS_DE_EXEMPLO.map(({ id }) => ({ id }));
@@ -53,12 +54,13 @@ type PaginaProps = {
   tatica: Tatica;
   editavel: boolean;
   origem: Origem;
-  guardadas: Pick<ReturnType<typeof useTaticasGuardadas>, "marcas" | "marcar">;
+  guardadas: Pick<ReturnType<typeof useTaticasGuardadas>, "marcas" | "marcar" | "apagar">;
 };
 
 function Pagina({ tatica, editavel, origem, guardadas }: PaginaProps) {
-  const { marcas, marcar } = guardadas;
+  const { marcas, marcar, apagar } = guardadas;
   const { variante, treino } = origem;
+  const deTreino: Href | undefined = treino ? `/treinos/${treino}` : undefined;
   return (
     <>
       <Head>
@@ -76,7 +78,14 @@ function Pagina({ tatica, editavel, origem, guardadas }: PaginaProps) {
           marcado: marcas.estudadas.has(tatica.id),
           aoMarcar: (marcado) => marcar("estudo", tatica.id, marcado),
         }}
-        volta={treino ? { para: `/treinos/${treino}`, nome: "Voltar para o treino" } : undefined}
+        arquivo={{
+          arquivada: marcas.arquivadas.has(tatica.id),
+          aoArquivar: (arquivada) => marcar("arquivo", tatica.id, arquivada),
+          aoConferirUso: () => conferirUso(tatica.id),
+          aoApagar: () => apagar(tatica.id),
+          aoConcluir: () => router.dismissTo(deTreino ?? "/"),
+        }}
+        volta={deTreino ? { para: deTreino, nome: "Voltar para o treino" } : undefined}
       />
     </>
   );

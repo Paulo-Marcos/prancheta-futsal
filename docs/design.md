@@ -122,6 +122,24 @@ link só tem a marca depois de guardada.
 | Resultado     | CurtoResultado, ResultadoEstudada                                           |
 | Lista, filtro | CurtoLista, CurtoFiltro, ListaFalta, ListaEstudouTudo, ListaNenhumaEstudada |
 
+## Arquivar e apagar
+
+"Arquivar" em Opções abre uma folha por cima do painel. A arquivada some da lista, da busca, das contagens e da
+escolha para o roteiro; continua abrindo pelos treinos, pelo endereço e em "Arquivadas", no pé do painel "Mostrar",
+que só existe quando há alguma. Nela, Opções avisa e troca "Arquivar" por "Desarquivar".
+
+- **"Apagar para sempre"** só aparece na folha da tática da pessoa que nenhum treino usa. Pergunta outra vez e
+  confere os treinos de novo na hora: se um passou a usá-la, volta à primeira folha e diz por quê.
+- **Voltar** fecha uma pergunta por vez, depois o painel.
+- **Depois de arquivar ou apagar**, a tela espera 0,4 s antes de ir para Táticas, ou para o treino de onde a pessoa
+  veio: o segundo de um toque duplo ainda cai na folha, que não ouve.
+
+| Tela   | Desenho                               |
+| ------ | ------------------------------------- |
+| Folhas | Arquivar, ArquivarUsada, ApagarTatica |
+| Opções | OpcoesArquivada                       |
+| Lista  | CurtoFiltro, ListaArquivadas          |
+
 ## Editor
 
 A peça escolhida tem anel branco tracejado; amarelo continua sendo só "você", e no editor ninguém é você. A

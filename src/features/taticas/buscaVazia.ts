@@ -13,8 +13,20 @@ type Mensagem = {
 const TODAS: Procura = { busca: "", mostrar: "todas" };
 
 /** O que dizer quando nada aparece, e a procura mais larga que se oferece no lugar. */
-export function explicarBuscaVazia({ busca, mostrar }: Procura): Mensagem {
+export function explicarBuscaVazia(
+  { busca, mostrar }: Procura,
+  todasArquivadas: boolean,
+): Mensagem {
   const palavra = busca.trim() && ` com “${busca.trim()}”`;
+  if (todasArquivadas && mostrar !== "arquivadas") {
+    return {
+      icone: "arquivar",
+      titulo: "Todas estão arquivadas",
+      texto: "Para trazer uma de volta, abra a tática e toque em Desarquivar, nas Opções.",
+      saida: "Mostrar arquivadas",
+      procura: { busca: "", mostrar: "arquivadas" },
+    };
+  }
   if (mostrar === "todas") {
     return {
       icone: "busca",

@@ -18,6 +18,17 @@ it("guarda uma chave por tática, e a chave existir é a marca", async () => {
   expect(await estudadas()).toEqual(["minha"]);
 });
 
+it("arquivar e já estudei são marcas separadas da mesma tática", async () => {
+  await marcasNoAparelho.marcar("estudo", "minha", true);
+  await marcasNoAparelho.marcar("arquivo", "minha", true);
+  expect((await AsyncStorage.getAllKeys()).toSorted()).toEqual([
+    "prancheta:arquivada:minha",
+    "prancheta:estudo:minha",
+  ]);
+  await marcasNoAparelho.marcar("estudo", "minha", false);
+  expect([...(await marcasNoAparelho.ler()).arquivadas]).toEqual(["minha"]);
+});
+
 it("uma marca com qualquer valor vale, porque só a chave conta", async () => {
   await AsyncStorage.setItem("prancheta:estudo:diagonal", "");
   expect(await estudadas()).toEqual(["diagonal"]);

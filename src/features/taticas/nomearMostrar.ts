@@ -4,6 +4,7 @@ const NOME: Record<Situacao, string> = {
   todas: "Todas",
   "falta estudar": "Falta estudar",
   estudadas: "Já estudei",
+  arquivadas: "Arquivadas",
 };
 
 /** Como a escolha aparece no painel e na etiqueta. */

@@ -12,6 +12,7 @@ import {
   procurarNaLista,
   SEM_MARCAS,
   tipoMostrado,
+  tirarArquivadas,
   type Marcas,
   type Procura,
 } from "@/dominio/tatica/lista";
@@ -37,12 +38,16 @@ export function TelaDeTaticas({ taticas, marcas = SEM_MARCAS, convite }: Props) 
   // Tirar a etiqueta põe um cartão debaixo do dedo, e o segundo de um toque duplo o abriria.
   const { surda, ensurdecer } = useSurdez();
   const { busca, mostrar } = procura;
+  const naLista = tirarArquivadas(taticas, marcas.arquivadas);
+  const temArquivadas = naLista.length < taticas.length;
+  // A última voltou para a lista: não há mais o que mostrar em Arquivadas.
+  if (mostrar === "arquivadas" && !temArquivadas) setProcura({ ...procura, mostrar: "todas" });
   const achadas = procurarNaLista(taticas, marcas, procura);
-  const vazia = achadas.length === 0 ? explicarBuscaVazia(procura) : null;
+  const vazia = achadas.length === 0 ? explicarBuscaVazia(procura, naLista.length === 0) : null;
   const escolhido = tipoMostrado(mostrar);
   // O escolhido fica, mesmo que a última tática dele tenha mudado de tipo no editor.
   const tipos = ordenarTipos([
-    ...taticas.map(({ tipo }) => tipo),
+    ...naLista.map(({ tipo }) => tipo),
     ...(escolhido ? [escolhido] : []),
   ]);
   const procurando = busca !== "" || mostrar !== "todas";
@@ -81,6 +86,7 @@ export function TelaDeTaticas({ taticas, marcas = SEM_MARCAS, convite }: Props) 
             </View>
             <FiltroDaLista
               tipos={tipos}
+              temArquivadas={temArquivadas}
               escolhido={mostrar}
               aoEscolher={(nova) => setProcura({ ...procura, mostrar: nova })}
               contar={(outra) =>

@@ -25,6 +25,11 @@ const taticas = [
 ];
 const marcar = (...estudadas: string[]): Marcas => ({
   estudadas: new Set(estudadas),
+  arquivadas: new Set(),
+});
+const arquivar = (...arquivadas: string[]): Marcas => ({
+  estudadas: new Set(["oito"]),
+  arquivadas: new Set(arquivadas),
 });
 
 const pessoa = userEvent.setup();
@@ -141,6 +146,45 @@ it("com uma palavra que não aparece ali, oferece procurar em todas", async () =
   expect(screen.getByText("Nada em Já estudei com “canto”")).toBeOnTheScreen();
   await tocar("Procurar em todas");
   expect(naLista()).toEqual(["Canto"]);
+});
+
+describe("com táticas arquivadas", () => {
+  it("elas somem da lista, da busca, dos tipos e das contagens, e o painel ganha Arquivadas", async () => {
+    await abrirLista(arquivar("oito", "paralela"));
+    expect(naLista()).toEqual(["Canto"]);
+    await tocar("Filtrar");
+    await esperarOPainelOuvir();
+    expect(opcoes()).toEqual([
+      "Todas, 1 tática",
+      "Falta estudar, 1 tática",
+      "Já estudei, 0 táticas",
+      "Rotação, 1 tática",
+      "Arquivadas, 2 táticas",
+    ]);
+    await pessoa.press(screen.getByRole("radio", { name: /^Arquivadas/ }));
+    await tocar("Fechar");
+    await passar();
+    expect(naLista()).toEqual(["Paralela", "Oito por trás"]);
+    await tocar("Mostrando Arquivadas. Mostrar todas");
+    await pessoa.type(screen.getByLabelText("Buscar tática"), "oito");
+    expect(screen.getByText("Nada com “oito”")).toBeOnTheScreen();
+  });
+
+  it("desarquivada a última, volta a mostrar todas", async () => {
+    await abrirLista(arquivar("oito"));
+    await mostrar(/^Arquivadas/);
+    expect(naLista()).toEqual(["Oito por trás"]);
+    await screen.rerender(<TelaDeTaticas taticas={taticas} marcas={arquivar()} />);
+    expect(naLista()).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: /^Mostrando/ })).toBeNull();
+  });
+
+  it("com todas arquivadas, leva a elas", async () => {
+    await abrirLista(arquivar("oito", "paralela", "canto"));
+    expect(screen.getByText("Todas estão arquivadas")).toBeOnTheScreen();
+    await tocar("Mostrar arquivadas");
+    expect(naLista()).toHaveLength(3);
+  });
 });
 
 it("nem o convite, que volta para o alto da lista, ouve o toque duplo na etiqueta", async () => {

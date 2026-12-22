@@ -35,6 +35,8 @@ type Props = {
   comFoco?: boolean;
   /** Ausente na que chegou por link e ainda não é da pessoa. */
   estudo?: PropsDasOpcoes["estudo"];
+  /** Como `estudo`. */
+  arquivo?: PropsDasOpcoes["arquivo"];
   /** Presente nela. */
   guardar?: PropsDasOpcoes["guardar"];
 };
@@ -44,7 +46,16 @@ type Props = {
  * posição valem para os dois modos: treina-se o que se acabou de ver.
  */
 export function TelaDaTatica(props: Props) {
-  const { tatica, editavel = false, varianteInicial, volta, origem, estudo, guardar } = props;
+  const {
+    tatica,
+    editavel = false,
+    varianteInicial,
+    volta,
+    origem,
+    estudo,
+    arquivo,
+    guardar,
+  } = props;
   const margens = useSafeAreaInsets();
   const [entrada, setEntrada] = useState<Entrada>({
     modo: "aprender",
@@ -82,6 +93,7 @@ export function TelaDaTatica(props: Props) {
     editavel,
     origem: ida,
     estudo,
+    arquivo,
     guardar,
     medida: quadra,
     folga,

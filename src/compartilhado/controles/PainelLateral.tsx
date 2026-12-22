@@ -33,10 +33,12 @@ type Props = {
   espaco?: number;
   /** O que cabe fica parado; o que não cabe rola aqui dentro. */
   children: ReactNode;
+  /** Uma folha aberta daqui. Fica na mesma janela: o iPhone não abre duas soltas. */
+  porCima?: ReactNode;
 };
 
 /** Escolhas que entram pela direita, por cima da tela. */
-export function PainelLateral({ titulo, painel, espaco = 16, children }: Props) {
+export function PainelLateral({ titulo, painel, espaco = 16, children, porCima }: Props) {
   const margens = useSafeAreaInsets();
   const baixa = useWindowDimensions().height - margens.top - margens.bottom < TELA_BAIXA;
   const entre = baixa ? 10 : espaco;
@@ -75,6 +77,7 @@ export function PainelLateral({ titulo, painel, espaco = 16, children }: Props) 
           </ScrollView>
         </Animated.View>
       </View>
+      {porCima}
     </Cobertura>
   );
 }

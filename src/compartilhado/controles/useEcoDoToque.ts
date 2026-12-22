@@ -3,6 +3,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 /** Dois toques mais próximos do que isto são um só, dado com o dedo tremido. */
 export const ECO_EM_MS = 400;
 
+/** Para quem sai da tela: até lá, o segundo toque ainda cai nesta, que sabe não ouvir. */
+export const esperarOEco = () => new Promise<void>((passou) => setTimeout(passou, ECO_EM_MS));
+
 /**
  * Quando o painel muda, os botões novos nascem onde estavam os antigos. Sem isto, o segundo toque
  * de um toque duplo aciona um botão que a pessoa nem viu. `acabouDeMudar` marca a hora em que vira
