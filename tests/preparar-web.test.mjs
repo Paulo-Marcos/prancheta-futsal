@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import {
+  acharForaDaLista,
   acharQuebrados,
   acharQuebradosNoManifesto,
   esvaziarCasca,
+  listarArquivos,
+  marcarVersao,
 } from "../scripts/preparar-web.mjs";
 
 const arquivos = new Set(["/index.html", "/instalar.html", "/icones/a.png"]);
@@ -59,4 +66,69 @@ test("a casca de rota sem arquivo não mostra conteúdo e mantém fontes e scrip
 
 test("avisa quando a página exportada muda de formato", () => {
   assert.throws(() => esvaziarCasca("<body><main>outra</main></body>"), /mudou de formato/);
+});
+
+const CODIGO = "_expo/static/js";
+
+/** Uma exportação pequena, com o que o Expo põe na pasta e o que não vai para a lista. */
+function exportar(t, mudancas = {}) {
+  const dist = mkdtempSync(join(tmpdir(), "prancheta-dist-"));
+  t.after(() => rmSync(dist, { recursive: true }));
+  const arquivos = {
+    "index.html": `<script src="/app/${CODIGO}/web/entrada-1.js"></script>`,
+    "404.html": "casca",
+    "+not-found.html": "modelo da casca",
+    "tatica/[id].html": "não é servida",
+    "tatica/diagonal.html": "diagonal",
+    "assets/fonte.ttf": "fonte",
+    "sw.js": "código",
+    "_expo/.routes.json": "[]",
+    [`${CODIGO}/web/entrada-1.js`]: `carregar("/app/${CODIGO}/web/[id]-2.js")`,
+    [`${CODIGO}/web/[id]-2.js`]: "tela",
+    ...mudancas,
+  };
+  for (const [nome, conteudo] of Object.entries(arquivos)) {
+    mkdirSync(dirname(join(dist, nome)), { recursive: true });
+    writeFileSync(join(dist, nome), conteudo);
+  }
+  return dist;
+}
+
+test("o endereço do código leva a versão, na pasta e em quem o cita", (t) => {
+  const dist = exportar(t);
+  const versao = marcarVersao(dist);
+  assert.match(versao, /^[0-9a-f]{12}$/);
+  const ler = (nome) => readFileSync(join(dist, nome), "utf8");
+  assert.equal(ler("index.html"), `<script src="/app/${CODIGO}/${versao}/entrada-1.js"></script>`);
+  assert.equal(
+    ler(`${CODIGO}/${versao}/entrada-1.js`),
+    `carregar("/app/${CODIGO}/${versao}/[id]-2.js")`,
+  );
+  assert.equal(existsSync(join(dist, CODIGO, "web")), false);
+});
+
+test("a versão muda com qualquer arquivo do app, e só com eles", (t) => {
+  const base = marcarVersao(exportar(t));
+  assert.equal(marcarVersao(exportar(t)), base);
+  assert.equal(marcarVersao(exportar(t, { "sw.js": "outro" })), base);
+  assert.notEqual(marcarVersao(exportar(t, { "assets/fonte.ttf": "outra" })), base);
+});
+
+test("a lista tem todo arquivo servido, com a soma dele, e nenhum outro", (t) => {
+  const arquivos = listarArquivos(exportar(t));
+  assert.deepEqual(Object.keys(arquivos).sort(), [
+    "404.html",
+    `${CODIGO}/web/[id]-2.js`,
+    `${CODIGO}/web/entrada-1.js`,
+    "assets/fonte.ttf",
+    "index.html",
+    "tatica/diagonal.html",
+  ]);
+  assert.equal(arquivos["assets/fonte.ttf"], createHash("sha256").update("fonte").digest("base64"));
+});
+
+test("reprova arquivo citado que não abriria sem internet", () => {
+  const lista = { "a.js": "1", "b@2x.png": "2" };
+  const texto = `"/app/a.js" url("/app/b@2x.png") '/app/some.js' "/outro/c.js" "/app/criar"`;
+  assert.deepEqual(acharForaDaLista(texto, "/app", lista), ["/app/some.js"]);
 });
