@@ -48,6 +48,26 @@ A quadra encolhe para os botões principais caberem sem rolar, e o marinho preen
 a menor entre largura × proporção e o que sobra da janela depois do topo, das abas e do painel essencial, com
 piso de 260 px. A conta mora em `src/compartilhado/quadra/enquadramento.ts`.
 
+## Editor
+
+A peça escolhida tem anel branco tracejado; amarelo continua sendo só "você", e no editor ninguém é você. A
+alça da curva é o círculo branco com um mais. Durante o arrasto só a peça se move, por transform: as setas
+se redesenham quando ela é solta.
+
+| Tela               | Endereço                            | Desenho                                                |
+| ------------------ | ----------------------------------- | ------------------------------------------------------ |
+| Criar tática       | `/criar`                            | EditorNova, EditorEscolherTipo, EditorTipo             |
+| Copiar tática      | `/criar/copiar`                     | EditorCopiar                                           |
+| Quadra de uma nova | `/criar/quadra`                     | EditorInicio, Editor, EditorBola, EditorPasso e folhas |
+| Editar e detalhes  | `/tatica/<id>/editar`, `…/detalhes` | EditorVariante, EditorSair, EditorDetalhes             |
+| Opções da tática   | no topo de `/tatica/<id>`           | TaticaOpcoes; só na tática criada pela pessoa          |
+
+Pelo teclado, as setas movem a peça em foco meio metro, Enter escolhe ou confirma e Esc cancela. A mira de
+"Quem recebe?" é a de Treinar, em branco.
+
+Os tipos de referência ficam em `src/dominio/tatica/tipos.ts`, em grupos. A lista é aberta: a pessoa cria os
+que faltarem, e o filtro da lista mostra só os tipos que têm tática.
+
 ## Capturas
 
 ![Quadra, peças e bola](design/quadra-e-pecas.png)
@@ -66,5 +86,11 @@ O que já virou código, capturado da versão web, ao lado do desenho.
 ![Treinar: desenho e app](design/app/comparacao-treinar.webp)
 ![Avisos: desenho e app](design/app/comparacao-avisos.webp)
 ![Celular pequeno: desenho e app](design/app/comparacao-celular-pequeno.webp)
+![Criar e escolher o tipo: desenho e app](design/app/comparacao-editor-criar.webp)
+![Novo tipo e copiar: desenho e app](design/app/comparacao-editor-tipo-e-copia.webp)
+![Editor na quadra: desenho e app](design/app/comparacao-editor-quadra.webp)
+![Folhas do editor: desenho e app](design/app/comparacao-editor-folhas.webp)
+![Opções, detalhes e lista: desenho e app](design/app/comparacao-editor-tatica.webp)
+![Editor em 360 × 640](design/app/editor-pequeno.webp)
 
 As demais estão em [design/app](design/app/).
