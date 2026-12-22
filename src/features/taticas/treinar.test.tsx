@@ -284,7 +284,8 @@ describe("Treinar", () => {
     await seguir("Ver resultado");
     await tocar("Treinar de novo");
     await medirQuadra();
-    await respirar();
+    // As peças voltam dois passos, e a quadra espera por elas.
+    await verAnimacao();
     await responder(9, 10);
     expect(quadra(`${quemSou} Seu toque e o ponto combinado.`)).toBeOnTheScreen();
   });
@@ -468,6 +469,47 @@ describe("Treinar", () => {
     expect(altura() + cartao).toBe(pergunta + barras);
     // Muitos passos correm de lado, numa linha só.
     expect(screen.getByTestId("passos-respondidos").props.horizontal).toBe(true);
+  });
+
+  describe("a quadra só aceita toque quando as peças acabam de chegar", () => {
+    const semResposta = () => expect(screen.getByText("Para onde você vai?")).toBeOnTheScreen();
+    /** Passou do eco do toque, e a volta ainda não terminou. */
+    async function tocarNoMeioEDepois() {
+      await esperar(DURACAO_DO_DESLIZE - 40);
+      await tocarNaQuadra(4, 10);
+      semResposta();
+      await verAnimacao();
+      await tocarNaQuadra(4, 10);
+      expect(screen.queryByText("Para onde você vai?")).toBeNull();
+    }
+
+    it("depois de Continuar", async () => {
+      await abrirTreino();
+      await responder(4, 10);
+      await tocar("Continuar");
+      await tocarNoMeioEDepois();
+    });
+
+    it("depois de Treinar de novo", async () => {
+      await abrirTreino();
+      for (const nome of ["Continuar", "Ver resultado"]) {
+        await responder(4, 10);
+        await seguir(nome);
+      }
+      await verAnimacao();
+      await tocar("Treinar de novo");
+      await tocarNoMeioEDepois();
+    });
+
+    it("depois de trocar de posição", async () => {
+      await abrirTreino();
+      await responder(4, 10);
+      await seguir();
+      await verAnimacao();
+      await abrirOpcoes();
+      await apertar(opcao("Pivô"));
+      await tocarNoMeioEDepois();
+    });
   });
 
   it("não conta como resposta quando o dedo arrasta", async () => {

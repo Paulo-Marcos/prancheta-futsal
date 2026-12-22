@@ -59,6 +59,11 @@ export function Treinar({ comFoco, aoRever, ...opcoes }: Props) {
     marcarMudanca();
   }
 
+  /** Enquanto as peças ainda chegam, o ponto tocado valeria para um lugar que está mudando. */
+  function responderNaQuadra(toque: Ponto) {
+    if (tempo.get() === feitos) responder(toque);
+  }
+
   function continuar() {
     if (ehEco()) return;
     setTentativa(null);
@@ -111,7 +116,7 @@ export function Treinar({ comFoco, aoRever, ...opcoes }: Props) {
           tentativa || acabou || !lugar
             ? undefined
             : {
-                aoTocar: responder,
+                aoTocar: responderNaQuadra,
                 inicioDaMira: lugar,
                 aoMirar: setMirando,
                 comFoco: peloTeclado,
