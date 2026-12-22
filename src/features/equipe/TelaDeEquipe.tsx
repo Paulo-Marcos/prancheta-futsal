@@ -14,6 +14,7 @@ import { Etapa } from "./Etapa";
 import { FolhaDaConta } from "./FolhaDaConta";
 import { FolhaDaPessoa } from "./FolhaDaPessoa";
 import { FolhaDeConvidar } from "./FolhaDeConvidar";
+import { FolhaDeExcluir } from "./FolhaDeExcluir";
 import { fraseDaAbertura } from "./frases";
 import { criarLeitura, equipesNoBanco } from "./lerMinhaEquipe";
 import { Membros } from "./Membros";
@@ -63,7 +64,7 @@ export function TelaDeEquipe() {
   return <Dentro {...leitura} reler={reler} aoExcluir={() => setExcluiu(true)} />;
 }
 
-type Folha = "convidar" | "conta" | "criar" | "renomear" | { pessoaId: string };
+type Folha = "convidar" | "conta" | "criar" | "renomear" | "excluir" | { pessoaId: string };
 
 type Props = {
   conta: Conta;
@@ -76,15 +77,30 @@ type Props = {
 /** Quem entrou: a equipe aberta, ou criar a primeira. */
 function Dentro({ conta, equipes, escolhida, reler, aoExcluir }: Props) {
   const [tocada, setTocada] = useState(escolhida);
-  const [folha, setFolha] = useState<Folha | null>(null);
+  const [aberta, setAberta] = useState<{ folha: Folha; equipeId?: string } | null>(null);
+  /** Quem é dono veio à lista para passar a posse. */
+  const [passando, setPassando] = useState(false);
   const nome = useEnvio(reler);
   const equipe = equipes.find(({ id }) => id === tocada) ?? equipes[0] ?? null;
-  const fechar = () => setFolha(null);
+  // A equipe que saiu de baixo da folha leva a folha junto: "Excluir" não pode passar a valer para outra.
+  const folha = aberta && aberta.equipeId === equipe?.id ? aberta.folha : null;
+  const fechar = () => setAberta(null);
+
+  function abrir(nova: Folha) {
+    setAberta({ folha: nova, equipeId: equipe?.id });
+    if (typeof nova === "string") setPassando(false);
+  }
 
   function escolher(id: string) {
+    setPassando(false);
     setTocada(id);
     // Se o aparelho não guardar, a próxima abertura mostra a primeira equipe: não há o que avisar.
     void guardarEscolhida(id);
+  }
+  function escolherQuemFica(equipeId: string) {
+    escolher(equipeId);
+    setPassando(true);
+    fechar();
   }
   const criar = (novo: string) =>
     void nome.enviar(
@@ -98,7 +114,7 @@ function Dentro({ conta, equipes, escolhida, reler, aoExcluir }: Props) {
   const suaConta = (
     <Botao
       tipo="secundario"
-      aoTocar={() => setFolha("conta")}
+      aoTocar={() => abrir("conta")}
       style={equipe ? estilos.acao : estilos.noTopo}
     >
       Sua conta
@@ -117,10 +133,9 @@ function Dentro({ conta, equipes, escolhida, reler, aoExcluir }: Props) {
             equipes={equipes}
             aberta={equipe}
             aoEscolher={escolher}
-            aoCriar={() => setFolha("criar")}
-            aoRenomear={
-              pode(equipe.meuPapel, "gerirMembros") ? () => setFolha("renomear") : undefined
-            }
+            aoCriar={() => abrir("criar")}
+            aoRenomear={pode(equipe.meuPapel, "gerirMembros") ? () => abrir("renomear") : undefined}
+            aoExcluir={pode(equipe.meuPapel, "excluirEquipe") ? () => abrir("excluir") : undefined}
           />
         ) : (
           suaConta
@@ -131,7 +146,7 @@ function Dentro({ conta, equipes, escolhida, reler, aoExcluir }: Props) {
         <View style={estilos.corpo}>
           <View style={estilos.acoes}>
             {pode(equipe.meuPapel, "convidarAtleta") && (
-              <Botao icone="elo" aoTocar={() => setFolha("convidar")} style={estilos.acao}>
+              <Botao icone="elo" aoTocar={() => abrir("convidar")} style={estilos.acao}>
                 Convidar
               </Botao>
             )}
@@ -141,7 +156,12 @@ function Dentro({ conta, equipes, escolhida, reler, aoExcluir }: Props) {
             key={equipe.id}
             equipe={equipe}
             eu={conta.pessoaId}
-            aoAbrir={(pessoaId) => setFolha({ pessoaId })}
+            dica={
+              passando && equipe.meuPapel === "dono"
+                ? "Toque em quem vai ficar no seu lugar e depois em Passar a posse."
+                : undefined
+            }
+            aoAbrir={(pessoaId) => abrir({ pessoaId })}
           />
         </View>
       ) : (
@@ -156,6 +176,16 @@ function Dentro({ conta, equipes, escolhida, reler, aoExcluir }: Props) {
           equipe={equipe}
           reler={reler}
           aoExcluir={aoExcluir}
+          aoEscolherQuemFica={escolherQuemFica}
+          aoFechar={fechar}
+        />
+      )}
+      {folha === "excluir" && equipe && (
+        // Alguém entrou ou saiu com a folha aberta: conta de novo e pergunta de novo.
+        <FolhaDeExcluir
+          key={equipe.membros.length}
+          equipe={equipe}
+          reler={reler}
           aoFechar={fechar}
         />
       )}

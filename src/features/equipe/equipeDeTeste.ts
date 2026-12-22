@@ -8,6 +8,9 @@ export const banco = {
   ler: jest.fn(),
   criar: jest.fn(),
   renomear: jest.fn(),
+  contarOQueTem: jest.fn(),
+  excluir: jest.fn(),
+  excluirSozinho: jest.fn(),
   definirPosicao: jest.fn(),
   mudarPapel: jest.fn(),
   passarPosse: jest.fn(),
@@ -67,6 +70,7 @@ export function entrarCom(...equipes: Equipe[]) {
   }
   banco.ler.mockResolvedValue(valor(equipes));
   banco.contarConvites.mockResolvedValue(valor(0));
+  banco.contarOQueTem.mockResolvedValue(valor({ taticas: 12, treinos: 8, pessoas: 3 }));
   conta.lerConta.mockReset().mockResolvedValue(valor(EU));
   conta.concluirEntrada.mockReset().mockResolvedValue(null);
   conta.entrarComGoogle.mockReset().mockResolvedValue(null);

@@ -18,6 +18,7 @@ import { Etapa } from "./Etapa";
 import { FRASES } from "./frases";
 import { equipesNoBanco } from "./lerMinhaEquipe";
 import { Pergunta } from "./Pergunta";
+import { QuemFica } from "./QuemFica";
 import { useEnvio } from "./useEnvio";
 
 type Props = {
@@ -27,50 +28,71 @@ type Props = {
   equipe: Equipe | null;
   reler: () => Promise<unknown>;
   aoExcluir: () => void;
+  /** Leva à lista da equipe, para passar a posse. */
+  aoEscolherQuemFica: (equipeId: string) => void;
   aoFechar: () => void;
 };
 
 /** Quem entrou e as três saídas: deste celular, da equipe e do app de vez. */
 export function FolhaDaConta(props: Props) {
-  const { conta, equipes, equipe, reler, aoExcluir, aoFechar } = props;
+  const { conta, equipes, equipe, reler, aoExcluir, aoEscolherQuemFica, aoFechar } = props;
   const [saida, setSaida] = useState<"da equipe" | "excluir" | null>(null);
   const envio = useEnvio(reler);
   const voltar = () => setSaida(null);
 
   if (saida === "da equipe" && equipe) {
     const impede = impedimentoDeSair(equipe);
-    return (
-      <Gaveta titulo={`Sair de ${equipe.nome}?`} comFechar aoFechar={aoFechar}>
-        <Etapa key="da equipe">
-          {impede ? (
-            <Impedida
-              texto={
-                impede === "sozinho"
-                  ? "Só tem você nesta equipe, e toda equipe precisa de um Técnico. Convide alguém, passe a posse e depois saia."
-                  : FRASES.transfira_a_posse.texto
-              }
-              aoEntender={aoFechar}
-            />
-          ) : (
+    if (impede === "passe a posse") {
+      return (
+        <QuemFica
+          texto="Passe a posse para alguém e depois saia."
+          aoEscolher={() => aoEscolherQuemFica(equipe.id)}
+          aoFechar={aoFechar}
+        />
+      );
+    }
+    if (impede === "sozinho") {
+      return (
+        <Gaveta titulo="Só tem você na equipe" comFechar aoFechar={aoFechar}>
+          <Etapa key="sozinho">
             <Pergunta
               textos={[
-                "Você deixa de ver as táticas e os treinos desta equipe. Para voltar, só com um convite.",
-                ...(pode(equipe.meuPapel, "convidarAtleta")
-                  ? ["Os links de convite que você criou deixam de valer."]
-                  : []),
+                "Para sair, a equipe precisa ser excluída, com as táticas e os treinos que estão nela. O que é só seu continua neste celular.",
               ]}
               falha={envio.falha}
               confirmar={{
-                nome: envio.enviando ? "Saindo…" : "Sair da equipe",
+                nome: envio.enviando ? "Excluindo…" : "Excluir equipe",
+                tipo: "definitivo",
                 aoTocar: () =>
-                  void envio.enviar(
-                    () => equipesNoBanco.remover(equipe.id, conta.pessoaId),
-                    aoFechar,
-                  ),
+                  void envio.enviar(() => equipesNoBanco.excluirSozinho(equipe.id), aoFechar),
               }}
               aoVoltar={voltar}
             />
-          )}
+          </Etapa>
+        </Gaveta>
+      );
+    }
+    return (
+      <Gaveta titulo={`Sair de ${equipe.nome}?`} comFechar aoFechar={aoFechar}>
+        <Etapa key="da equipe">
+          <Pergunta
+            textos={[
+              "Você deixa de ver as táticas e os treinos desta equipe. Para voltar, só com um convite.",
+              ...(pode(equipe.meuPapel, "convidarAtleta")
+                ? ["Os links de convite que você criou deixam de valer."]
+                : []),
+            ]}
+            falha={envio.falha}
+            confirmar={{
+              nome: envio.enviando ? "Saindo…" : "Sair da equipe",
+              aoTocar: () =>
+                void envio.enviar(
+                  () => equipesNoBanco.remover(equipe.id, conta.pessoaId),
+                  aoFechar,
+                ),
+            }}
+            aoVoltar={voltar}
+          />
         </Etapa>
       </Gaveta>
     );
@@ -78,37 +100,42 @@ export function FolhaDaConta(props: Props) {
 
   if (saida === "excluir") {
     const { seguram, vaoJunto } = preverExclusao(equipes);
+    // A que já está aberta primeiro: é uma por vez, e trocar de tela sem precisar confunde.
+    const primeira = seguram.find(({ id }) => id === equipe?.id) ?? seguram[0];
+    if (primeira) {
+      const nomes = enumerar(seguram.map(({ nome }) => nome));
+      return (
+        <QuemFica
+          texto={`Passe a posse de ${nomes} e depois exclua a conta.`}
+          aoEscolher={() => aoEscolherQuemFica(primeira.id)}
+          aoFechar={aoFechar}
+        />
+      );
+    }
     return (
       <Gaveta titulo="Excluir sua conta?" comFechar aoFechar={aoFechar}>
         <Etapa key="excluir">
-          {seguram.length > 0 ? (
-            <Impedida
-              texto={`Antes, passe a posse de ${enumerar(seguram.map(({ nome }) => nome))}. Toda equipe precisa de um Técnico.`}
-              aoEntender={aoFechar}
-            />
-          ) : (
-            <Pergunta
-              textos={[
-                "Seu nome, foto, e-mail e o que você marcou como estudado são apagados. As táticas que você criou ficam com a equipe. Não dá para desfazer.",
-                ...(vaoJunto.length > 0
-                  ? [
-                      `Só tem você em ${enumerar(vaoJunto.map(({ nome }) => nome))}: ${vaoJunto.length > 1 ? "essas equipes também são apagadas" : "essa equipe também é apagada"}, com tudo o que tem nela.`,
-                    ]
-                  : []),
-              ]}
-              falha={envio.falha}
-              confirmar={{
-                nome: envio.enviando ? "Excluindo…" : "Excluir minha conta",
-                tipo: "definitivo",
-                aoTocar: () =>
-                  void envio.enviar(equipesNoBanco.excluirConta, async () => {
-                    aoExcluir();
-                    await sair();
-                  }),
-              }}
-              aoVoltar={voltar}
-            />
-          )}
+          <Pergunta
+            textos={[
+              "Seu nome, foto, e-mail e o que você marcou como estudado são apagados. As táticas que você criou ficam com a equipe. Não dá para desfazer.",
+              ...(vaoJunto.length > 0
+                ? [
+                    `Só tem você em ${enumerar(vaoJunto.map(({ nome }) => nome))}: ${vaoJunto.length > 1 ? "essas equipes também são apagadas, com tudo o que tem nelas" : "essa equipe também é apagada, com tudo o que tem nela"}.`,
+                  ]
+                : []),
+            ]}
+            falha={envio.falha}
+            confirmar={{
+              nome: envio.enviando ? "Excluindo…" : "Excluir minha conta",
+              tipo: "definitivo",
+              aoTocar: () =>
+                void envio.enviar(equipesNoBanco.excluirConta, async () => {
+                  aoExcluir();
+                  await sair();
+                }),
+            }}
+            aoVoltar={voltar}
+          />
         </Etapa>
       </Gaveta>
     );
@@ -156,20 +183,6 @@ export function FolhaDaConta(props: Props) {
         </View>
       </Etapa>
     </Gaveta>
-  );
-}
-
-/** Não dá ainda: diz o que fazer antes. */
-function Impedida({ texto, aoEntender }: { texto: string; aoEntender: () => void }) {
-  return (
-    <>
-      <Texto tamanho={16} style={estilos.explicacao}>
-        {texto}
-      </Texto>
-      <Botao comFoco aoTocar={aoEntender}>
-        Entendi
-      </Botao>
-    </>
   );
 }
 

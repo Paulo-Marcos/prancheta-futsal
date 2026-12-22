@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { Alerta } from "@/compartilhado/controles/Alerta";
 import { Botao } from "@/compartilhado/controles/Botao";
@@ -11,10 +12,12 @@ type Props = {
   falha?: Falha | null;
   confirmar: { nome: string; aoTocar: () => void; tipo?: "principal" | "definitivo" };
   aoVoltar: () => void;
+  /** Entre o texto e os botões, para quem precisa escrever antes de confirmar. */
+  children?: ReactNode;
 };
 
 /** Diz o que muda antes de mudar. Quem vem pelo teclado nasce em "Voltar". */
-export function Pergunta({ textos, falha = null, confirmar, aoVoltar }: Props) {
+export function Pergunta({ textos, falha = null, confirmar, aoVoltar, children }: Props) {
   return (
     <>
       {textos.map((texto) => (
@@ -22,6 +25,7 @@ export function Pergunta({ textos, falha = null, confirmar, aoVoltar }: Props) {
           {texto}
         </Texto>
       ))}
+      {children}
       {falha && <Alerta {...FRASES[falha]} />}
       <View style={estilos.botoes}>
         <Botao tipo={confirmar.tipo} aoTocar={confirmar.aoTocar}>

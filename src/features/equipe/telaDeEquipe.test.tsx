@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, render, screen, userEvent } from "@testing-library/react-native";
 import { CODIGOS_DO_BANCO } from "@/dominio/equipe/falhas";
 import { banco, conta, entrarCom, EU, montarEquipe, rotas, valor } from "./equipeDeTeste";
-import { FRASES } from "./frases";
+import { dizerOQueSeApaga, FRASES } from "./frases";
 import { TelaDeEquipe } from "./TelaDeEquipe";
 
 jest.mock("@/infraestrutura/equipe/cliente", () => ({ banco: {} }));
@@ -25,6 +25,12 @@ async function tocar(name: string | RegExp, role: "button" | "radio" = "button")
   await act(async () => jest.advanceTimersByTime(500));
   await usuario.press(screen.getByRole(role, { name }));
 }
+/** Só quem usa o app na equipe. */
+function sozinho() {
+  const equipe = montarEquipe("dono");
+  return { ...equipe, membros: equipe.membros.slice(0, 1) };
+}
+const DICA = /^Toque em quem vai ficar no seu lugar/;
 async function abrir(...equipes: Parameters<typeof entrarCom>) {
   entrarCom(...equipes);
   await render(<TelaDeEquipe />);
@@ -299,12 +305,57 @@ describe("a conta", () => {
     expect(banco.remover).toHaveBeenCalledWith("leoes", "eu");
   });
 
-  it("Técnico não sai: ouve o que fazer antes", async () => {
+  it("Técnico com gente não sai: vai à lista, com a dica de quem tocar", async () => {
+    await abrir(montarEquipe("dono"));
+    expect(screen.queryByText(DICA)).toBeNull();
+    await tocar("Sua conta");
+    await tocar("Sair de Leões");
+    expect(screen.getByText("Escolha quem fica no seu lugar")).toBeOnTheScreen();
+    expect(screen.getByText(/Passe a posse para alguém e depois saia/)).toBeOnTheScreen();
+    expect(temBotao(/^(Sair da equipe|Excluir equipe)$/)).toBe(false);
+    await tocar("Escolher pessoa");
+    expect(screen.queryByText("Escolha quem fica no seu lugar")).toBeNull();
+    expect(screen.getByText(DICA)).toBeOnTheScreen();
+
+    await tocar(/^Cris Lima/);
+    await tocar("Passar a posse");
+    banco.ler.mockResolvedValue(valor([montarEquipe("editor")]));
+    await tocar("Passar a posse");
+    expect(banco.passarPosse).toHaveBeenCalledWith("leoes", "cris");
+    expect(screen.queryByText(DICA)).toBeNull();
+  });
+
+  it("a dica some quando a pessoa vai fazer outra coisa", async () => {
     await abrir(montarEquipe("dono"));
     await tocar("Sua conta");
     await tocar("Sair de Leões");
-    expect(screen.getByText(FRASES.transfira_a_posse.texto)).toBeOnTheScreen();
-    expect(temBotao("Sair da equipe")).toBe(false);
+    await tocar("Escolher pessoa");
+    await tocar("Convidar");
+    await tocar("Fechar");
+    expect(screen.queryByText(DICA)).toBeNull();
+  });
+
+  it("Técnico sem mais ninguém sai excluindo a equipe", async () => {
+    await abrir(sozinho());
+    await tocar("Sua conta");
+    await tocar("Sair de Leões");
+    expect(screen.getByText("Só tem você na equipe")).toBeOnTheScreen();
+    expect(screen.getByText(/O que é só seu continua neste celular/)).toBeOnTheScreen();
+    expect(banco.excluirSozinho).not.toHaveBeenCalled();
+    banco.ler.mockResolvedValue(valor([]));
+    await tocar("Excluir equipe");
+    expect(banco.excluirSozinho).toHaveBeenCalledWith("leoes");
+    expect(screen.getByText("Oi, Dani")).toBeOnTheScreen();
+  });
+
+  it("alguém entrou enquanto Técnico saía: a equipe fica, e a tela pede para escolher", async () => {
+    await abrir(sozinho());
+    await tocar("Sua conta");
+    await tocar("Sair de Leões");
+    banco.excluirSozinho.mockResolvedValue({ falha: "nada_mudou" });
+    banco.ler.mockResolvedValue(valor([montarEquipe("dono")]));
+    await tocar("Excluir equipe");
+    expect(screen.getByText("Escolha quem fica no seu lugar")).toBeOnTheScreen();
   });
 
   it("excluir diz que equipes vão junto, e depois tira a conta do aparelho", async () => {
@@ -326,9 +377,121 @@ describe("a conta", () => {
     await abrir(montarEquipe("dono"));
     await tocar("Sua conta");
     await tocar("Excluir minha conta");
-    expect(screen.getByText(/Antes, passe a posse de Leões/)).toBeOnTheScreen();
+    expect(screen.getByText(/Passe a posse de Leões e depois exclua a conta/)).toBeOnTheScreen();
     expect(temBotao("Excluir minha conta")).toBe(false);
+    await tocar("Escolher pessoa");
+    expect(screen.getByText(DICA)).toBeOnTheScreen();
   });
+
+  it("quando quem segura a conta é outra equipe, é ela que abre", async () => {
+    const aberta = montarEquipe("atleta", { id: "azul", nome: "Azul" });
+    await abrir(aberta, montarEquipe("dono"));
+    await tocar("Sua conta");
+    await tocar("Excluir minha conta");
+    expect(screen.getByText(/Passe a posse de Leões e/)).toBeOnTheScreen();
+    await tocar("Escolher pessoa");
+    expect(botao(/^Equipe Leões/)).toBeOnTheScreen();
+    expect(screen.getByText(DICA)).toBeOnTheScreen();
+  });
+});
+
+describe("excluir a equipe", () => {
+  const abrirFolha = async (...equipes: Parameters<typeof entrarCom>) => {
+    await abrir(...equipes);
+    await tocar(/Trocar$/);
+    await tocar("Excluir Leões");
+  };
+  const CAMPO = /^Para confirmar, escreva o nome da equipe/;
+
+  it.each(["editor", "atleta"] as const)("%s nem vê a opção", async (papel) => {
+    await abrir(montarEquipe(papel));
+    await tocar(/Trocar$/);
+    expect(screen.getByText("Suas equipes")).toBeOnTheScreen();
+    expect(temBotao("Criar outra equipe")).toBe(true);
+    expect(temBotao(/^Excluir/)).toBe(false);
+  });
+
+  it("com gente, diz o que se perde e só vai com o nome escrito", async () => {
+    await abrirFolha(montarEquipe("dono"));
+    expect(
+      screen.getByText(
+        "As 12 táticas e os 8 treinos da equipe são apagados para as 3 pessoas. Não dá para desfazer.",
+      ),
+    ).toBeOnTheScreen();
+    await tocar("Excluir equipe");
+    expect(screen.getByText("Escreva Leões.")).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByLabelText(CAMPO), "Leão");
+    await tocar("Excluir equipe");
+    expect(banco.excluir).not.toHaveBeenCalled();
+
+    await fireEvent.changeText(screen.getByLabelText(CAMPO), " LEOES ");
+    banco.ler.mockResolvedValue(valor([montarEquipe("atleta", { id: "sub", nome: "Sub-20" })]));
+    await tocar("Excluir equipe");
+    expect(banco.excluir).toHaveBeenCalledTimes(1);
+    expect(banco.excluir).toHaveBeenCalledWith("leoes");
+    expect(botao(/^Equipe Sub-20/)).toBeOnTheScreen();
+  });
+
+  it("sem mais ninguém, só confirma", async () => {
+    entrarCom(sozinho());
+    banco.contarOQueTem.mockResolvedValue(valor({ taticas: 1, treinos: 0, pessoas: 1 }));
+    await render(<TelaDeEquipe />);
+    await tocar(/Trocar$/);
+    await tocar("Excluir Leões");
+    expect(
+      screen.getByText("A tática da equipe é apagada. Não dá para desfazer."),
+    ).toBeOnTheScreen();
+    expect(screen.queryByLabelText(CAMPO)).toBeNull();
+    await tocar("Voltar");
+    expect(banco.excluirSozinho).not.toHaveBeenCalled();
+    await tocar(/Trocar$/);
+    await tocar("Excluir Leões");
+    await tocar("Excluir equipe");
+    expect(banco.excluirSozinho).toHaveBeenCalledWith("leoes");
+    expect(banco.excluir).not.toHaveBeenCalled();
+  });
+
+  it("quem conta mais gente do que a lista mostrava pede o nome", async () => {
+    await abrirFolha(sozinho());
+    expect(screen.getByLabelText(CAMPO)).toBeOnTheScreen();
+  });
+
+  it("sem a contagem não inventa número, e ainda pede o nome", async () => {
+    entrarCom(montarEquipe("dono"));
+    banco.contarOQueTem.mockResolvedValue({ falha: "defeito" });
+    await render(<TelaDeEquipe />);
+    await tocar(/Trocar$/);
+    await tocar("Excluir Leões");
+    const texto = screen.getByText(/^As táticas e os treinos da equipe são apagados para todo/);
+    expect(texto).not.toHaveTextContent(/\d/);
+    expect(screen.getByLabelText(CAMPO)).toBeOnTheScreen();
+  });
+
+  it("não troca de alvo se a equipe some com a folha aberta", async () => {
+    const outra = { ...sozinho(), id: "sub", nome: "Sub-20" };
+    await abrir(montarEquipe("dono"), outra);
+    await tocar(/Trocar$/);
+    await tocar("Excluir Leões");
+    banco.excluir.mockResolvedValue({ falha: "nada_mudou" });
+    banco.ler.mockResolvedValue(valor([outra]));
+    await fireEvent.changeText(screen.getByLabelText(CAMPO), "Leões");
+    await tocar("Excluir equipe");
+    expect(botao(/^Equipe Sub-20/)).toBeOnTheScreen();
+    expect(temBotao("Excluir equipe")).toBe(false);
+  });
+});
+
+describe("o que se apaga, em palavras", () => {
+  it.each([
+    [
+      { taticas: 1, treinos: 1, pessoas: 2 },
+      "A tática e o treino da equipe são apagados para as 2",
+    ],
+    [{ taticas: 2, treinos: 0, pessoas: 2 }, "As 2 táticas da equipe são apagadas para as 2"],
+    [{ taticas: 0, treinos: 1, pessoas: 2 }, "O treino da equipe é apagado para as 2"],
+    [{ taticas: 0, treinos: 3, pessoas: 2 }, "Os 3 treinos da equipe são apagados para as 2"],
+    [{ taticas: 0, treinos: 0, pessoas: 2 }, "A equipe ainda não tem táticas nem treinos. Ela é"],
+  ])("%j", (tem, frase) => expect(dizerOQueSeApaga(tem, false)).toContain(frase));
 });
 
 describe("o servidor", () => {

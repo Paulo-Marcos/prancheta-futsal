@@ -15,10 +15,13 @@ type Props = {
   aoCriar: () => void;
   /** Presente para quem pode mudar o nome da que está aberta. */
   aoRenomear?: () => void;
+  /** Presente para quem pode excluir a que está aberta. */
+  aoExcluir?: () => void;
 };
 
 /** O nome da equipe no topo e o painel que troca de uma para outra. */
-export function TrocarDeEquipe({ equipes, aberta, aoEscolher, aoCriar, aoRenomear }: Props) {
+export function TrocarDeEquipe(props: Props) {
+  const { equipes, aberta, aoEscolher, aoCriar, aoRenomear, aoExcluir } = props;
   const painel = usePainelLateral();
   const ids = equipes.map(({ id }) => id);
   const opcao = useOpcoesPorTeclado({ valores: ids, escolhido: aberta.id, aoEscolher });
@@ -44,7 +47,7 @@ export function TrocarDeEquipe({ equipes, aberta, aoEscolher, aoCriar, aoRenomea
           <Icone nome="abre" cor={cores.azul} tamanho={18} />
         </View>
       </Pressable>
-      <PainelLateral titulo="Mostrar" nome="Mostrar outra equipe" painel={painel}>
+      <PainelLateral titulo="Suas equipes" painel={painel}>
         <View role="radiogroup" aria-label="Equipe" style={estilos.equipes}>
           {equipes.map(({ id, nome, meuPapel, membros }, i) => {
             const marcada = id === aberta.id;
@@ -74,6 +77,17 @@ export function TrocarDeEquipe({ equipes, aberta, aoEscolher, aoCriar, aoRenomea
             <LinhaDaGaveta icone="lapis" nome="Mudar o nome" aoTocar={() => sairPara(aoRenomear)} />
           )}
           <LinhaDaGaveta icone="mais" nome="Criar outra equipe" aoTocar={() => sairPara(aoCriar)} />
+          {aoExcluir && (
+            <Pressable
+              role="button"
+              onPress={() => sairPara(aoExcluir)}
+              style={({ pressed }) => [estilos.excluir, pressed && estilos.pressionada]}
+            >
+              <Texto tamanho={16} peso={700} cor={cores.erro} numberOfLines={2}>
+                {`Excluir ${aberta.nome}`}
+              </Texto>
+            </Pressable>
+          )}
         </View>
       </PainelLateral>
     </>
@@ -108,5 +122,7 @@ const estilos = StyleSheet.create({
     backgroundColor: cores.cartao,
   },
   marcada: { borderWidth: 2, borderColor: cores.azul, backgroundColor: cores.azulClaro },
+  excluir: { minHeight: 48, justifyContent: "center" },
+  pressionada: { opacity: 0.6 },
   acoes: { marginTop: "auto", paddingTop: 6, borderTopWidth: 1, borderTopColor: cores.linha },
 });
