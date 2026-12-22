@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { useRef, type ComponentRef } from "react";
+import { useRef, useState, type ComponentRef } from "react";
 import { StyleSheet, View } from "react-native";
 import { BarrasDePasso } from "@/compartilhado/controles/BarrasDePasso";
 import { Botao, BotaoDeIcone } from "@/compartilhado/controles/Botao";
@@ -29,6 +29,9 @@ type Props = PropsDasOpcoes & {
   /** Leva a Treinar, com o foco junto se a pessoa usa o teclado. */
   aoTreinar: (peloTeclado: boolean) => void;
 };
+
+/** Largura da linha de botões, em pixels, em que "Primeiro passo", o nome mais largo, ainda cabe inteiro. */
+const CABE = { comSeta: 318, semSeta: 294 };
 
 export const TEXTO_DO_INICIO = "Veja onde cada um começa.";
 
@@ -70,6 +73,8 @@ export function Aprender({ medida, folga, passoInicial, comFoco, aoTreinar, ...o
   const noFim = passo === total;
   // Tocando sozinha, ela chega ao fim sem ninguém tocar: quem ia para o próximo passo sairia da tela.
   const { ehEco: acabouDeChegar } = useEcoDoToque(tocando && noFim);
+  // Em tela estreita somem os ícones, nunca o nome: primeiro a seta, depois o de Ver tudo.
+  const [larguraDaLinha, setLarguraDaLinha] = useState(Infinity);
   const { titulo, acao } = cabecalhoDoPasso(desenho, passo, posicao);
   const dica = dicaDaEtapa();
 
@@ -138,7 +143,11 @@ export function Aprender({ medida, folga, passoInicial, comFoco, aoTreinar, ...o
           />
         </View>
         {total > 0 ? (
-          <View style={estilos.botoes}>
+          <View
+            testID="botoes-de-aprender"
+            style={estilos.botoes}
+            onLayout={({ nativeEvent }) => setLarguraDaLinha(nativeEvent.layout.width)}
+          >
             <BotaoDeIcone
               icone="volta"
               rotulo="Voltar um passo"
@@ -148,12 +157,13 @@ export function Aprender({ medida, folga, passoInicial, comFoco, aoTreinar, ...o
             />
             <BotaoDeVerTudo
               tocando={tocando}
+              comIcone={larguraDaLinha >= CABE.semSeta}
               aoVer={() => !ehEco() && reproduzirTudo()}
               aoParar={parar}
             />
             <Botao
               ref={principal}
-              comSeta={!noFim}
+              comSeta={!noFim && larguraDaLinha >= CABE.comSeta}
               aoTocar={() => !ehEco() && andar()}
               comFoco={comFoco}
               style={estilos.principal}

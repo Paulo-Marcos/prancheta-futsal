@@ -70,6 +70,33 @@ describe("a linha de botões de Aprender", () => {
   });
 });
 
+describe("em tela estreita somem os ícones, nunca o nome", () => {
+  const medirLinha = (width: number) =>
+    fireEvent(screen.getByTestId("botoes-de-aprender"), "layout", {
+      nativeEvent: { layout: { x: 0, y: 0, width, height: 52 } },
+    });
+
+  it.each([
+    ["360", 320, [VER_TUDO, ["Primeiro passo", TRACOS.avanca]], 102],
+    ["355", 315, [VER_TUDO, ["Primeiro passo"]], 102],
+    ["344", 304, [VER_TUDO, ["Primeiro passo"]], 102],
+    ["320", 280, [["Ver tudo"], ["Primeiro passo"]], 78],
+  ])("em %s px", async (_, largura, botoes, verTudo) => {
+    await abrir();
+    await medirLinha(largura);
+    expect(linha()).toEqual([VOLTAR, ...botoes]);
+    expect(botao("Ver tudo")).toHaveStyle({ width: verTudo });
+  });
+
+  it("Parar também fica só com o nome", async () => {
+    await abrir();
+    await medirLinha(280);
+    await tocar("Ver tudo");
+    expect(linha()[1]).toEqual(["Parar"]);
+    expect(botao("Parar")).toHaveStyle({ width: 78 });
+  });
+});
+
 describe("Ver tudo e Parar", () => {
   const passoNaTela = () => screen.getByText(/^Passo \d de 2$/).children.join("");
   const tocaSozinha = () => screen.queryByRole("button", { name: "Parar" }) !== null;

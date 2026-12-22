@@ -5,12 +5,14 @@ import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
 
 type Props = {
   tocando: boolean;
+  /** Em tela muito estreita fica só o nome, e o botão encolhe. */
+  comIcone: boolean;
   aoVer: () => void;
   aoParar: () => void;
 };
 
 /** Um botão só: enquanto a jogada toca sozinha, ele a para. */
-export function BotaoDeVerTudo({ tocando, aoVer, aoParar }: Props) {
+export function BotaoDeVerTudo({ tocando, comIcone, aoVer, aoParar }: Props) {
   const { marcarMudanca, ehEco } = useEcoDoToque();
 
   // O nome troca debaixo do dedo quando começa e quando acaba, mesmo que acabe sozinha: sem isto um
@@ -30,9 +32,9 @@ export function BotaoDeVerTudo({ tocando, aoVer, aoParar }: Props) {
   return (
     <Botao
       tipo="secundario"
-      icone={tocando ? "parar" : "reproduzir"}
+      icone={comIcone ? (tocando ? "parar" : "reproduzir") : undefined}
       aoTocar={tocar}
-      style={estilos.botao}
+      style={[estilos.botao, !comIcone && estilos.soNome]}
     >
       {tocando ? "Parar" : "Ver tudo"}
     </Botao>
@@ -42,4 +44,5 @@ export function BotaoDeVerTudo({ tocando, aoVer, aoParar }: Props) {
 const estilos = StyleSheet.create({
   // Largura fixa: os vizinhos não se mexem quando o nome troca.
   botao: { width: 102, paddingHorizontal: 0, gap: 5 },
+  soNome: { width: 78 },
 });
