@@ -13,14 +13,19 @@ export const ATORES = ["dono", "editor", "atleta", "estranho", "anonimo"];
 
 const PERMISSAO_NEGADA = "42501";
 
+/** O preâmbulo e as migrações, em ordem, por quem souber rodar SQL. */
+export async function aplicarTudo(rodar) {
+  await rodar(readFileSync(PREAMBULO, "utf8"));
+  await rodar("set role migrador");
+  for (const arquivo of readdirSync(MIGRACOES).sort()) {
+    await rodar(readFileSync(new URL(arquivo, MIGRACOES), "utf8"));
+  }
+  await rodar("reset role");
+}
+
 async function criarBanco() {
   const pg = new PGlite();
-  await pg.exec(readFileSync(PREAMBULO, "utf8"));
-  await pg.exec("set role migrador");
-  for (const arquivo of readdirSync(MIGRACOES).sort()) {
-    await pg.exec(readFileSync(new URL(arquivo, MIGRACOES), "utf8"));
-  }
-  await pg.exec("reset role");
+  await aplicarTudo((sql) => pg.exec(sql));
   return pg;
 }
 
