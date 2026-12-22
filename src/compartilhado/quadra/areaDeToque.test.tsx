@@ -39,12 +39,14 @@ it("anda meio metro por seta, conta o novo lugar e responde com Enter", async ()
   expect(aoTocar).toHaveBeenCalledWith([7, 4.5]);
 });
 
-it("não sai da quadra", async () => {
+it.each([
+  ["pela esquerda nem por cima", ["ArrowLeft", "ArrowUp"], [0, 0]],
+  ["pela direita nem por baixo", ["ArrowRight", "ArrowDown"], [20, 20]],
+])("não sai da quadra %s", async (_, teclas, canto) => {
   await fireEvent(mira(), "focus");
-  for (let i = 0; i < 20; i++) await teclar("ArrowLeft");
-  for (let i = 0; i < 20; i++) await teclar("ArrowUp");
+  for (const tecla of teclas) for (let i = 0; i < 40; i++) await teclar(tecla);
   await teclar("Enter");
-  expect(aoTocar).toHaveBeenCalledWith([0, 0]);
+  expect(aoTocar).toHaveBeenCalledWith(canto);
 });
 
 it("não responde com o Enter que ainda está apertado do passo anterior", async () => {

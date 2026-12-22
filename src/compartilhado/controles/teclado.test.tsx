@@ -68,3 +68,17 @@ it.each([
   );
   expect(valores.map((_, i) => result.current(i).tabIndex)).toEqual(paradas);
 });
+
+it("a seta leva o foco junto com a escolha", async () => {
+  const { result } = await renderHook(() =>
+    useOpcoesPorTeclado({ valores: ["A", "B", "C"], escolhido: "A", aoEscolher }),
+  );
+  const focos = ["A", "B", "C"].map((_, i) => {
+    const focus = jest.fn();
+    result.current(i).ref({ focus } as never);
+    return focus;
+  });
+  const evento = { nativeEvent: { key: "ArrowRight" }, preventDefault: jest.fn() };
+  result.current(0).onKeyDown(evento as never);
+  expect(focos.map((focus) => focus.mock.calls.length)).toEqual([0, 1, 0]);
+});
