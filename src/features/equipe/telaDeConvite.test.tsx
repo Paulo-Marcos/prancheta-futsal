@@ -1,0 +1,130 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { render, screen, userEvent } from "@testing-library/react-native";
+import { banco, conta, entrarCom, rotas, valor } from "./equipeDeTeste";
+import { TelaDeConvite } from "./TelaDeConvite";
+
+jest.mock("@/infraestrutura/equipe/cliente", () => ({ banco: {} }));
+jest.mock("@/infraestrutura/equipe/equipes", () => ({
+  criarEquipes: () => jest.requireActual("./equipeDeTeste").banco,
+}));
+jest.mock("@/infraestrutura/equipe/conta", () => jest.requireActual("./equipeDeTeste").conta);
+jest.mock("expo-router", () => jest.requireActual("./equipeDeTeste").simularRotas());
+jest.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+
+const CODIGO = "0123456789abcdef".repeat(4);
+const VISTO = { convidou: "Rafa", equipe: "Leões", papel: null };
+const GUARDADO = "prancheta:equipe:convite";
+const usuario = userEvent.setup();
+const tocar = (name: string) => usuario.press(screen.getByRole("button", { name }));
+
+/** Abre com o que veio no endereço, com ou sem alguém já dentro. */
+async function abrir(parametros: object, { dentro = false, visto = valor<object>(VISTO) } = {}) {
+  entrarCom();
+  rotas.parametros = parametros;
+  banco.verConvite.mockResolvedValue(visto);
+  if (!dentro) conta.lerConta.mockResolvedValue(valor(null));
+  await render(<TelaDeConvite capa={null} />);
+}
+beforeEach(() => AsyncStorage.clear());
+
+it("mostra quem chamou, guarda o código e o tira do endereço", async () => {
+  await abrir({ "#": CODIGO });
+  expect(screen.getByText("Rafa chamou você para Leões")).toBeOnTheScreen();
+  expect(banco.verConvite).toHaveBeenCalledWith(CODIGO);
+  expect(await AsyncStorage.getItem(GUARDADO)).toBe(CODIGO);
+  expect(rotas.setParams.mock.calls[0][0]).toHaveProperty("#", undefined);
+  await tocar("Entrar com o Google");
+  expect(conta.entrarComGoogle).toHaveBeenCalledWith("/convite");
+});
+
+it("quem convidou e depois excluiu a conta não tem nome", async () => {
+  await abrir({ "#": CODIGO }, { visto: valor({ ...VISTO, convidou: null }) });
+  expect(screen.getByText("Chamaram você para Leões")).toBeOnTheScreen();
+});
+
+it("na volta do Google, o convite é o que ficou guardado", async () => {
+  await AsyncStorage.setItem(GUARDADO, CODIGO);
+  await abrir({ code: "do-google" }, { dentro: true });
+  expect(conta.concluirEntrada).toHaveBeenCalledWith({ code: "do-google" });
+  expect(banco.verConvite).toHaveBeenCalledWith(CODIGO);
+  expect(screen.getByText("Você entra com a conta dani@exemplo.test.")).toBeOnTheScreen();
+});
+
+it("desistir no Google mostra o convite de novo, sem erro", async () => {
+  await AsyncStorage.setItem(GUARDADO, CODIGO);
+  await abrir({ error: "access_denied", "#": "error=access_denied" });
+  expect(screen.getByText("Rafa chamou você para Leões")).toBeOnTheScreen();
+  expect(screen.queryByText(/Não deu/)).toBeNull();
+});
+
+it.each(["atleta", "editor"])("quando o banco diz o papel, a tela diz %s", async (papel) => {
+  await abrir({ "#": CODIGO }, { dentro: true, visto: valor({ ...VISTO, papel }) });
+  expect(
+    screen.getByText(`Você entra como ${papel}, com a conta dani@exemplo.test.`),
+  ).toBeOnTheScreen();
+});
+
+it("entrar na equipe esquece o código e abre a equipe nova", async () => {
+  await abrir({ "#": CODIGO }, { dentro: true });
+  expect(banco.aceitarConvite).not.toHaveBeenCalled();
+  banco.aceitarConvite.mockResolvedValue(valor("leoes"));
+  await tocar("Entrar na equipe");
+  expect(banco.aceitarConvite).toHaveBeenCalledWith(CODIGO);
+  expect(rotas.replace).toHaveBeenCalledWith("/equipe");
+  expect(await AsyncStorage.getItem(GUARDADO)).toBeNull();
+  expect(await AsyncStorage.getItem("prancheta:equipe:escolhida")).toBe("leoes");
+});
+
+it.each([
+  [false, "Só dar uma olhada no app"],
+  [true, "Agora não"],
+])("deixar para lá também esquece o código (já dentro: %s)", async (dentro, nome) => {
+  await abrir({ "#": CODIGO }, { dentro });
+  await tocar(nome);
+  expect(rotas.replace).toHaveBeenCalledWith("/");
+  expect(await AsyncStorage.getItem(GUARDADO)).toBeNull();
+  expect(banco.aceitarConvite).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["convite_vencido", "Este convite não vale mais"],
+  ["convite_revogado", "Este convite não vale mais"],
+  ["convite_invalido", "Este convite não abriu"],
+])("%s: ao abrir e ao entrar, a tela diz e leva para Táticas", async (falha, titulo) => {
+  await abrir({ "#": CODIGO }, { visto: { falha } as never });
+  expect(screen.getByText(titulo)).toBeOnTheScreen();
+  await screen.unmount();
+  await abrir({ "#": CODIGO }, { dentro: true });
+  banco.aceitarConvite.mockResolvedValue({ falha });
+  await tocar("Entrar na equipe");
+  expect(screen.getByText(titulo)).toBeOnTheScreen();
+  await tocar("Ir para Táticas");
+  expect(rotas.replace).toHaveBeenCalledWith("/");
+});
+
+it("link cortado, ou sem código nenhum, nem pergunta ao servidor", async () => {
+  await abrir({ "#": CODIGO.slice(3) });
+  expect(screen.getByText("Este convite não abriu")).toBeOnTheScreen();
+  await screen.unmount();
+  await abrir({});
+  expect(screen.getByText("Este convite não abriu")).toBeOnTheScreen();
+  expect(banco.verConvite).not.toHaveBeenCalled();
+});
+
+it("equipe cheia diz o nome dela", async () => {
+  await abrir({ "#": CODIGO }, { dentro: true });
+  banco.aceitarConvite.mockResolvedValue({ falha: "equipe_cheia" });
+  await tocar("Entrar na equipe");
+  expect(screen.getByText("Leões já tem 50 pessoas. Avise quem mandou o link.")).toBeOnTheScreen();
+});
+
+it("sem internet dá para tentar de novo, com o convite ainda guardado", async () => {
+  await abrir({ "#": CODIGO }, { visto: { falha: "sem_internet" } as never });
+  expect(screen.getByText("Sem internet")).toBeOnTheScreen();
+  expect(await AsyncStorage.getItem(GUARDADO)).toBe(CODIGO);
+  banco.verConvite.mockResolvedValue(valor(VISTO));
+  await tocar("Tentar de novo");
+  expect(screen.getByText("Rafa chamou você para Leões")).toBeOnTheScreen();
+});

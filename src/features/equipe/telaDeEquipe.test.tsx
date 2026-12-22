@@ -1,0 +1,359 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { act, fireEvent, render, screen, userEvent } from "@testing-library/react-native";
+import { CODIGOS_DO_BANCO } from "@/dominio/equipe/falhas";
+import { banco, conta, entrarCom, EU, montarEquipe, rotas, valor } from "./equipeDeTeste";
+import { FRASES } from "./frases";
+import { TelaDeEquipe } from "./TelaDeEquipe";
+
+jest.mock("@/infraestrutura/equipe/cliente", () => ({ banco: {} }));
+jest.mock("@/infraestrutura/equipe/equipes", () => ({
+  criarEquipes: () => jest.requireActual("./equipeDeTeste").banco,
+}));
+jest.mock("@/infraestrutura/equipe/conta", () => jest.requireActual("./equipeDeTeste").conta);
+jest.mock("expo-router", () => jest.requireActual("./equipeDeTeste").simularRotas());
+jest.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+
+const botao = (name: string | RegExp) => screen.getByRole("button", { name });
+const temBotao = (name: string | RegExp) => screen.queryByRole("button", { name }) !== null;
+jest.useFakeTimers();
+const usuario = userEvent.setup();
+const temGrupo = (nome: string) => screen.queryByLabelText(nome) !== null;
+/** Cada etapa de uma folha só ouve o toque depois do eco do anterior. */
+async function tocar(name: string | RegExp, role: "button" | "radio" = "button") {
+  await act(async () => jest.advanceTimersByTime(500));
+  await usuario.press(screen.getByRole(role, { name }));
+}
+async function abrir(...equipes: Parameters<typeof entrarCom>) {
+  entrarCom(...equipes);
+  await render(<TelaDeEquipe />);
+}
+beforeEach(() => AsyncStorage.clear());
+
+describe("antes de entrar", () => {
+  beforeEach(() => {
+    entrarCom();
+    conta.lerConta.mockResolvedValue(valor(null));
+  });
+
+  it("diz para que serve, o que guarda, e leva ao Google de volta para cá", async () => {
+    await render(<TelaDeEquipe />);
+    expect(screen.getByText("Todo mundo vendo a mesma tática")).toBeOnTheScreen();
+    expect(screen.getByText(/Guardamos só seu nome, foto e e-mail/)).toBeOnTheScreen();
+    await usuario.press(botao("Entrar com o Google"));
+    expect(conta.entrarComGoogle).toHaveBeenCalledWith("/equipe");
+  });
+
+  it("na volta termina a entrada uma vez só e tira o código do endereço", async () => {
+    rotas.parametros = { code: "do-google" };
+    await render(<TelaDeEquipe />);
+    expect(conta.concluirEntrada).toHaveBeenCalledTimes(1);
+    expect(conta.concluirEntrada).toHaveBeenCalledWith({ code: "do-google" });
+    expect(rotas.setParams.mock.calls[0][0]).toMatchObject({ code: undefined, "#": undefined });
+  });
+
+  it("entrada que falhou diz, e o botão continua ali", async () => {
+    conta.concluirEntrada.mockResolvedValue("defeito");
+    await render(<TelaDeEquipe />);
+    expect(screen.getByText("Não deu para entrar")).toBeOnTheScreen();
+    expect(temBotao("Entrar com o Google")).toBe(true);
+  });
+
+  it("dois toques no Google abrem um só, e depois de voltar o botão serve de novo", async () => {
+    let voltar!: (falha: null) => void;
+    conta.entrarComGoogle.mockReturnValueOnce(new Promise((pronto) => (voltar = pronto)));
+    await render(<TelaDeEquipe />);
+    await fireEvent.press(botao("Entrar com o Google"));
+    await fireEvent.press(botao("Abrindo o Google…"));
+    expect(conta.entrarComGoogle).toHaveBeenCalledTimes(1);
+    await act(async () => voltar(null));
+    await fireEvent.press(botao("Entrar com o Google"));
+    expect(conta.entrarComGoogle).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("sem equipe", () => {
+  it("cria com o nome limpo, e pede um nome a quem não escreveu", async () => {
+    await abrir();
+    expect(screen.getByText("Oi, Dani")).toBeOnTheScreen();
+    await usuario.press(botao("Criar equipe"));
+    expect(screen.getByText("Escreva o nome da equipe.")).toBeOnTheScreen();
+    expect(banco.criar).not.toHaveBeenCalled();
+
+    banco.criar.mockResolvedValue(valor("leoes"));
+    banco.ler.mockResolvedValue(valor([montarEquipe("dono")]));
+    await fireEvent.changeText(screen.getByLabelText(/^Nome da equipe/), "  Leões   da Vila ");
+    await usuario.press(botao("Criar equipe"));
+    expect(banco.criar).toHaveBeenCalledWith("Leões da Vila");
+    expect(screen.getByText("Quem está aqui")).toBeOnTheScreen();
+  });
+
+  it("quem já tem 10 equipes ouve o que fazer", async () => {
+    await abrir();
+    banco.criar.mockResolvedValue({ falha: "limite_atingido" });
+    await fireEvent.changeText(screen.getByLabelText("Nome da equipe"), "Mais uma");
+    await usuario.press(botao("Criar equipe"));
+    expect(screen.getByText("Você já tem 10 equipes")).toBeOnTheScreen();
+  });
+});
+
+describe("o que cada papel vê", () => {
+  it("Técnico convida, abre qualquer pessoa e muda o nome", async () => {
+    await abrir(montarEquipe("dono"));
+    expect(temBotao("Convidar")).toBe(true);
+    await tocar(/^Cris Lima/);
+    expect(temGrupo("Na equipe, é")).toBe(true);
+    expect(temBotao("Passar a posse")).toBe(true);
+    expect(temBotao("Remover")).toBe(true);
+    await tocar("Fechar");
+    await tocar(/Trocar$/);
+    expect(temBotao(/^Mudar o nome/)).toBe(true);
+  });
+
+  it("Técnico, em si, só escolhe a posição", async () => {
+    await abrir(montarEquipe("dono"));
+    await tocar(/^Dani Prado \(você\)/);
+    expect(temGrupo("Posição")).toBe(true);
+    expect(temGrupo("Na equipe, é")).toBe(false);
+    expect(temBotao("Remover")).toBe(false);
+    expect(temBotao("Passar a posse")).toBe(false);
+  });
+
+  it("editor convida só atleta e dá posição, sem mudar papel, remover nem renomear", async () => {
+    await abrir(montarEquipe("editor"));
+    await tocar(/^Cris Lima/);
+    expect(temGrupo("Posição")).toBe(true);
+    expect(temGrupo("Na equipe, é")).toBe(false);
+    expect(temBotao("Remover")).toBe(false);
+    await tocar("Fechar");
+    await tocar("Convidar");
+    expect(screen.queryByRole("radio", { name: /^Editor/ })).toBeNull();
+    await tocar("Fechar");
+    await tocar(/Trocar$/);
+    expect(temBotao(/^Mudar o nome/)).toBe(false);
+  });
+
+  it("atleta vê a lista e nada que não possa fazer", async () => {
+    await abrir(montarEquipe("atleta"));
+    expect(screen.getByText("Rafa Dias")).toBeOnTheScreen();
+    expect(screen.getByText("4 de 50")).toBeOnTheScreen();
+    expect(temBotao("Convidar")).toBe(false);
+    expect(temBotao(/Lima|Souza|Dias|Prado/)).toBe(false);
+    expect(temBotao("Sua conta")).toBe(true);
+  });
+});
+
+describe("mudar alguém", () => {
+  it("a posição e o papel vão no toque, e a tela mostra o que o banco guardou", async () => {
+    await abrir(montarEquipe("dono"));
+    await tocar(/^Cris Lima/);
+    await tocar("Goleiro", "radio");
+    expect(banco.definirPosicao).toHaveBeenCalledWith("leoes", "cris", "G");
+    await tocar(/^Editor/, "radio");
+    expect(banco.mudarPapel).toHaveBeenCalledWith("leoes", "cris", "editor");
+    // O banco de mentira não mudou nada: a escolha volta ao que é.
+    expect(screen.getByRole("radio", { name: /^Atleta/ })).toBeChecked();
+  });
+
+  it("rebaixar avisa dos links que caíram", async () => {
+    await abrir(montarEquipe("dono"));
+    await tocar(/^Edi Souza/);
+    await tocar(/^Atleta/, "radio");
+    expect(screen.getByText(/Os links que essa pessoa criou/)).toBeOnTheScreen();
+  });
+
+  it.each([
+    ["Remover", "remover", /links de convite são cancelados/],
+    ["Passar a posse", "passarPosse", /você, como Editor/],
+  ] as const)("%s só acontece depois de confirmar", async (nome, pedido, aviso) => {
+    await abrir(montarEquipe("dono"));
+    await tocar(/^Cris Lima/);
+    await tocar(nome);
+    expect(screen.getByText(aviso)).toBeOnTheScreen();
+    // O segundo toque de um toque duplo cai no botão que apareceu no lugar do primeiro.
+    await usuario.press(botao(nome));
+    expect(banco[pedido]).not.toHaveBeenCalled();
+    await tocar("Voltar");
+    await tocar(nome);
+    await tocar(nome);
+    expect(banco[pedido]).toHaveBeenCalledTimes(1);
+    expect(banco[pedido]).toHaveBeenCalledWith("leoes", "cris");
+    expect(screen.queryByText(aviso)).toBeNull();
+  });
+
+  it.each([...CODIGOS_DO_BANCO, "sem_internet", "nada_mudou", "defeito"] as const)(
+    "recusa %s vira frase na tela, e a lista é relida",
+    async (falha) => {
+      await abrir(montarEquipe("dono"));
+      banco.definirPosicao.mockResolvedValue({ falha });
+      await tocar(/^Cris Lima/);
+      await tocar("Pivô", "radio");
+      const { titulo, texto } = FRASES[falha];
+      expect(screen.getByText(titulo)).toBeOnTheScreen();
+      expect(screen.getByText(texto)).toBeOnTheScreen();
+      expect(`${titulo} ${texto}`).not.toContain("_");
+      expect(banco.ler).toHaveBeenCalledTimes(2);
+    },
+  );
+});
+
+describe("convidar", () => {
+  const CONVITE = { codigo: "ab".repeat(32), papel: "editor", expiraEm: "2099-12-29T12:00:00Z" };
+
+  it("cria com o papel e o prazo escolhidos, diz o papel certo e cancela", async () => {
+    await abrir(montarEquipe("dono"));
+    banco.convidar.mockResolvedValue(valor(CONVITE));
+    await tocar("Convidar");
+    await tocar(/^Editor/, "radio");
+    await tocar("30 dias", "radio");
+    await tocar("Criar link");
+    expect(banco.convidar).toHaveBeenCalledWith("leoes", "editor", 30);
+    expect(screen.getByText(/Quem abrir entra como editor/)).toBeOnTheScreen();
+    expect(screen.getByText("prancheta-futsal/convite#aba…")).toBeOnTheScreen();
+    expect(screen.getByText(/Cabem mais 47 pessoas/)).toBeOnTheScreen();
+    // Inteiro, o código não aparece em lugar nenhum da tela.
+    expect(JSON.stringify(screen.toJSON())).not.toContain(CONVITE.codigo);
+    await tocar("Cancelar este link");
+    expect(banco.cancelarConvite).toHaveBeenCalledWith("leoes", CONVITE);
+    expect(screen.getByText(/^Link cancelado/)).toBeOnTheScreen();
+  });
+
+  it("nasce em atleta por 7 dias", async () => {
+    await abrir(montarEquipe("dono"));
+    banco.convidar.mockResolvedValue(valor({ ...CONVITE, papel: "atleta" }));
+    await tocar("Convidar");
+    await tocar("Criar link");
+    expect(banco.convidar).toHaveBeenCalledWith("leoes", "atleta", 7);
+    expect(screen.getByText(/Quem abrir entra como atleta/)).toBeOnTheScreen();
+  });
+
+  it("mostra quantos links ainda valem e cancela todos", async () => {
+    await abrir(montarEquipe("editor"));
+    banco.contarConvites.mockResolvedValueOnce(valor(2));
+    await tocar("Convidar");
+    expect(banco.contarConvites).toHaveBeenCalledWith("leoes", ["atleta"]);
+    await tocar("Cancelar 2 links que ainda valem");
+    expect(banco.cancelarConvites).toHaveBeenCalledWith("leoes");
+    expect(screen.getByText(/^Links cancelados/)).toBeOnTheScreen();
+    expect(temBotao(/ainda val/)).toBe(false);
+  });
+});
+
+describe("trocar de equipe", () => {
+  const SUB = montarEquipe("atleta", { id: "sub", nome: "Sub-20" });
+
+  it("abre a escolhida, e lembra dela na próxima vez", async () => {
+    await abrir(montarEquipe("dono"), SUB);
+    await tocar(/^Equipe Leões/);
+    await tocar("Sub-20. Você é atleta, 4 pessoas", "radio");
+    expect(botao(/^Equipe Sub-20/)).toBeOnTheScreen();
+    expect(temBotao("Convidar")).toBe(false);
+    await screen.unmount();
+    await render(<TelaDeEquipe />);
+    expect(botao(/^Equipe Sub-20/)).toBeOnTheScreen();
+  });
+
+  it("de uma equipe que não é mais da pessoa, mostra outra", async () => {
+    await AsyncStorage.setItem("prancheta:equipe:escolhida", "de-antes");
+    await abrir(SUB);
+    expect(botao(/^Equipe Sub-20/)).toBeOnTheScreen();
+  });
+
+  it("cria outra pelo painel e abre nela; renomeia a aberta", async () => {
+    await abrir(montarEquipe("dono"));
+    await tocar(/Trocar$/);
+    await tocar(/^Mudar o nome/);
+    await fireEvent.changeText(screen.getByLabelText("Nome da equipe"), "Leões FC");
+    await tocar("Salvar");
+    expect(banco.renomear).toHaveBeenCalledWith("leoes", "Leões FC");
+    await tocar(/Trocar$/);
+    await tocar(/^Criar outra equipe/);
+    banco.criar.mockResolvedValue(valor("sub"));
+    banco.ler.mockResolvedValue(valor([montarEquipe("dono"), SUB]));
+    await fireEvent.changeText(screen.getByLabelText("Nome da equipe"), "Sub-20");
+    await tocar("Criar equipe");
+    expect(botao(/^Equipe Sub-20/)).toBeOnTheScreen();
+  });
+});
+
+describe("a conta", () => {
+  it("sair da conta volta para Entrar", async () => {
+    await abrir(montarEquipe("atleta"));
+    await tocar("Sua conta");
+    expect(screen.getByText(EU.email)).toBeOnTheScreen();
+    conta.lerConta.mockResolvedValue(valor(null));
+    await tocar("Sair da conta");
+    expect(conta.sair).toHaveBeenCalledTimes(1);
+    expect(temBotao("Entrar com o Google")).toBe(true);
+  });
+
+  it("quem é editor sai da equipe, sabendo que os links dela caem", async () => {
+    await abrir(montarEquipe("editor"));
+    await tocar("Sua conta");
+    await tocar("Sair de Leões");
+    expect(screen.getByText(/links de convite que você criou/)).toBeOnTheScreen();
+    await tocar("Sair da equipe");
+    expect(banco.remover).toHaveBeenCalledWith("leoes", "eu");
+  });
+
+  it("Técnico não sai: ouve o que fazer antes", async () => {
+    await abrir(montarEquipe("dono"));
+    await tocar("Sua conta");
+    await tocar("Sair de Leões");
+    expect(screen.getByText(FRASES.transfira_a_posse.texto)).toBeOnTheScreen();
+    expect(temBotao("Sair da equipe")).toBe(false);
+  });
+
+  it("excluir diz que equipes vão junto, e depois tira a conta do aparelho", async () => {
+    const sozinha = montarEquipe("dono", { nome: "Só eu" });
+    await abrir({ ...sozinha, membros: sozinha.membros.slice(0, 1) });
+    await tocar("Sua conta");
+    await tocar("Excluir minha conta");
+    expect(
+      screen.getByText(/^Só tem você em Só eu: essa equipe também é apagada/),
+    ).toBeOnTheScreen();
+    conta.lerConta.mockResolvedValue(valor(null));
+    await tocar("Excluir minha conta");
+    expect(banco.excluirConta).toHaveBeenCalledTimes(1);
+    expect(conta.sair).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Sua conta foi excluída.")).toBeOnTheScreen();
+  });
+
+  it("Técnico com gente na equipe não exclui a conta antes de passar a posse", async () => {
+    await abrir(montarEquipe("dono"));
+    await tocar("Sua conta");
+    await tocar("Excluir minha conta");
+    expect(screen.getByText(/Antes, passe a posse de Leões/)).toBeOnTheScreen();
+    expect(temBotao("Excluir minha conta")).toBe(false);
+  });
+});
+
+describe("o servidor", () => {
+  it("sem internet diz, e tentar de novo mostra a equipe", async () => {
+    entrarCom(montarEquipe("dono"));
+    banco.ler.mockResolvedValueOnce({ falha: "sem_internet" });
+    await render(<TelaDeEquipe />);
+    expect(screen.getByText("Sem internet")).toBeOnTheScreen();
+    await usuario.press(botao("Tentar de novo"));
+    expect(screen.getByText("Quem está aqui")).toBeOnTheScreen();
+  });
+
+  it("cair o sinal depois não apaga o que já está na tela", async () => {
+    await abrir(montarEquipe("dono"));
+    banco.ler.mockResolvedValue({ falha: "sem_internet" });
+    banco.definirPosicao.mockResolvedValue({ falha: "sem_internet" });
+    await tocar(/^Cris Lima/);
+    await tocar("Pivô", "radio");
+    expect(screen.getByText("Sem internet")).toBeOnTheScreen();
+    expect(screen.getByText("Quem está aqui", { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it("sessão que não vale mais apaga a conta do aparelho e pede para entrar", async () => {
+    entrarCom();
+    banco.ler.mockResolvedValue({ falha: "entre_de_novo" });
+    await render(<TelaDeEquipe />);
+    expect(screen.getByText("Entre de novo")).toBeOnTheScreen();
+    expect(conta.sair).toHaveBeenCalledTimes(1);
+  });
+});
