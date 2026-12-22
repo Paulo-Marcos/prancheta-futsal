@@ -3,7 +3,7 @@ import type { Bola, Movimento, Passo, Peca, Posicao } from "@/dominio/jogada/jog
 import type { Ponto } from "@/dominio/quadra/medidas";
 import type { Tatica } from "@/dominio/tatica/tatica";
 
-// Coreografias em rascunho: valem como exemplo até o dono do projeto validar cada uma.
+// Exemplos aceitos pelo dono do projeto; as regras que seguem estão em docs/catalogo.md.
 
 /** Destino, ou [curva, destino] quando a corrida não é reta. */
 type Rota = Ponto | readonly [via: Ponto, ate: Ponto];
@@ -12,24 +12,24 @@ type Inicio = Partial<Record<Peca, Ponto>>;
 const GA: Ponto = [10, 0.8];
 
 const ESCANTEIO: Inicio = {
-  D: [19.4, 0.6],
-  P: [9, 7],
-  E: [5, 10],
+  D: [19.1, 0.8],
+  P: [9.8, 7.6],
+  E: [4.4, 10],
   F: [12, 13],
-  X1: [15.6, 3],
-  X2: [6.2, 8],
+  X1: [15.2, 2.5],
+  X2: [6.4, 8.7],
   X3: [10, 5.4],
   X4: [12, 9],
-  GA,
+  GA: [11, 0.6],
 };
 
 const LATERAL: Inicio = {
-  D: [19.7, 12],
+  D: [19.2, 12.7],
   P: [11.5, 9.5],
   E: [13.4, 16.2],
   F: [7.6, 14.6],
-  X1: [16.4, 9],
-  X2: [13.2, 13.2],
+  X1: [15.8, 8.6],
+  X2: [13.2, 13.4],
   X3: [11, 7.4],
   X4: [8, 11],
   GA,
@@ -51,24 +51,29 @@ const DIAGONAL: Inicio = {
   F: [10, 17],
   D: [16.8, 13.6],
   E: [3.2, 13.6],
-  P: [15.2, 5.4],
+  P: [16.2, 4.6],
   X1: [10.6, 11.6],
   X2: [14.4, 10.8],
   X3: [5.4, 10.4],
-  X4: [13.2, 6.6],
+  X4: [14.2, 5.2],
   GA,
 };
 
 const bloqueioNoEscanteio = passo(
-  "P para na frente do marcador de E. Quem bloqueia fica parado.",
-  { P: [5.7, 6], X2: [6.3, 8.5], X3: [8.6, 4.9] },
+  "P chega antes da cobrança e fica parado na frente do marcador de E.",
+  { P: [6.3, 6.1] },
   "D",
   "P",
 );
 
+const ARRANCADA_DE_E: Rota = [
+  [2.2, 5.8],
+  [6.4, 3.4],
+];
+
 const bloqueioNoLateral = passo(
-  "P bloqueia o marcador de E.",
-  { P: [15.3, 11.8], X3: [12.4, 8.6] },
+  "P chega antes da cobrança e fica parado no caminho do marcador de E.",
+  { P: [15.4, 11.8], X3: [12.4, 8.6] },
   "D",
   "P",
 );
@@ -76,20 +81,19 @@ const corridaPelaLinha = passo(
   "E sai do bloqueio e corre pela linha.",
   {
     E: [
-      [19.4, 15.6],
-      [17.6, 8.6],
+      [18.2, 15.4],
+      [17.2, 8.6],
     ],
-    X2: [13.6, 14],
     X1: [15.2, 7.2],
   },
   "D",
   "P",
 );
 
-/** Segue a linha e só então entra: assim a corrida e a cobrança chegam por lados diferentes. */
+/** Abre para dentro e volta à linha: assim a corrida e a cobrança chegam por lados diferentes. */
 const ENTRADA_DE_E: Rota = [
-  [18.2, 4.9],
-  [14.9, 4.4],
+  [16.6, 6.6],
+  [17.4, 4.6],
 ];
 
 const inicioDoOito = passo(
@@ -110,24 +114,9 @@ const escanteio: Tatica = {
       quandoUsar: "Use quando o marcador fica preso no bloqueio.",
       desenho: desenho(ESCANTEIO, "D", [
         bloqueioNoEscanteio,
-        passo(
-          "E arranca rente ao bloqueio, rumo ao segundo pau.",
-          {
-            E: [
-              [2.4, 5.4],
-              [6.4, 2.9],
-            ],
-            X2: [6.1, 8.6],
-          },
-          "D",
-          "P",
-        ),
-        passo(
-          "D cobra rasteiro na altura do segundo pau.",
-          { GA: [9.4, 0.8], X3: [8.7, 4.3] },
-          "E",
-        ),
-        passo("E finaliza de primeira.", {}, [9.4, -0.6]),
+        passo("E arranca rente ao bloqueio, rumo ao segundo pau.", { E: ARRANCADA_DE_E }, "D", "P"),
+        passo("D cobra rasteiro na altura do segundo pau.", { GA: [10, 0.8], X3: [8.7, 4.3] }, "E"),
+        passo("E finaliza de primeira.", {}, [9.2, -0.6]),
       ]),
     },
     {
@@ -139,24 +128,21 @@ const escanteio: Tatica = {
         passo(
           "E arranca igual. O marcador vai junto e fecha o segundo pau.",
           {
-            E: [
-              [2.4, 5.4],
-              [6.4, 2.9],
-            ],
+            E: ARRANCADA_DE_E,
             X2: [
-              [7.4, 6.2],
-              [8.2, 2.4],
+              [9.2, 7.8],
+              [8.1, 2.3],
             ],
-            X4: [10.4, 6.4],
+            X4: [10.6, 7],
           },
           "D",
         ),
         passo(
           "D toca para trás e F chega de frente para o gol.",
-          { F: [12.6, 8.4], GA: [10.4, 0.9] },
+          { F: [12.6, 8.4], GA: [10.2, 0.9] },
           "F",
         ),
-        passo("F finaliza.", {}, [11, -0.6]),
+        passo("F finaliza.", {}, [11.1, -0.6]),
       ]),
     },
   ],
@@ -166,21 +152,26 @@ const lateral: Tatica = {
   id: "lateral-com-paralela",
   nome: "Lateral com paralela",
   tipo: "Bola parada",
-  capa: { passo: 2, canto: [7.2, 2.8] },
+  capa: { passo: 2, canto: [7.2, 3.9] },
   variantes: [
     {
       id: "finaliza",
       nome: "Finaliza",
-      quandoUsar: "Use quando E recebe de frente para o gol.",
+      quandoUsar: "Use quando E domina na frente do marcador e tem caminho para o gol.",
       desenho: desenho(LATERAL, "D", [
         bloqueioNoLateral,
         corridaPelaLinha,
         passo(
           "D cobra no espaço, à frente de E. Nunca no pé.",
-          { E: ENTRADA_DE_E, X1: [13.2, 6], GA: [11, 1.2] },
+          { E: ENTRADA_DE_E, X1: [14.8, 7], GA: [11, 1.2] },
           "E",
         ),
-        passo("E finaliza cruzado.", { GA: [11.8, 0.3] }, [9, -0.6]),
+        passo(
+          "E entra em direção ao gol.",
+          { E: [13.6, 4.6], X1: [13.4, 6.9], GA: [12.1, 0.7] },
+          "E",
+        ),
+        passo("E finaliza cruzado.", {}, [9, -0.5]),
       ]),
     },
     {
@@ -192,7 +183,7 @@ const lateral: Tatica = {
         corridaPelaLinha,
         passo(
           "D cobra no espaço. O goleiro sai em E.",
-          { E: ENTRADA_DE_E, X1: [13.2, 6], GA: [13, 2.4] },
+          { E: ENTRADA_DE_E, X1: [14.8, 7], GA: [13, 2.4] },
           "E",
         ),
         passo(
@@ -240,7 +231,7 @@ const oito: Tatica = {
         ),
         passo(
           "D passa para E e corre por trás dele.",
-          { D: [6.4, 17.4], X1: [8.4, 12.4], X3: [5, 11.6] },
+          { D: [6.4, 17.4], X1: [8.4, 12.4], X3: [5.4, 11.6] },
           "E",
         ),
         passo(
@@ -251,7 +242,7 @@ const oito: Tatica = {
               [3.6, 18.6],
               [3.2, 14.4],
             ],
-            X1: [9.4, 12.2],
+            X1: [8.8, 12.2],
             P: [12.2, 5.5],
           },
           "E",
@@ -279,13 +270,13 @@ const oito: Tatica = {
               [17, 14.6],
             ],
             X1: [10.4, 12.4],
-            X2: [12.2, 11.6],
+            X2: [12, 11],
           },
           "D",
         ),
         passo(
           "F corre pela linha e recebe no espaço, atrás do marcador.",
-          { F: [17.4, 7], X2: [14.2, 9.4], P: [6.2, 5.2] },
+          { F: [17.4, 7], X2: [13.4, 8.8], P: [6.2, 5.2] },
           "F",
         ),
         passo(
@@ -303,20 +294,29 @@ const diagonal: Tatica = {
   id: "diagonal",
   nome: "Diagonal",
   tipo: "Movimento",
-  capa: { passo: 2, canto: [4.3, 4] },
+  sistema: "3-1",
+  capa: { passo: 2, canto: [4.3, 3.4] },
   variantes: [
     {
       id: "nas-costas",
       nome: "Nas costas",
       quandoUsar: "Use quando o marcador da ala olha só para a bola.",
       desenho: desenho(DIAGONAL, "D", [
-        passo("D toca para F.", { X1: [10.4, 12.4] }, "F"),
+        passo("D toca para F.", { X1: [11.8, 12.8] }, "F"),
         passo(
           "D corre em diagonal, pelas costas do marcador.",
-          { D: [7.6, 5.6], X2: [12.6, 10.4], X3: [6, 9] },
+          {
+            D: [
+              [16.6, 8.2],
+              [7.6, 5.6],
+            ],
+            X2: [12.8, 11],
+            X3: [6, 9],
+          },
           "F",
         ),
-        passo("F lança e D recebe de frente para o gol.", { GA: [9.4, 1] }, "D"),
+        passo("F lança e D recebe de frente para o gol.", { GA: [9, 1] }, "D"),
+        passo("D finaliza.", {}, [11, -0.6]),
       ]),
     },
   ],

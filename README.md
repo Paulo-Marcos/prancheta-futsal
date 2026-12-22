@@ -14,6 +14,7 @@ endereço.
 ## Documentação
 
 - [Especificação](docs/especificacao.md): o que a primeira entrega faz e o que fica para depois.
+- [Catálogo de exemplos](docs/catalogo.md): as regras do jogo que as táticas de exemplo seguem.
 - [Decisões de arquitetura](docs/adr/): por que Expo, Supabase e desenho em JSON.
 - [Execução](docs/execucao.md): como o trabalho é dividido entre controlador e executores.
 - [AGENTS.md](AGENTS.md): regras para quem escreve código aqui, pessoa ou agente.
