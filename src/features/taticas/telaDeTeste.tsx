@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, userEvent } from "@testing-library/react-native";
 import type { Component } from "react";
 import { View } from "react-native";
+import { getAnimatedStyle } from "react-native-reanimated";
 import { DURACAO_DO_PASSO } from "./useReproducao";
 import { TATICA } from "./taticaDeTeste";
 import { TelaDaTatica } from "./TelaDaTatica";
@@ -95,3 +96,28 @@ export async function seguir(nome = "Continuar") {
   await tocar(nome);
   await respirar();
 }
+
+/** A peça da ala esquerda, que é quem corre na tática de teste. */
+export const pecaE = () =>
+  screen.container
+    .queryAll(
+      (no) =>
+        no.type === "View" &&
+        no
+          .queryAll((filho) => filho.type === "RNSVGTSpan")
+          .map((letra) => letra.props.content)
+          .join("") === "E",
+    )
+    .at(-1);
+
+/** Em metros, para medir quanto a peça andou. O tipo da versão web diz que a função não recebe nada. */
+export function lugarDaPecaE() {
+  const ler = getAnimatedStyle as unknown as (peca: unknown) => ReturnType<typeof emMetros>;
+  const [x, y] = ler(pecaE()).transform;
+  return { x: x!.translateX! / 10, y: y!.translateY! / 10 };
+}
+
+/** Onde fica o quadro de 3,2 m da peça, com a quadra a 10 px por metro. */
+export const emMetros = (x: number, y: number) => ({
+  transform: [{ translateX: (x + 1.2 - 1.6) * 10 }, { translateY: (y + 2 - 1.6) * 10 }],
+});
