@@ -1,0 +1,261 @@
+import { abrirPasso, curvar, moverPeca, passarBola } from "../jogada/edicao";
+import { alternarGoleiro, FORMACOES } from "../jogada/formacoes";
+import type { Ponto } from "../quadra/medidas";
+import { escolherCapa } from "../tatica/capa";
+import { arrematar, criarTatica, trocarDesenho } from "../tatica/criar";
+import { lerTatica } from "../tatica/lerTatica";
+import type { Tatica } from "../tatica/tatica";
+import { comprimir } from "./compressao";
+import { criarEscriba } from "./escriba";
+import { LIMITES, percorrerTatica } from "./formato";
+import { emLetras } from "./base62";
+import { acharLink, emoldurar, escreverLink, lerLink, VERSAO_DO_LINK } from "./link";
+import { COMPLETA, criarAcaso, sortearTatica } from "./taticaDeTeste";
+import { VOCABULARIO } from "./vocabulario";
+
+const codigoDe = (tatica: Tatica) => escreverLink(tatica).split("#")[1]!;
+/** Um link bem emoldurado com o que se quiser dentro, como faria quem quer enganar o app. */
+const forjar = (escrever: Parameters<typeof comprimir>[1]) =>
+  emoldurar(
+    VERSAO_DO_LINK,
+    emLetras(
+      comprimir((fio) => criarEscriba(fio).texto(VOCABULARIO, VOCABULARIO.length), escrever),
+    ),
+  );
+const CODIGO = codigoDe(COMPLETA);
+
+describe("ida e volta", () => {
+  it("traz a tática igual, com tudo o que a tela mostra", () => {
+    const lido = lerLink(CODIGO);
+    expect(lido).toEqual({ tatica: COMPLETA });
+    // A ordem é a em que as peças são desenhadas, umas sobre as outras.
+    const { tatica } = lido as { tatica: Tatica };
+    expect(Object.keys(tatica.variantes[0].desenho.inicio.pecas)).toEqual([
+      "P",
+      "F",
+      "E",
+      "D",
+      "G",
+    ]);
+  });
+
+  it("vale para 150 táticas sorteadas, em qualquer lugar da quadra", () => {
+    for (let semente = 0; semente < 150; semente++) {
+      const tatica = lerTatica(sortearTatica(semente));
+      expect(lerLink(codigoDe(tatica))).toEqual({ tatica });
+    }
+  });
+
+  it("vale para uma tática nova, sem passos", () => {
+    const nova = criarTatica({ id: "n", nome: "Nova", tipo: "Rotação", formacao: "Escanteio" });
+    expect(lerLink(codigoDe(nova))).toEqual({ tatica: nova });
+    expect(lerLink(codigoDe(arrematar(nova)))).toEqual({ tatica: arrematar(nova) });
+  });
+
+  it("guarda até meio emoji, que sobra quando o campo corta o texto no limite", () => {
+    const nome = "Gol 🧤".slice(0, 5);
+    expect(lerLink(codigoDe({ ...COMPLETA, nome }))).toEqual({ tatica: { ...COMPLETA, nome } });
+  });
+
+  it("não arredonda nada do que o editor grava, porque ele já grava em centímetros", () => {
+    const { inteiro, um } = criarAcaso(3);
+    const solto = (): Ponto => [inteiro(1e6) / 45_678.9 - 1, inteiro(1e6) / 45_678.9 - 1];
+    for (const formacao of FORMACOES) {
+      let tatica = criarTatica({ id: "e", nome: "Editada", tipo: "Rotação", formacao });
+      let desenho = alternarGoleiro(tatica.variantes[0].desenho);
+      for (let numero = 1; numero <= 6; numero++) {
+        desenho = abrirPasso(desenho);
+        for (const peca of ["F", "E", "G", "X2"] as const) {
+          desenho = moverPeca(desenho, numero, peca, solto());
+          desenho = curvar(desenho, numero, peca, solto());
+          desenho = moverPeca(desenho, um([0, numero]), peca, solto());
+        }
+        desenho = passarBola(desenho, numero, um(["D", "P", solto()]));
+      }
+      tatica = arrematar(trocarDesenho(tatica, "variante-1", desenho));
+      expect(tatica.variantes[0].desenho.passos).toHaveLength(6);
+      expect(lerLink(codigoDe(tatica))).toEqual({ tatica });
+    }
+  });
+
+  it("arredonda ao centímetro o que não veio do editor, e só uma vez", () => {
+    const [principal, ...outras] = COMPLETA.variantes;
+    const pecas = { ...principal.desenho.inicio.pecas, F: [9.99801, 17.4972] as const };
+    const desenho = { ...principal.desenho, inicio: { ...principal.desenho.inicio, pecas } };
+    const quebrada: Tatica = { ...COMPLETA, variantes: [{ ...principal, desenho }, ...outras] };
+    const { tatica } = lerLink(codigoDe(quebrada)) as { tatica: Tatica };
+    expect(tatica.variantes[0].desenho.inicio.pecas.F).toEqual([10, 17.5]);
+    expect(lerLink(codigoDe(tatica))).toEqual({ tatica });
+  });
+
+  it("quem recebeu e mandou adiante manda a mesma tática", () => {
+    const adotada = { ...COMPLETA, id: "outro-id", origem: COMPLETA.id };
+    expect(codigoDe(adotada)).toBe(CODIGO);
+  });
+
+  it("os links já enviados continuam abrindo: o formato da versão 1 não muda", () => {
+    expect(CODIGO).toBe(
+      "103G1ZXIJXAfUnpFoZtqdWsTXlw6SCHlHW8ec6c4xt6Wj2cO1b8gVVTeEg1AxrcA7S7oEz4pwjIC3yW3JhFxjf8CzWfMHIyLXogkgTTit2gAFw8AELv9YesSkuvdcF8vB3fo6mTtH8VHSDA2DFD99igE3BxsrHE6MsU9JKkLVJqoEhvN9PreJD7OgSp1g1WJEGJqNuKxPYcBB8Zcx687",
+    );
+    // O começo traz o tamanho e a soma de todas as letras: basta ele para provar um link comprido.
+    const longa = sortearTatica(5, { variantes: 4, passos: 8, cheia: true });
+    expect(codigoDe(longa).slice(0, 10)).toBe("112L2ViSuQ");
+  });
+});
+
+describe("tamanho", () => {
+  it("só usa letras e números, que nenhum aplicativo corta ou formata", () => {
+    expect(escreverLink(COMPLETA)).toMatch(/^\/recebida#[0-9A-Za-z]+$/);
+  });
+
+  it("4 variantes de 8 passos com os textos cheios cabem em 6 mil letras", () => {
+    const cheia = sortearTatica(5, { variantes: 4, passos: 8, cheia: true });
+    expect(escreverLink(cheia).length).toBeLessThan(6000);
+    expect(lerLink(codigoDe(cheia))).toEqual({ tatica: cheia });
+  });
+
+  it("recusa a tática que passa do que um link leva", () => {
+    const enorme = sortearTatica(5, { variantes: 20, passos: 30, cheia: true });
+    expect(() => escreverLink(enorme)).toThrow("grande demais");
+    expect(() => escreverLink({ ...COMPLETA, texto: "a".repeat(601) })).toThrow("600");
+    expect(() => escreverLink({ ...COMPLETA, nome: " " })).toThrow("conferência");
+  });
+});
+
+describe("link estragado", () => {
+  it("cortado em qualquer ponto, veio incompleto", () => {
+    for (let fim = 0; fim < CODIGO.length; fim++) {
+      expect(lerLink(CODIGO.slice(0, fim))).toEqual({ problema: "incompleto" });
+    }
+  });
+
+  it("com qualquer letra trocada, não abre", () => {
+    for (let i = 0; i < CODIGO.length; i++) {
+      const outra = CODIGO[i] === "x" ? "y" : "x";
+      expect(lerLink(CODIGO.slice(0, i) + outra + CODIGO.slice(i + 1))).toHaveProperty("problema");
+    }
+    expect(lerLink(CODIGO.toLowerCase())).toHaveProperty("problema");
+  });
+
+  it("de um app mais novo, diz isso em vez de estragado, mas só se chegou inteiro", () => {
+    const futuro = emoldurar(
+      VERSAO_DO_LINK + 1,
+      "miolo que este app nem tenta entender".replace(/ /g, ""),
+    );
+    expect(lerLink(futuro)).toEqual({ problema: "futuro" });
+    expect(lerLink(futuro.slice(0, -1))).toEqual({ problema: "incompleto" });
+    expect(lerLink("9" + CODIGO.slice(1))).toEqual({ problema: "alterado" });
+    expect(lerLink(emoldurar(0, "abc"))).toEqual({ problema: "alterado" });
+  });
+
+  it("lixo sorteado nunca derruba o app nem vira tática, nem com a moldura certa", () => {
+    const { inteiro, um } = criarAcaso(9);
+    const letras = [..."0123456789ABCXYZabcxyz"];
+    for (let vez = 0; vez < 300; vez++) {
+      const lixo = Array.from({ length: inteiro(400) }, () => um(letras)).join("");
+      expect(lerLink(lixo)).toHaveProperty("problema");
+      const lido = lerLink(emoldurar(VERSAO_DO_LINK, lixo));
+      if ("tatica" in lido) expect(lerTatica(lido.tatica)).toBe(lido.tatica);
+    }
+    for (const estranho of ["", "#", "🧤", "%", "../../x", "<script>", "\0".repeat(50)]) {
+      expect(lerLink(estranho)).toEqual({ problema: "incompleto" });
+    }
+  });
+});
+
+describe("link feito para enganar", () => {
+  const [principal, ...outras] = COMPLETA.variantes;
+  const comPasso = (passo: object): Tatica => ({
+    ...COMPLETA,
+    variantes: [
+      {
+        ...principal,
+        desenho: {
+          ...principal.desenho,
+          passos: [{ ...principal.desenho.passos[0]!, ...passo }],
+        },
+      },
+      ...outras,
+    ],
+  });
+
+  it.each<[string, Tatica]>([
+    ["peça longe da quadra", comPasso({ movimentos: { E: { ate: [600, 1] } } })],
+    ["curva por fora da quadra", comPasso({ movimentos: { E: { ate: [6, 1], via: [6, 90] } } })],
+    ["movimento de quem não está em quadra", comPasso({ movimentos: { X1: { ate: [6, 1] } } })],
+    ["bola com quem não está em quadra", comPasso({ bola: "GA" })],
+    ["bola fora do mundo", comPasso({ bola: [50, 50] })],
+    ["bloqueio do goleiro", comPasso({ bloqueio: "G" })],
+    ["nome em branco", { ...COMPLETA, nome: "  " }],
+    ["tipo com espaço sobrando", { ...COMPLETA, tipo: " Rotação" }],
+    ["duas variantes com o mesmo id", { ...COMPLETA, variantes: [principal, principal] }],
+  ])("recusa %s", (_, tatica) => {
+    expect(lerLink(forjar((fio) => void percorrerTatica(fio, tatica)))).toEqual({
+      problema: "alterado",
+    });
+  });
+
+  it.each<Tatica["capa"]>([
+    { passo: 9, canto: [0, 0] },
+    { passo: 0, canto: [500, 0] },
+  ])("troca a capa que mostraria o vazio: %j", (capa) => {
+    const lido = lerLink(codigoDe({ ...COMPLETA, capa }));
+    expect(lido).toEqual({
+      tatica: { ...COMPLETA, capa: escolherCapa(principal.desenho) },
+    });
+  });
+
+  it("para no primeiro excesso, sem ler o resto", () => {
+    let lidos = 0;
+    const infinito = () => {
+      lidos++;
+      return 0x41;
+    };
+    expect(() => percorrerTatica(infinito)).toThrow(`${LIMITES.id}`);
+    expect(lidos).toBe(LIMITES.id + 1);
+  });
+
+  it("poucas letras que se abrem em muitas param no limite total", () => {
+    const [longo] = [{ ...principal, quandoUsar: "\u{ffff}".repeat(200) }];
+    const muitas = Array.from({ length: 20 }, (_, i) => ({
+      ...longo,
+      id: `v${i}`,
+      desenho: {
+        ...principal.desenho,
+        passos: new Array(30).fill({ texto: "\u{ffff}".repeat(200), movimentos: {}, bola: "E" }),
+      },
+    })) as unknown as Tatica["variantes"];
+    expect(() => percorrerTatica((byte) => byte, { ...COMPLETA, variantes: muitas })).toThrow(
+      "grande demais",
+    );
+  });
+});
+
+describe("achar na mensagem", () => {
+  const link = `https://site.exemplo${escreverLink(COMPLETA)}`;
+  const ler = (mensagem: string) => {
+    const achado = acharLink(mensagem);
+    return achado === null ? null : lerLink(achado);
+  };
+
+  it.each([
+    ["sozinho", link],
+    ["no meio da conversa", `Segue a tática:\n${link}\nTreina hoje!`],
+    ["com ponto ou parênteses no fim", `(${link}).`],
+    ["colado na linha seguinte por um campo de uma linha só", `Segue:${link}Treina hoje`],
+    ["quebrado em linhas por um e-mail", link.replace(/.{60}/g, "$&\r\n")],
+    ["com o # trocado por %23", link.replace("#", "%23")],
+    ["com barra antes do #", link.replace("#", "/#")],
+  ])("abre o link %s", (_, mensagem) => {
+    expect(ler(mensagem)).toEqual({ tatica: COMPLETA });
+  });
+
+  it("separa quem não mandou link de quem mandou um cortado", () => {
+    expect(ler("oi, segue a tática")).toBeNull();
+    expect(ler("https://site.exemplo/recebidas#abc")).toBeNull();
+    expect(ler(link.slice(0, link.indexOf("#")))).toEqual({ problema: "incompleto" });
+    expect(ler(`${link.slice(0, -9)}\n\nOlha essa tática que o professor mandou`)).toEqual({
+      problema: "incompleto",
+    });
+  });
+});

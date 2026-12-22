@@ -6,13 +6,13 @@ import { limparTipo, TAMANHO_DO_TIPO } from "./tipos";
 /** Lê uma tática de fora ou falha dizendo por quê. Todo desenho dela passa por `lerDesenho`. */
 export function lerTatica(valor: unknown): Tatica {
   if (!ehObjeto(valor)) throw new Error("A tática não é um objeto.");
-  const { id, nome, tipo, sistema, texto, capa, variantes } = valor;
+  const { id, origem, nome, tipo, sistema, texto, capa, variantes } = valor;
   if (!temTexto(id) || !temTexto(nome)) throw new Error("A tática precisa de id e nome.");
   if (!ehTipo(tipo)) {
     throw new Error(`O tipo é um texto de 1 a ${TAMANHO_DO_TIPO} letras, sem espaço sobrando.`);
   }
-  if (!ehTextoOpcional(sistema) || !ehTextoOpcional(texto)) {
-    throw new Error("Sistema e orientação são texto.");
+  if (![origem, sistema, texto].every(ehTextoOpcional)) {
+    throw new Error("Origem, sistema e orientação são texto.");
   }
   if (!ehCapa(capa)) throw new Error("A capa precisa de passo e canto.");
   if (!Array.isArray(variantes) || variantes.length === 0) {
@@ -63,6 +63,6 @@ function temTexto(valor: unknown): valor is string {
   return typeof valor === "string" && valor.trim() !== "";
 }
 
-function ehTextoOpcional(valor: unknown): valor is string | undefined {
+function ehTextoOpcional(valor: unknown): boolean {
   return valor === undefined || typeof valor === "string";
 }
