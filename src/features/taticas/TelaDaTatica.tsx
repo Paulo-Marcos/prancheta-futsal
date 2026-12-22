@@ -1,0 +1,106 @@
+import { useState } from "react";
+import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Coluna } from "@/compartilhado/controles/Coluna";
+import { Texto } from "@/compartilhado/controles/Texto";
+import { useOpcoesPorTeclado } from "@/compartilhado/controles/useOpcoesPorTeclado";
+import type { Area } from "@/compartilhado/quadra/enquadramento";
+import { alturas, cores } from "@/compartilhado/tema/tema";
+import type { Tatica } from "@/dominio/tatica/tatica";
+import { Aprender } from "./Aprender";
+import { Topo } from "./Topo";
+import { Treinar } from "./Treinar";
+import { usePosicaoEscolhida } from "./usePosicaoEscolhida";
+
+type Modo = "aprender" | "treinar";
+
+/** A variante e a posição valem para os dois modos: treina-se o que se acabou de ver. */
+export function TelaDaTatica({ tatica }: { tatica: Tatica }) {
+  const margens = useSafeAreaInsets();
+  const [modo, setModo] = useState<Modo>("aprender");
+  const [revisao, setRevisao] = useState({ passo: 0, comFoco: false });
+  const [varianteId, setVarianteId] = useState(tatica.variantes[0].id);
+  const [posicao, escolherPosicao] = usePosicaoEscolhida();
+  const [area, setArea] = useState<Area | null>(null);
+  const variante = tatica.variantes.find(({ id }) => id === varianteId) ?? tatica.variantes[0];
+  const treinando = modo === "treinar" && posicao !== null;
+
+  function abrir(novo: Modo, passo = 0, comFoco = false) {
+    setRevisao({ passo, comFoco });
+    setModo(novo);
+  }
+
+  const medir = ({ nativeEvent: { layout } }: LayoutChangeEvent) =>
+    setArea({ largura: layout.width, altura: layout.height });
+
+  return (
+    <View style={estilos.tela}>
+      <Coluna style={{ backgroundColor: cores.cartao, paddingBottom: margens.bottom }}>
+        <Topo titulo={tatica.nome} apoio={treinando ? variante.nome : undefined}>
+          <Abas modo={modo} aoTrocar={(novo) => abrir(novo)} />
+        </Topo>
+        <ScrollView contentContainerStyle={estilos.conteudo} onLayout={medir} testID="conteudo">
+          {treinando ? (
+            <Treinar
+              variante={variante}
+              posicao={posicao}
+              aoEscolherPosicao={escolherPosicao}
+              aoRever={(passo, peloTeclado) => abrir("aprender", passo, peloTeclado)}
+              area={area}
+            />
+          ) : (
+            <Aprender
+              tatica={tatica}
+              variante={variante}
+              aoEscolherVariante={setVarianteId}
+              posicao={posicao}
+              aoEscolherPosicao={escolherPosicao}
+              passoInicial={revisao.passo}
+              comFoco={revisao.comFoco}
+              area={area}
+            />
+          )}
+        </ScrollView>
+      </Coluna>
+    </View>
+  );
+}
+
+const MODOS: readonly Modo[] = ["aprender", "treinar"];
+const NOME_DO_MODO: Record<Modo, string> = { aprender: "Aprender", treinar: "Treinar" };
+
+function Abas({ modo, aoTrocar }: { modo: Modo; aoTrocar: (modo: Modo) => void }) {
+  const opcao = useOpcoesPorTeclado({ valores: MODOS, escolhido: modo, aoEscolher: aoTrocar });
+  return (
+    <View role="tablist" style={estilos.modos}>
+      {MODOS.map((este, i) => (
+        <Pressable
+          key={este}
+          {...opcao(i)}
+          role="tab"
+          aria-selected={este === modo}
+          style={[estilos.aba, este === modo && estilos.abaAtiva]}
+        >
+          <Texto peso={700} cor={este === modo ? cores.marinho : cores.cartao}>
+            {NOME_DO_MODO[este]}
+          </Texto>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+const estilos = StyleSheet.create({
+  tela: { flex: 1, backgroundColor: cores.fundo },
+  modos: { flexDirection: "row", gap: 6, paddingHorizontal: 16, paddingBottom: 12 },
+  aba: {
+    flex: 1,
+    minHeight: alturas.toque,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.12)",
+  },
+  abaAtiva: { backgroundColor: cores.cartao },
+  conteudo: { flexGrow: 1 },
+});
