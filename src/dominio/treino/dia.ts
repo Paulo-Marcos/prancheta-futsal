@@ -80,15 +80,16 @@ export const numeroDoDia = (dia: Dia): number => partes(dia)[2];
 /** "terça" */
 export const nomearDiaDaSemana = (dia: Dia): string => SEMANA[diaDaSemana(dia)]!;
 
-/** "22 de dezembro" */
-export function nomearData(dia: Dia): string {
-  const [, mes, numero] = partes(dia);
-  return `${numero === 1 ? "1º" : numero} de ${MESES[mes - 1]}`;
+/** "22 de dezembro". Com `hoje`, um dia de outro ano diz qual: "4 de janeiro de 2027". */
+export function nomearData(dia: Dia, hoje: Dia = dia): string {
+  const [ano, mes, numero] = partes(dia);
+  const data = `${numero === 1 ? "1º" : numero} de ${MESES[mes - 1]}`;
+  return ano === partes(hoje)[0] ? data : `${data} de ${ano}`;
 }
 
-/** "Terça, 22 de dezembro" */
-export const nomearDia = (dia: Dia): string =>
-  `${maiuscula(nomearDiaDaSemana(dia))}, ${nomearData(dia)}`;
+/** "Terça, 22 de dezembro", com o ano na mesma regra. */
+export const nomearDia = (dia: Dia, hoje?: Dia): string =>
+  `${maiuscula(nomearDiaDaSemana(dia))}, ${nomearData(dia, hoje)}`;
 
 /** "Dezembro de 2026" */
 export function nomearMes(mes: Mes): string {

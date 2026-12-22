@@ -80,6 +80,12 @@ it("dá o nome como se fala", () => {
   expect(nomearMes("2027-03")).toBe("Março de 2027");
 });
 
+it("diz o ano só quando não é o de hoje", () => {
+  expect(nomearDia("2026-01-05", "2026-12-22")).toBe("Segunda, 5 de janeiro");
+  expect(nomearDia("2027-01-05", "2026-12-22")).toBe("Terça, 5 de janeiro de 2027");
+  expect(nomearDia("2025-12-31", "2026-12-22")).toBe("Quarta, 31 de dezembro de 2025");
+});
+
 describe("horário de verão", () => {
   const LOCAIS = [
     "getDate",

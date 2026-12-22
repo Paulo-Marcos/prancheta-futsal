@@ -49,7 +49,7 @@ function dizerDia(dia: Dia, hoje: Dia): string {
   if (faltam === 0) return "Hoje";
   if (faltam === 1) return "Amanhã";
   const perto = faltam > 0 && (faltam < 7 || mesDe(dia) === mesDe(hoje));
-  return perto ? maiuscula(nomearDiaDaSemana(dia)) : nomearData(dia);
+  return perto ? maiuscula(nomearDiaDaSemana(dia)) : nomearData(dia, hoje);
 }
 
 /** Texto que ordena no tempo. */

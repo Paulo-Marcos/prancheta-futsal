@@ -56,7 +56,7 @@ it.each([
   ["2026-12-21", "Hoje, 20h"],
   ["2026-12-22", "Amanhã, 20h"],
   ["2026-12-29", "Terça, 20h"],
-  ["2027-01-05", "5 de janeiro, 20h"],
+  ["2027-01-05", "5 de janeiro de 2027, 20h"],
   ["2026-12-15", "15 de dezembro, 20h"],
 ])("em 21/12, o treino de %s é %s", (dia, texto) => {
   expect(dizerQuando(treino(dia), SEGUNDA)).toBe(texto);
