@@ -1,11 +1,12 @@
 import { useRef, useState, type ComponentRef } from "react";
 import { StyleSheet, View, type GestureResponderEvent, type KeyDownEvent } from "react-native";
 import { descreverLugar } from "@/dominio/quadra/lugar";
-import { QUADRA, type Ponto } from "@/dominio/quadra/medidas";
+import { dentroDaQuadra, QUADRA, type Ponto } from "@/dominio/quadra/medidas";
 import { useFocoAoAbrir } from "../controles/useFocoAoAbrir";
 import { pontoDoToque } from "./enquadramento";
 import { Folha } from "./Folha";
-import { Mira } from "./Mira";
+import { andarPelaTecla } from "./teclado";
+import { Mira, type TomDaMira } from "./Mira";
 
 export type Toque = {
   aoTocar: (ponto: Ponto) => void;
@@ -15,23 +16,19 @@ export type Toque = {
   aoMirar?: (mirando: boolean) => void;
   /** Quem já vinha pelo teclado segue daqui, sem procurar a quadra de novo. */
   comFoco?: boolean;
+  tom?: TomDaMira;
+  /** Até onde a mira vai. Sem isto, até as linhas. */
+  prender?: (ponto: Ponto) => Ponto;
 };
 type Props = Toque & { larguraEmPixels: number };
 
 /** Mais do que isto entre encostar e soltar é rolagem, não resposta. */
 const FOLGA_DO_DEDO = 10;
-/** Meio metro por tecla: fino para os dois metros de tolerância, e segurar a tecla corre. */
-const PASSO_DA_MIRA = 0.5;
-const SETAS: Record<string, Ponto> = {
-  ArrowLeft: [-PASSO_DA_MIRA, 0],
-  ArrowRight: [PASSO_DA_MIRA, 0],
-  ArrowUp: [0, -PASSO_DA_MIRA],
-  ArrowDown: [0, PASSO_DA_MIRA],
-};
 
 /** Recebe a resposta na quadra, pelo dedo ou pela mira do teclado, e a devolve em metros. */
 export function AreaDeToque(props: Props) {
   const { larguraEmPixels, aoTocar, inicioDaMira, aoMirar, comFoco = false } = props;
+  const { tom, prender = dentroDaQuadra } = props;
   const area = useRef<ComponentRef<typeof View>>(null);
   const encosto = useRef<{ x: number; y: number } | null>(null);
   // O clique também dá foco; a mira só interessa a quem chegou pelo teclado.
@@ -66,10 +63,10 @@ export function AreaDeToque(props: Props) {
 
   function teclar(evento: KeyDownEvent) {
     const { key, repeat } = evento.nativeEvent;
-    const seta = SETAS[key];
-    if (seta) {
+    const destino = andarPelaTecla(mira, key);
+    if (destino) {
       evento.preventDefault();
-      setMovida(dentroDaQuadra([mira[0] + seta[0], mira[1] + seta[1]]));
+      setMovida(prender(destino));
       mostrarMira(true);
     } else if (key === "Enter" && mirando && !repeat) {
       evento.preventDefault();
@@ -103,14 +100,9 @@ export function AreaDeToque(props: Props) {
     >
       {mirando && (
         <Folha>
-          <Mira ponto={mira} />
+          <Mira ponto={mira} tom={tom} />
         </Folha>
       )}
     </View>
   );
-}
-
-function dentroDaQuadra([x, y]: Ponto): Ponto {
-  const entre = (valor: number, teto: number) => Math.min(Math.max(valor, 0), teto);
-  return [entre(x, QUADRA.largura), entre(y, QUADRA.meioCampo)];
 }

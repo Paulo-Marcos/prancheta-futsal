@@ -1,4 +1,4 @@
-import { misturar, type Ponto } from "../quadra/medidas";
+import { distancia, misturar, type Ponto } from "../quadra/medidas";
 import type { Bola, Desenho, Movimento, Peca } from "./jogada";
 
 /** Onde cada peça está num instante da jogada. */
@@ -21,6 +21,12 @@ export function quadroApos(desenho: Desenho, passos: number): Quadro {
     bola = passo.bola;
   }
   return { pecas, bola };
+}
+
+/** Bola solta volta da gravação como outro par de números: vale o lugar, não a referência. */
+export function mesmaBola(a: Bola, b: Bola): boolean {
+  if (typeof a === "string" || typeof b === "string") return a === b;
+  return distancia(a, b) === 0;
 }
 
 export function movimentosDe(movimentos: Partial<Record<Peca, Movimento>>): [Peca, Movimento][] {

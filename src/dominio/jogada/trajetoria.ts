@@ -1,6 +1,7 @@
 import { distancia, misturar, type Ponto } from "../quadra/medidas";
 import type { Desenho, Peca } from "./jogada";
 import {
+  mesmaBola,
   movimentosDe,
   pontoDaBola,
   quadroApos,
@@ -31,7 +32,7 @@ export function trajetoriasDoPasso(desenho: Desenho, numero: number): Trajetoria
     peca,
     pontos: caminhoDaPeca(desenho, numero, peca),
   }));
-  if (antes.bola !== depois.bola) {
+  if (!mesmaBola(antes.bola, depois.bola)) {
     trajetorias.push({
       tipo: typeof depois.bola === "string" ? "passe" : "chute",
       peca: "bola",

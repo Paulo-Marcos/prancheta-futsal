@@ -2,7 +2,6 @@ import { useRef, type ComponentRef } from "react";
 import { StyleSheet, View } from "react-native";
 import { BarrasDePasso } from "@/compartilhado/controles/BarrasDePasso";
 import { Botao, BotaoDeIcone } from "@/compartilhado/controles/Botao";
-import { Chips } from "@/compartilhado/controles/Chips";
 import { SeletorDePosicao } from "@/compartilhado/controles/SeletorDePosicao";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { encaixarQuadra, type Area } from "@/compartilhado/quadra/enquadramento";
@@ -10,8 +9,10 @@ import { Quadra } from "@/compartilhado/quadra/Quadra";
 import { cores } from "@/compartilhado/tema/tema";
 import type { Posicao, Variante } from "@/dominio/jogada/jogada";
 import type { Tatica } from "@/dominio/tatica/tatica";
-import { Painel, PAINEL_ESSENCIAL } from "./Painel";
-import { useEcoDoToque } from "./useEcoDoToque";
+import { Painel, PAINEL_ESSENCIAL } from "@/compartilhado/controles/Painel";
+import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
+import { EscolhaDeVariante } from "./EscolhaDeVariante";
+import { SemPassos } from "./SemPassos";
 import { useReproducao } from "./useReproducao";
 
 type Props = {
@@ -24,13 +25,15 @@ type Props = {
   passoInicial: number;
   /** Quem veio pelo teclado segue de "Próximo passo". */
   comFoco: boolean;
+  /** A pessoa criou esta tática e pode mudá-la. */
+  editavel: boolean;
   area: Area | null;
 };
 
 /** Abre pausada, na posição inicial: quem estuda decide quando a jogada anda. */
 export function Aprender(props: Props) {
   const { tatica, variante, aoEscolherVariante, posicao, aoEscolherPosicao } = props;
-  const { passoInicial, comFoco, area } = props;
+  const { passoInicial, comFoco, editavel, area } = props;
   const principal = useRef<ComponentRef<typeof View>>(null);
   const { desenho } = variante;
   const total = desenho.passos.length;
@@ -41,7 +44,9 @@ export function Aprender(props: Props) {
   const titulo = passo === 0 ? "Posição inicial" : `Passo ${passo} de ${total}`;
   const texto =
     desenho.passos[passo - 1]?.texto ??
-    "Veja onde cada um começa. Toque em Próximo passo para andar.";
+    (total === 0
+      ? "Ainda sem passos."
+      : "Veja onde cada um começa. Toque em Próximo passo para andar.");
   const noFim = passo === total;
 
   function andar() {
@@ -65,54 +70,55 @@ export function Aprender(props: Props) {
         alturaMaxima={alturaMaxima}
         rotulo={`${tatica.nome}, ${titulo.toLowerCase()}. ${texto}`}
       />
-      <Painel style={encolheu ? estilos.painelBaixo : estilos.painel}>
-        <BarrasDePasso total={total} feitos={passo} aoIrPara={irPara} rentes={encolheu} />
-        <View aria-live="polite" style={estilos.explicacao}>
-          <Texto tamanho={14} peso={700} cor={cores.suave}>
-            {titulo}
-          </Texto>
-          <Texto tamanho={17} peso={600}>
-            {texto}
-          </Texto>
-        </View>
-        <View style={estilos.botoes}>
-          <BotaoDeIcone
-            icone="volta"
-            rotulo="Voltar um passo"
-            espessura={2.4}
-            desativado={passo === 0}
-            aoTocar={() => !ehEco() && voltar()}
-          />
-          <Botao
-            ref={principal}
-            aoTocar={() => !ehEco() && andar()}
-            comFoco={comFoco}
-            style={estilos.principal}
-          >
-            {noFim ? "Ver de novo" : "Próximo passo"}
-          </Botao>
-          <BotaoDeIcone
-            icone="reproduzir"
-            rotulo="Reproduzir tudo"
-            aoTocar={() => !ehEco() && reproduzirTudo()}
-          />
-        </View>
-        <SeletorDePosicao escolhida={posicao} aoEscolher={aoEscolherPosicao} />
-        <View style={estilos.variantes}>
-          {tatica.variantes.length > 1 && (
-            <Chips
-              rotulo="Variante"
-              opcoes={tatica.variantes.map(({ id, nome }) => ({ valor: id, nome }))}
-              escolhida={variante.id}
-              aoEscolher={(id) => {
-                irPara(0);
-                aoEscolherVariante(id);
-              }}
-              style={estilos.chips}
-            />
-          )}
-          <Texto cor={cores.suave}>{variante.quandoUsar}</Texto>
-        </View>
+      <Painel
+        style={total === 0 ? estilos.semPassos : encolheu ? estilos.painelBaixo : estilos.painel}
+      >
+        {total === 0 ? (
+          <SemPassos tatica={tatica} editavel={editavel} />
+        ) : (
+          <>
+            <BarrasDePasso total={total} feitos={passo} aoIrPara={irPara} rentes={encolheu} />
+            <View aria-live="polite" style={estilos.explicacao}>
+              <Texto tamanho={14} peso={700} cor={cores.suave}>
+                {titulo}
+              </Texto>
+              <Texto tamanho={17} peso={600}>
+                {texto}
+              </Texto>
+            </View>
+            <View style={estilos.botoes}>
+              <BotaoDeIcone
+                icone="volta"
+                rotulo="Voltar um passo"
+                espessura={2.4}
+                desativado={passo === 0}
+                aoTocar={() => !ehEco() && voltar()}
+              />
+              <Botao
+                ref={principal}
+                aoTocar={() => !ehEco() && andar()}
+                comFoco={comFoco}
+                style={estilos.principal}
+              >
+                {noFim ? "Ver de novo" : "Próximo passo"}
+              </Botao>
+              <BotaoDeIcone
+                icone="reproduzir"
+                rotulo="Reproduzir tudo"
+                aoTocar={() => !ehEco() && reproduzirTudo()}
+              />
+            </View>
+            <SeletorDePosicao escolhida={posicao} aoEscolher={aoEscolherPosicao} />
+          </>
+        )}
+        <EscolhaDeVariante
+          tatica={tatica}
+          variante={variante}
+          aoEscolher={(id) => {
+            irPara(0);
+            aoEscolherVariante(id);
+          }}
+        />
       </Painel>
     </>
   );
@@ -121,9 +127,8 @@ export function Aprender(props: Props) {
 const estilos = StyleSheet.create({
   painel: { gap: 12 },
   painelBaixo: { gap: 14 },
+  semPassos: { gap: 16 },
   explicacao: { minHeight: 68 },
   botoes: { flexDirection: "row", gap: 10 },
   principal: { flex: 1 },
-  variantes: { borderTopWidth: 1, borderTopColor: cores.linha, paddingTop: 14, gap: 10 },
-  chips: { flexWrap: "wrap" },
 });
