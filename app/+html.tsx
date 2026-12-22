@@ -2,6 +2,9 @@ import { ScrollViewStyleReset, useServerDocumentContext } from "expo-router/html
 import type { PropsWithChildren } from "react";
 import { cores } from "@/compartilhado/tema/tema";
 
+/** Pasta em que o site mora. O Expo preenche com o `baseUrl` do app.json ao exportar. */
+const BASE = process.env.EXPO_BASE_URL ?? "";
+
 /** Casca de toda página web. Roda só na exportação, sem acesso ao navegador. */
 export default function Casca({ children }: PropsWithChildren) {
   // Título, fontes e scripts de cada página chegam por aqui.
@@ -16,8 +19,8 @@ export default function Casca({ children }: PropsWithChildren) {
         <meta name="description" content="As táticas da sua equipe de futsal, passo a passo." />
         <meta name="theme-color" content={cores.marinho} />
         <meta name="apple-mobile-web-app-title" content="Prancheta" />
-        <link rel="manifest" href="/manifest.webmanifest" />
-        <link rel="apple-touch-icon" href="/icones/apple-touch-icon.png" />
+        <link rel="manifest" href={`${BASE}/manifest.webmanifest`} />
+        <link rel="apple-touch-icon" href={`${BASE}/icones/apple-touch-icon.png`} />
         <ScrollViewStyleReset />
         <style dangerouslySetInnerHTML={{ __html: ESTILO }} />
         {headNodes}

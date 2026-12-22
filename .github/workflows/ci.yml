@@ -32,3 +32,24 @@ jobs:
       - run: npm run exportar:web
         env:
           EXPO_NO_TELEMETRY: 1
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  publicar:
+    name: Publicação do link
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [qualidade, web]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.pagina.outputs.page_url }}
+    steps:
+      - id: pagina
+        uses: actions/deploy-pages@v4
