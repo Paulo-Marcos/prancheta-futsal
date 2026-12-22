@@ -34,8 +34,8 @@ type Props = PropsDasOpcoes & {
   aoSair?: () => void;
 };
 
-const LARGURA_DA_ABA = 76;
-const RESPIRO = { painel: 20, texto: 12 };
+const LARGURA_DA_ABA = 72;
+const RESPIRO = { painel: 20, texto: 8 };
 /** Quanto a aba tira da largura do texto ao lado dela. */
 export const ESPACO_DA_ABA = LARGURA_DA_ABA - RESPIRO.painel + RESPIRO.texto;
 

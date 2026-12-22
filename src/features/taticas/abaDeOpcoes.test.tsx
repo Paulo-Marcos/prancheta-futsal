@@ -36,7 +36,7 @@ function conferirAba() {
   expect(within(aba()).getByText("Opções")).toHaveStyle({ color: cores.cartao });
   expect(within(aba()).getByText("E")).toBeOnTheScreen();
   expect(tracos()).toEqual([TRACOS.filtro]);
-  expect(aba()).toHaveStyle({ backgroundColor: cores.marinho, width: 76, minHeight: 64 });
+  expect(aba()).toHaveStyle({ backgroundColor: cores.marinho, width: 72, minHeight: 64 });
   expect(aba()).toHaveAccessibleName("Opções. Você é E, ala esquerda");
 }
 
@@ -79,12 +79,23 @@ it("enquanto o app lê qual é a posição, a palavra já está lá", async () =
 it("o texto se mede na largura que a aba deixa", async () => {
   await abrir();
   const medidor = screen.getByTestId("medidor-de-textos", { includeHiddenElements: true });
-  // 76 da aba e 12 de respiro, menos os 20 do painel por onde ela passa até a borda.
-  expect(ESPACO_DA_ABA).toBe(68);
-  expect(StyleSheet.flatten(medidor.props.style).right).toBe(20 + 68);
+  // 72 da aba e 8 de respiro, menos os 20 do painel por onde ela passa até a borda.
+  expect(ESPACO_DA_ABA).toBe(60);
+  expect(StyleSheet.flatten(medidor.props.style).right).toBe(20 + 60);
 });
 
-/** Na largura que sobra em 360 px, 89 letras já dariam quatro linhas das grandes. */
+it("em 360 px, “Você corre e bloqueia” cabe ao lado do passo, com sobra", async () => {
+  await abrir();
+  await tocar("Ir para o passo 1");
+  const acao = screen.getByText(/^Você /).parent!;
+  const { columnGap } = StyleSheet.flatten(acao.parent!.props.style);
+  const { gap } = StyleSheet.flatten(acao.props.style);
+  const { width: ponto } = StyleSheet.flatten((acao.children[0] as typeof acao).props.style);
+  // As larguras das duas frases em Archivo 700 de 14 px, medidas no Chromium.
+  const pedido = 83.3 + columnGap + ponto + gap + 143.3;
+  expect(360 - 20 - 20 - ESPACO_DA_ABA - pedido).toBeGreaterThan(8);
+});
+
 it("a letra diminui antes de o texto passar de três linhas", async () => {
   const [principal] = TATICA.variantes;
   const letraDe = async (tamanho: number) => {

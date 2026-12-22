@@ -200,12 +200,13 @@ const estilos = StyleSheet.create({
   },
   // Não segura o toque: ele é das barras de passo, cujo alvo desce até aqui.
   dica: { flex: 1, gap: VAO_DO_TITULO, pointerEvents: "box-none" },
-  // "Você toca no espaço e corre" não cabe ao lado do passo em celular estreito: desce uma linha.
+  // Em 360 px, "Você corre e bloqueia" cabe ao lado do passo com 9 px de sobra. "Você toca no espaço e
+  // corre" não cabe, e desce uma linha.
   titulo: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    columnGap: 10,
+    columnGap: 8,
     pointerEvents: "none",
   },
   acao: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 6 },
