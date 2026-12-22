@@ -5,6 +5,7 @@ import { Coluna } from "@/compartilhado/controles/Coluna";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { Topo } from "@/compartilhado/controles/Topo";
 import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
+import { usePainelLateral } from "@/compartilhado/controles/usePainelLateral";
 import { useMedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { alturas, cores } from "@/compartilhado/tema/tema";
 import type { Tatica } from "@/dominio/tatica/tatica";
@@ -32,6 +33,7 @@ export function TelaDaTatica({ tatica, editavel = false }: Props) {
   const [entrada, setEntrada] = useState<Entrada>({ modo: "aprender", passo: 0, comFoco: false });
   const [varianteId, setVarianteId] = useState(tatica.variantes[0].id);
   const [posicao, escolherPosicao] = usePosicaoEscolhida();
+  const painel = usePainelLateral();
   const quadra = useMedidaDaQuadra();
   const variante = tatica.variantes.find(({ id }) => id === varianteId) ?? tatica.variantes[0];
   const { modo, passo, comFoco } = entrada;
@@ -46,6 +48,7 @@ export function TelaDaTatica({ tatica, editavel = false }: Props) {
     setEntrada({ modo: novo, passo: noPasso, comFoco: levarFoco });
 
   const opcoes = {
+    painel,
     tatica,
     variante,
     aoEscolherVariante: setVarianteId,

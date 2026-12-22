@@ -50,28 +50,67 @@ export function usePainelLateral() {
   /** O arrasto que leva o painel num sentido: -1 abre, 1 fecha. */
   function criarArrasto(sentido: -1 | 1) {
     const saida = sentido < 0 ? LARGURA_DO_PAINEL : 0;
-    const comeca = ({ dx, dy }: PanResponderGestureState) =>
-      dx * sentido > FOLGA_DO_DEDO && Math.abs(dx) > Math.abs(dy);
     const soltar = ({ dx, vx }: PanResponderGestureState) => {
       setArrastando(false);
       const foi = dx * sentido > PUXADA || vx * sentido > IMPULSO;
       if (foi === sentido < 0) abrir();
       else fechar();
     };
-    return PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_, gesto) => comeca(gesto),
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: () => {
+    return {
+      ehEle: ({ dx, dy }: PanResponderGestureState) =>
+        dx * sentido > FOLGA_DO_DEDO && Math.abs(dx) > Math.abs(dy),
+      pegar() {
         setAberto(true);
         setArrastando(true);
       },
-      onPanResponderMove: (_, { dx }) =>
+      levar: ({ dx }: PanResponderGestureState) =>
         falta.set(Math.min(Math.max(saida + dx, 0), LARGURA_DO_PAINEL)),
+      soltar,
+    };
+  }
+
+  /** Para o que é todo arrastável: vale também com o dedo em cima de um botão. */
+  function emTudo({ ehEle, pegar, levar, soltar }: ReturnType<typeof criarArrasto>) {
+    return PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, gesto) => ehEle(gesto),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: pegar,
+      onPanResponderMove: (_, gesto) => levar(gesto),
       onPanResponderRelease: (_, gesto) => soltar(gesto),
       onPanResponderTerminate: (_, gesto) => soltar(gesto),
     }).panHandlers;
   }
 
-  const [arrastos] = useState(() => ({ puxador: criarArrasto(-1), painel: criarArrasto(1) }));
+  /**
+   * Para uma superfície com botões e texto que rola: o dedo que encosta num botão é dele, e o que
+   * começa na vertical é da rolagem até soltar.
+   */
+  function foraDosBotoes({ ehEle, pegar, levar, soltar }: ReturnType<typeof criarArrasto>) {
+    let gestoDe: "ninguém" | "painel" | "rolagem" = "ninguém";
+    const encerrar = (gesto: PanResponderGestureState) => gestoDe === "painel" && soltar(gesto);
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => gestoDe !== "painel",
+      onPanResponderGrant: () => {
+        gestoDe = "ninguém";
+      },
+      onPanResponderMove: (_, gesto) => {
+        const andou = Math.max(Math.abs(gesto.dx), Math.abs(gesto.dy)) > FOLGA_DO_DEDO;
+        if (gestoDe === "ninguém" && andou) {
+          gestoDe = ehEle(gesto) ? "painel" : "rolagem";
+          if (gestoDe === "painel") pegar();
+        }
+        if (gestoDe === "painel") levar(gesto);
+      },
+      onPanResponderRelease: (_, gesto) => encerrar(gesto),
+      onPanResponderTerminate: (_, gesto) => encerrar(gesto),
+    }).panHandlers;
+  }
+
+  const [arrastos] = useState(() => ({
+    puxador: emTudo(criarArrasto(-1)),
+    superficie: foraDosBotoes(criarArrasto(-1)),
+    painel: emTudo(criarArrasto(1)),
+  }));
   return { aberto, arrastando, falta, abrir, fechar, sumir, arrastos };
 }

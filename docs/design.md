@@ -65,8 +65,9 @@ deitado, é a tela que rola. A lista de táticas rola, porque é conteúdo, e o 
 
 As escolhas ficam num painel de 316 px que entra pela direita: "Opções" na tática e "Mostrar" na lista. O que
 se escolhe vale na hora, com o painel aberto. O toque na aba é o caminho principal, porque no Android o gesto
-da borda é o voltar do sistema; puxar também abre, e arrastar para a direita fecha. Fecha ainda no ✕, no fundo
-e no Esc. Só transform e opacidade se movem, e nada se move para quem pede menos movimento.
+da borda é o voltar do sistema. Puxar para a esquerda também abre, na aba ou em qualquer ponto do painel branco
+fora dos botões, longe da borda; o gesto que começa na vertical é da rolagem do texto. Arrastar para a direita
+fecha. Fecha ainda no ✕, no fundo e no Esc. Só transform e opacidade se movem, e nada se move para quem pede menos movimento.
 
 ## Editor
 

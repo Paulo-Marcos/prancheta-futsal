@@ -4,6 +4,7 @@ import { StyleSheet, View } from "react-native";
 import { BarrasDePasso } from "@/compartilhado/controles/BarrasDePasso";
 import { Botao, BotaoDeIcone } from "@/compartilhado/controles/Botao";
 import { Painel } from "@/compartilhado/controles/Painel";
+import { PUXAVEL } from "@/compartilhado/controles/PainelLateral";
 import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
 import { usePeloTeclado } from "@/compartilhado/controles/usePeloTeclado";
 import type { MedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
@@ -79,7 +80,11 @@ export function Aprender({ medida, folga, passoInicial, comFoco, aoTreinar, ...o
         voce={posicao}
         rotulo={`${tatica.nome}, ${titulo.toLowerCase()}. ${dica.texto}`}
       />
-      <Painel style={{ marginTop: -folga }}>
+      <Painel
+        testID="painel-branco"
+        {...opcoes.painel.arrastos.superficie}
+        style={[PUXAVEL, { marginTop: -folga }]}
+      >
         {total > 0 && <BarrasDePasso total={total} feitos={passo} aoIrPara={deslizarAte} />}
         <View style={estilos.linha}>
           {total > 0 ? (

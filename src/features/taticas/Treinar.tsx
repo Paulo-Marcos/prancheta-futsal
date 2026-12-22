@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { ALTURA_DA_BARRA, BarrasDePasso } from "@/compartilhado/controles/BarrasDePasso";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { Painel } from "@/compartilhado/controles/Painel";
+import { PUXAVEL } from "@/compartilhado/controles/PainelLateral";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
 import { usePeloTeclado } from "@/compartilhado/controles/usePeloTeclado";
@@ -131,7 +132,12 @@ export function Treinar({ medida, folga, comFoco, aoRever, ...opcoes }: Props) {
               }
         }
       />
-      <Painel style={{ marginTop: -folga }}>
+      <Painel
+        testID="painel-branco"
+        // Com a resposta na tela não há aba, nem o que puxar.
+        {...(!tentativa && opcoes.painel.arrastos.superficie)}
+        style={[PUXAVEL, { marginTop: -folga }]}
+      >
         {!acabou && <BarrasDePasso total={total} feitos={respostas.length} />}
         <View
           testID="lugar-do-texto"

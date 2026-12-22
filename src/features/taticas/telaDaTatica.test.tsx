@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, screen } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
+import { largar, puxarFora } from "@/compartilhado/controles/arrastoDeTeste";
 import { PROPORCAO } from "@/compartilhado/quadra/enquadramento";
 import { TATICA } from "./taticaDeTeste";
 import { LUGAR_DO_TEXTO } from "./TextoDoPasso";
@@ -11,6 +12,7 @@ import {
   botao,
   emFoco,
   escolher,
+  fecharOpcoes,
   esperar,
   larguraDaQuadra,
   lugarDaPecaE,
@@ -311,6 +313,21 @@ describe("Opções", () => {
     expect(opcao("Ala esquerda")).toBeChecked();
     expect(opcao("Chuta. Use quando o gol está aberto.")).toBeChecked();
     expect(opcao("Passa. Use quando o goleiro sai.")).not.toBeChecked();
+  });
+
+  it("puxar o painel branco abre as opções, menos com a resposta na tela", async () => {
+    const branco = () => screen.getByTestId("painel-branco", { includeHiddenElements: true });
+    await abrir();
+    for (const troca of ["Treinar", null]) {
+      await puxarFora(branco(), [-10, 0], [-120, 0]);
+      await largar(branco());
+      await respirar();
+      expect(screen.getByRole("heading", { name: "Opções" })).toBeOnTheScreen();
+      await fecharOpcoes();
+      if (troca) await tocar(troca);
+    }
+    await tocar("Fico parado");
+    expect(branco().props.onResponderGrant).toBeUndefined();
   });
 
   it("escolher vale na hora e deixa o painel aberto", async () => {

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, userEvent } from "@testing-library/react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { getAnimatedStyle } from "react-native-reanimated";
-import { largar, puxar } from "./arrastoDeTeste";
+import { cede, largar, puxar, puxarFora } from "./arrastoDeTeste";
 import { PainelLateral } from "./PainelLateral";
 import { LARGURA_DO_PAINEL, usePainelLateral } from "./usePainelLateral";
 
@@ -18,6 +18,7 @@ function Tela() {
           <Text>Abrir</Text>
         </Pressable>
       </View>
+      <View testID="superficie" {...painel.arrastos.superficie} />
       <PainelLateral titulo="Opções" painel={painel}>
         <Text>Conteúdo</Text>
         <Pressable role="button" onPress={painel.sumir}>
@@ -40,6 +41,7 @@ const tocar = (name: string) =>
     .setup({ advanceTimers: jest.advanceTimersByTime })
     .press(screen.getByRole("button", { name }));
 const aba = () => screen.getByTestId("aba", { includeHiddenElements: true });
+const superficie = () => screen.getByTestId("superficie", { includeHiddenElements: true });
 const folha = () => screen.getByTestId("painel-lateral");
 const conteudo = () => screen.queryByText("Conteúdo");
 
@@ -77,6 +79,45 @@ it("volta a se esconder quando a puxada foi curta", async () => {
   await largar(aba());
   await esperar();
   expect(conteudo()).toBeNull();
+});
+
+describe("longe da borda, sobre a explicação", () => {
+  it("abre puxando para a esquerda, e acompanha o dedo", async () => {
+    await puxarFora(superficie(), [-10, 2], [-120, 6]);
+    await esperar(16);
+    expect(falta()).toBe(LARGURA_DO_PAINEL - 120);
+    expect(cede(superficie())).toBe(false);
+    await largar(superficie());
+    await esperar();
+    expect(falta()).toBe(0);
+  });
+
+  it("volta a se esconder quando a puxada foi curta", async () => {
+    await puxarFora(superficie(), [-10, 0], [-40, 0]);
+    await largar(superficie());
+    await esperar();
+    expect(conteudo()).toBeNull();
+  });
+
+  it.each<[string, [number, number][]]>([
+    ["o toque parado", []],
+    ["o dedo que treme", [[-6, 3]]],
+    ["a puxada para a direita", [[90, 0]]],
+    [
+      "a rolagem que depois entorta",
+      [
+        [-3, 12],
+        [-150, 20],
+      ],
+    ],
+  ])("não abre com %s, e cede o toque", async (_, pontos) => {
+    await puxarFora(superficie(), ...pontos);
+    expect(cede(superficie())).toBe(true);
+    expect(conteudo()).toBeNull();
+    await largar(superficie());
+    await esperar();
+    expect(conteudo()).toBeNull();
+  });
 });
 
 it("fecha arrastando o painel para a direita, e acompanha o dedo", async () => {
