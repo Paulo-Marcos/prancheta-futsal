@@ -1,7 +1,18 @@
 // Deixa a exportação pronta para o GitHub Pages e reprova link que sairia quebrado.
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { createHash } from "node:crypto";
+import {
+  copyFileSync,
+  existsSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+
+const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** Endereços que a página carrega e que não existem na pasta do site. */
 export function acharQuebrados(html, base, existe) {
@@ -36,6 +47,57 @@ export function esvaziarCasca(html) {
   return vazia;
 }
 
+/**
+ * Põe a versão no endereço do código. O nome que o Expo dá não basta: o do arquivo de entrada não é
+ * a soma do conteúdo dele, e um endereço com dois conteúdos misturaria versões no navegador.
+ */
+export function marcarVersao(dist) {
+  const nomes = listar(dist).filter((nome) => nome !== "sw.js");
+  const partes = nomes.map((nome) => `${nome} ${somar(readFileSync(join(dist, nome)))}`);
+  const versao = createHash("sha256").update(partes.join("\n")).digest("hex").slice(0, 12);
+
+  renameSync(join(dist, CODIGO, "web"), join(dist, CODIGO, versao));
+  for (const nome of listar(dist).filter((nome) => /\.(html|js)$/.test(nome) && nome !== "sw.js")) {
+    const texto = readFileSync(join(dist, nome), "utf8");
+    writeFileSync(join(dist, nome), texto.replaceAll(`${CODIGO}/web/`, `${CODIGO}/${versao}/`));
+  }
+  return versao;
+}
+
+/** Tudo de que o app precisa para abrir sem internet, com a soma que confere cada arquivo. */
+export function listarArquivos(dist) {
+  const doApp = listar(dist).filter((nome) => !FORA_DA_LISTA.test(nome));
+  return Object.fromEntries(doApp.map((nome) => [nome, somar(readFileSync(join(dist, nome)))]));
+}
+
+/** Endereços de arquivo citados no código ou na página que ficariam sem abrir sem internet. */
+export function acharForaDaLista(texto, base, arquivos) {
+  const citados = [...texto.matchAll(/["'(](\/[^"'()\s\\]*\.\w+)["')]/g)].map(([, url]) => url);
+  return citados.filter(
+    (url) => url.startsWith(`${base}/`) && !Object.hasOwn(arquivos, url.slice(base.length + 1)),
+  );
+}
+
+const CODIGO = "_expo/static/js";
+
+/**
+ * O próprio service worker, o mapa de rotas do Expo e as páginas de rota com parâmetro: essas o
+ * GitHub Pages também não usa, porque serve a 404.html.
+ */
+const FORA_DA_LISTA =
+  /^(sw\.js|versao\.json|_expo\/\.routes\.json)$|^\+not-found\.html$|\[.*\.html$/;
+
+function listar(dist) {
+  return readdirSync(dist, { recursive: true })
+    .filter((nome) => statSync(join(dist, nome)).isFile())
+    .map((nome) => nome.split(sep).join("/"))
+    .sort();
+}
+
+function somar(conteudo) {
+  return createHash("sha256").update(conteudo).digest("base64");
+}
+
 function estaNoSite(url, base, existe) {
   const [caminho] = decodeURI(url).split(/[?#]/);
   if (caminho !== base && !caminho.startsWith(`${base}/`)) return false;
@@ -43,28 +105,49 @@ function estaNoSite(url, base, existe) {
   return [dentro, `${dentro}.html`, `${dentro}/index.html`].some((nome) => nome && existe(nome));
 }
 
-function preparar() {
-  const raiz = join(dirname(fileURLToPath(import.meta.url)), "..");
-  const dist = join(raiz, "dist");
+/** Deixa a pasta pronta e diz a versão, as páginas e o que sairia quebrado. */
+export function prepararPasta(dist, { base, semInternet }) {
   const ler = (nome) => readFileSync(join(dist, nome), "utf8");
   const existe = (caminho) => existsSync(join(dist, caminho));
-  const base = JSON.parse(readFileSync(join(raiz, "app.json"), "utf8")).expo.experiments.baseUrl;
 
   writeFileSync(join(dist, "404.html"), esvaziarCasca(ler("+not-found.html")));
+  if (!semInternet)
+    copyFileSync(join(RAIZ, "scripts/desligar-sem-internet.js"), join(dist, "sw.js"));
 
-  const paginas = readdirSync(dist, { recursive: true }).filter((nome) => nome.endsWith(".html"));
+  const versao = marcarVersao(dist);
+  const arquivos = listarArquivos(dist);
+  // Vai também com a chave desligada: quem ainda tem o service worker de antes pergunta por ela.
+  writeFileSync(join(dist, "versao.json"), JSON.stringify({ versao, arquivos }));
+
+  const nomes = listar(dist);
+  const paginas = nomes.filter((nome) => nome.endsWith(".html"));
   const manifesto = JSON.parse(ler("manifest.webmanifest"));
   const quebrados = [
     ...paginas.flatMap((pagina) =>
       acharQuebrados(ler(pagina), base, existe).map((url) => `${pagina}: ${url}`),
     ),
+    ...nomes
+      .filter((nome) => /\.(html|js)$/.test(nome))
+      .flatMap((nome) =>
+        acharForaDaLista(ler(nome), base, arquivos).map((url) => `sem internet, ${nome}: ${url}`),
+      ),
     ...acharQuebradosNoManifesto(manifesto, base, existe).map((url) => `manifesto: ${url}`),
   ];
+  return { versao, paginas, quebrados };
+}
+
+function preparar() {
+  const lerJson = (nome) => JSON.parse(readFileSync(join(RAIZ, nome), "utf8"));
+  const base = lerJson("app.json").expo.experiments.baseUrl;
+  const semInternet = lerJson("src/infraestrutura/aparelho/semInternet.json").ligado;
+  const { versao, paginas, quebrados } = prepararPasta(join(RAIZ, "dist"), { base, semInternet });
   if (quebrados.length > 0) {
     console.error(`Endereço quebrado na exportação:\n${quebrados.join("\n")}`);
     process.exit(1);
   }
-  console.log(`${paginas.length} páginas prontas em ${base}/`);
+  console.log(`${paginas.length} páginas prontas em ${base}/, versão ${versao}`);
+  if (!semInternet)
+    console.log("Sem internet desligado: o que os aparelhos guardaram será apagado.");
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) preparar();

@@ -9,6 +9,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 import { cores } from "@/compartilhado/tema/tema";
 import { adiantarFontes } from "@/infraestrutura/aparelho/fontes";
+import { ligarSemInternet } from "@/infraestrutura/aparelho/semInternet";
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -24,6 +25,7 @@ export default function Raiz() {
   const pronto = carregadas || erro !== null;
 
   useEffect(adiantarFontes, []);
+  useEffect(ligarSemInternet, []);
 
   useEffect(() => {
     if (pronto) void SplashScreen.hideAsync();
