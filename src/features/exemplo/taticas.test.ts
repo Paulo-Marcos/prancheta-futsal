@@ -1,7 +1,7 @@
 import { problemasDaCobranca, type Cobranca } from "@/dominio/jogada/bolaParada";
 import { ehAdversario, type Desenho, type Peca } from "@/dominio/jogada/jogada";
 import { pontoDaBola, quadroApos, quadroDurante } from "@/dominio/jogada/quadro";
-import { rastrosDoPasso } from "@/dominio/jogada/rastro";
+import { barraDoBloqueio, rastrosDoPasso } from "@/dominio/jogada/rastro";
 import { comprimento } from "@/dominio/jogada/trajetoria";
 import { problemasDoDesenho } from "@/dominio/jogada/validarDesenho";
 import { distancia, QUADRA, type Ponto } from "@/dominio/quadra/medidas";
@@ -10,8 +10,12 @@ import { TATICAS_DE_EXEMPLO } from "./taticas";
 const ESPACO_MINIMO_EM_METROS = 1.6;
 /** Mais perto do que isto, o marcador corta a bola com o pé. */
 const ALCANCE_EM_METROS = 1;
-/** Entre os centros de quem bloqueia e do marcador, para a barra caber no meio. */
-const ESPACO_DA_BARRA_EM_METROS = 2.5;
+/**
+ * Onde a barra pode estar, vista de quem bloqueia: ela se afasta quando ele é você. O raio das nossas
+ * peças conta o anel de você.
+ */
+const BARRA = { perto: 1.1, longe: 1.8, meiaLargura: 1.15 };
+const RAIO_DO_DESENHO = { adversario: 0.76, nossa: 1.43 };
 const INSTANTES = Array.from({ length: 51 }, (_, i) => i / 50);
 
 const variantes = TATICAS_DE_EXEMPLO.flatMap((tatica) =>
@@ -42,17 +46,8 @@ describe.each(variantes)("$nome", ({ desenho, quandoUsar }) => {
     expect(saidasDaQuadra(desenho)).toEqual([]);
   });
 
-  it("deixa espaço para a barra entre quem bloqueia e o marcador", () => {
-    const apertos = cadaPasso(desenho, (numero) => {
-      const { pecas } = quadroApos(desenho, numero);
-      const { bloqueio } = desenho.passos[numero - 1]!;
-      if (!bloqueio) return [];
-      return (Object.keys(pecas) as Peca[])
-        .filter(ehAdversario)
-        .filter((x) => distancia(pecas[x]!, pecas[bloqueio]!) < ESPACO_DA_BARRA_EM_METROS)
-        .map((x) => `a barra de ${bloqueio} cobre ${x}`);
-    });
-    expect(apertos).toEqual([]);
+  it("não põe a barra do bloqueio em cima de ninguém", () => {
+    expect(barrasCobertas(desenho)).toEqual([]);
   });
 
   it("deixa espaço para a seta de todo passe e chute", () => {
@@ -95,10 +90,17 @@ describe.each<[id: string, cobranca: Cobranca]>([
     const cobra = depois.findIndex((passo) => passo.bola !== desenho.inicio.bola);
     expect(armacao!.movimentos).toHaveProperty("P");
     expect(armacao!.bola).toBe(desenho.inicio.bola);
+    expect(barraDoBloqueio(desenho, 1)).toMatchObject({ quem: "P" });
     expect(armacao!.texto).toMatch(/antes da cobrança/);
     expect(cobra).toBeGreaterThan(0);
     for (const passo of depois.slice(0, cobra)) expect(passo.movimentos).not.toHaveProperty("P");
   });
+});
+
+it("tira a barra quando o marcador já deu a volta no bloqueio", () => {
+  const [segundoPau, paraTras] = TATICAS_DE_EXEMPLO[0]!.variantes;
+  expect(barraDoBloqueio(segundoPau.desenho, 2)).not.toBeNull();
+  expect(barraDoBloqueio(paraTras!.desenho, 2)).toBeNull();
 });
 
 it("na Diagonal, D passa por trás do marcador, entre ele e o gol", () => {
@@ -146,6 +148,28 @@ function atropelos(desenho: Desenho): string[] {
         }),
       )
       .map(([peca, outra]) => `${peca} passa por cima de ${outra}`);
+  });
+}
+
+function barrasCobertas(desenho: Desenho): string[] {
+  return cadaPasso(desenho, (numero) => {
+    const barra = barraDoBloqueio(desenho, numero);
+    if (!barra) return [];
+    const { pecas } = quadroApos(desenho, numero);
+    const radianos = (barra.angulo * Math.PI) / 180;
+    return (Object.entries(pecas) as [Peca, Ponto][])
+      .filter(([peca]) => peca !== barra.quem)
+      .filter(([peca, [x, y]]) => {
+        const [dx, dy] = [x - barra.centro[0], y - barra.centro[1]];
+        const aFrente = dx * Math.cos(radianos) + dy * Math.sin(radianos);
+        const aoLado = Math.abs(dy * Math.cos(radianos) - dx * Math.sin(radianos));
+        const vao = Math.hypot(
+          Math.max(BARRA.perto - aFrente, aFrente - BARRA.longe, 0),
+          Math.max(aoLado - BARRA.meiaLargura, 0),
+        );
+        return vao < RAIO_DO_DESENHO[ehAdversario(peca) ? "adversario" : "nossa"];
+      })
+      .map(([peca]) => `a barra de ${barra.quem} cobre ${peca}`);
   });
 }
 

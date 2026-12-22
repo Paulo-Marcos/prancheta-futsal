@@ -85,17 +85,25 @@ it("só deixa o cobrador pisar fora da quadra", () => {
   ]);
 });
 
-it("recusa quem se move no passo em que bloqueia ou depois dele, até a bola sair", () => {
-  const move: Passo = { ...bloqueia, movimentos: { P: { ate: [6, 6] } } };
-  const depois: Passo = { ...move, bloqueio: undefined };
-  const erro = ["P se move depois de armar o bloqueio."];
-  expect(problemasDaCobranca(escanteio({ passos: [move, sai] }), "escanteio")).toEqual(erro);
-  expect(problemasDaCobranca(escanteio({ passos: [bloqueia, depois, sai] }), "escanteio")).toEqual(
-    erro,
-  );
-  expect(problemasDaCobranca(escanteio({ passos: [depois, bloqueia, sai] }), "escanteio")).toEqual(
-    [],
-  );
+describe("bloqueio", () => {
+  const arma: Passo = { ...bloqueia, movimentos: { P: { ate: [6, 6] } } };
+  const move: Passo = { ...arma, bloqueio: undefined };
+  const problemas = (...passos: Passo[]) => problemasDaCobranca(escanteio({ passos }), "escanteio");
+
+  it("aceita quem corre até o lugar no passo em que arma o bloqueio", () => {
+    expect(problemas(arma, sai)).toEqual([]);
+    expect(problemas(move, arma, bloqueia, sai)).toEqual([]);
+  });
+
+  it.each([
+    ["sem bloqueio marcado", move],
+    ["com o bloqueio ainda marcado", arma],
+  ])("recusa quem se move no passo seguinte, %s", (_, seguinte) => {
+    expect(problemas(arma, seguinte, sai)).toEqual(["P se move depois de armar o bloqueio."]);
+    expect(problemas(arma, bloqueia, seguinte, sai)).toEqual([
+      "P se move depois de armar o bloqueio.",
+    ]);
+  });
 });
 
 it("depois que a bola sai, ninguém mais guarda distância nem lugar", () => {

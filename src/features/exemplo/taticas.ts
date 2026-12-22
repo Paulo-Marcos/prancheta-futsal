@@ -61,8 +61,9 @@ const DIAGONAL: Inicio = {
 
 const bloqueioNoEscanteio = passo(
   "P chega antes da cobrança e fica parado na frente do marcador de E.",
-  { P: [6, 6.1], X2: [6.3, 8.5] },
+  { P: [6, 6.1], X2: [6.3, 8.7] },
   "D",
+  "P",
 );
 
 const ARRANCADA_DE_E: Rota = [
@@ -72,8 +73,9 @@ const ARRANCADA_DE_E: Rota = [
 
 const bloqueioNoLateral = passo(
   "P chega antes da cobrança e fica parado no caminho do marcador de E.",
-  { P: [15.3, 11.8], X3: [12.4, 8.6] },
+  { P: [15.4, 11.8], X3: [12.4, 8.6] },
   "D",
+  "P",
 );
 const corridaPelaLinha = passo(
   "E sai do bloqueio e corre pela linha.",
@@ -117,7 +119,7 @@ const escanteio: Tatica = {
           "E arranca rente ao bloqueio, rumo ao segundo pau.",
           {
             E: ARRANCADA_DE_E,
-            X2: [6.2, 8.6],
+            X2: [6.2, 8.7],
           },
           "D",
           "P",

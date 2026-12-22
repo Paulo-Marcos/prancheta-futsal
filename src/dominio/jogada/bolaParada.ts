@@ -85,11 +85,11 @@ function instantesAntesDaCobranca(desenho: Desenho): Instante[] {
   return espera;
 }
 
-/** Bloqueio é ficar parado no caminho do marcador; andar contra ele é falta. */
+/** Quem bloqueia corre até o lugar e para. Andar contra o marcador depois disso é falta. */
 function bloqueiosEmMovimento(desenho: Desenho): Peca[] {
   const espera = desenho.passos.slice(0, passosAntesDaCobranca(desenho));
   const emMovimento = espera.flatMap(({ bloqueio }, i) => {
-    const seMoveu = bloqueio && espera.slice(i).some((passo) => passo.movimentos[bloqueio]);
+    const seMoveu = bloqueio && espera.slice(i + 1).some((passo) => passo.movimentos[bloqueio]);
     return seMoveu ? [bloqueio] : [];
   });
   return [...new Set(emMovimento)];
