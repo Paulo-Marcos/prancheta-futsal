@@ -5,6 +5,7 @@ import type { Tatica } from "@/dominio/tatica/tatica";
 import * as aparelho from "@/infraestrutura/aparelho/compartilhar";
 import { TATICA } from "../taticaDeTeste";
 import { TelaDaTatica } from "../TelaDaTatica";
+import { esperarOPainelOuvir } from "../telaDeTeste";
 
 jest.mock("expo-router", () => ({
   Link: ({ children }: { children: unknown }) => children,
@@ -33,6 +34,7 @@ const ehOLinkDe = (tatica: Tatica) => (endereco: string) =>
 async function abrirFolha(tatica = TATICA, editavel = false) {
   await render(<TelaDaTatica tatica={tatica} editavel={editavel} />);
   await tocar(/^Opções/);
+  await esperarOPainelOuvir();
   await tocar(/^Compartilhar/);
 }
 

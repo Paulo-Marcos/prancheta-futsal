@@ -191,6 +191,41 @@ it("não deixa o arrasto escolher a opção de onde ele saiu", async () => {
   expect(toque()).toBe("auto");
 });
 
+describe("o segundo toque de um toque duplo", () => {
+  it.each([40, 200, 350])("aos %s ms não escolhe nem fecha nada", async (ms) => {
+    await fireEvent.press(screen.getByRole("button", { name: "Abrir" }));
+    await esperar(ms);
+    await fireEvent.press(screen.getByRole("button", { name: "Ir embora" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Fechar" }));
+    await esperar();
+    expect(conteudo()).toBeOnTheScreen();
+  });
+
+  it("já passou aos 400 ms, e o toque de verdade vale", async () => {
+    await fireEvent.press(screen.getByRole("button", { name: "Abrir" }));
+    await esperar(400);
+    await fireEvent.press(screen.getByRole("button", { name: "Ir embora" }));
+    expect(conteudo()).toBeNull();
+  });
+
+  it("não existe em quem puxou: o toque logo depois vale", async () => {
+    await puxar(aba(), -100);
+    await largar(aba());
+    await esperar(50);
+    await fireEvent.press(screen.getByRole("button", { name: "Ir embora" }));
+    expect(conteudo()).toBeNull();
+  });
+
+  it("e não impede de arrastar para fechar em seguida", async () => {
+    await fireEvent.press(screen.getByRole("button", { name: "Abrir" }));
+    await esperar(100);
+    await puxar(folha(), 100);
+    await largar(folha());
+    await esperar();
+    expect(conteudo()).toBeNull();
+  });
+});
+
 it("continua aberto quando o arrasto de fechar foi curto", async () => {
   await abrir();
   await puxar(folha(), 30);

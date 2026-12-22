@@ -1,6 +1,7 @@
 import { render, screen, userEvent } from "@testing-library/react-native";
 import { StyleSheet, Text } from "react-native";
 import { TelaDeTaticas } from "./TelaDeTaticas";
+import { esperarOPainelOuvir } from "./telaDeTeste";
 import { TATICA } from "./taticaDeTeste";
 
 jest.mock("expo-router", () => ({ Link: ({ children }: { children: unknown }) => children }));
@@ -18,6 +19,7 @@ const tocar = (name: string) => user.press(screen.getByRole("button", { name }))
 const opcao = (name: string | RegExp) => screen.getByRole("radio", { name });
 async function mostrar(tipo: RegExp) {
   await tocar("Filtrar por tipo");
+  await esperarOPainelOuvir();
   await user.press(opcao(tipo));
 }
 
@@ -67,6 +69,7 @@ it("explica o tipo sem nenhuma tática", async () => {
 
 it("o painel só traz os tipos que têm tática, com quantas são", async () => {
   await tocar("Filtrar por tipo");
+  await esperarOPainelOuvir();
   const nomes = screen.getAllByRole("radio").map(({ props }) => props.accessibilityLabel);
   expect(nomes).toEqual(["Todas, 2 táticas", "Rotação, 1 tática", "Movimentação, 1 tática"]);
 });
@@ -74,6 +77,7 @@ it("o painel só traz os tipos que têm tática, com quantas são", async () => 
 it("a contagem segue o que está escrito na busca", async () => {
   await user.type(screen.getByLabelText("Buscar tática"), "oito");
   await tocar("Filtrar por tipo");
+  await esperarOPainelOuvir();
   expect(opcao("Todas, 1 tática")).toBeOnTheScreen();
   expect(opcao("Movimentação, 0 táticas")).toBeOnTheScreen();
 });

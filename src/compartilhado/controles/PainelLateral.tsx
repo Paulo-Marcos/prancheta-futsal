@@ -26,8 +26,9 @@ type Props = {
 /** Escolhas que entram pela direita, por cima da tela. */
 export function PainelLateral({ titulo, painel, children }: Props) {
   const margens = useSafeAreaInsets();
-  const { aberto, arrastando, falta, fechar, arrastos } = painel;
+  const { aberto, surdo, falta, fechar, arrastos } = painel;
   const sombra = useAnimatedStyle(() => ({ opacity: 1 - falta.get() / LARGURA_DO_PAINEL }));
+  const toque = { pointerEvents: surdo ? "none" : "auto" } as const;
   const folha = useAnimatedStyle(() => ({ transform: [{ translateX: falta.get() }] }));
 
   if (!aberto) return null;
@@ -40,7 +41,7 @@ export function PainelLateral({ titulo, painel, children }: Props) {
           style={[estilos.folha, PUXAVEL, { paddingTop: margens.top }, folha]}
         >
           <View aria-hidden style={estilos.alca} />
-          <View style={estilos.topo}>
+          <View style={[estilos.topo, toque]}>
             <Texto role="heading" aria-level={2} tamanho={20} peso={800}>
               {titulo}
             </Texto>
@@ -49,7 +50,7 @@ export function PainelLateral({ titulo, painel, children }: Props) {
           {/* Com o mouse, o clique do fim do arrasto escolheria a opção de onde ele saiu. */}
           <ScrollView
             testID="opcoes-do-painel"
-            style={[PUXAVEL, { pointerEvents: arrastando ? "none" : "auto" }]}
+            style={[PUXAVEL, toque]}
             contentContainerStyle={[estilos.conteudo, { paddingBottom: 20 + margens.bottom }]}
             bounces={false}
           >

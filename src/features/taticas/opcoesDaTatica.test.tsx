@@ -4,6 +4,7 @@ import type { Tatica } from "@/dominio/tatica/tatica";
 import { TATICA } from "./taticaDeTeste";
 import { TelaDaTatica } from "./TelaDaTatica";
 import { TelaDeTaticas } from "./TelaDeTaticas";
+import { esperarOPainelOuvir } from "./telaDeTeste";
 
 jest.mock("expo-router", () => ({
   Link: ({ href, children }: { href: string; children: React.ReactElement }) =>
@@ -32,6 +33,7 @@ it("o filtro traz os tipos que a pessoa criou", async () => {
   const propria: Tatica = { ...TATICA, id: "ca", nome: "Três contra dois", tipo: "Quadrante" };
   await render(<TelaDeTaticas taticas={[TATICA, propria]} />);
   await tocar("Filtrar por tipo");
+  await esperarOPainelOuvir();
   await pessoa.press(screen.getByRole("radio", { name: "Quadrante, 1 tática" }));
   expect(screen.getByText("Três contra dois")).toBeOnTheScreen();
   expect(screen.queryByText("Paralela")).toBeNull();
@@ -40,6 +42,7 @@ it("o filtro traz os tipos que a pessoa criou", async () => {
 it("da tática de exemplo se edita uma cópia", async () => {
   await render(<TelaDaTatica tatica={TATICA} />);
   await tocar(/^Opções/);
+  await esperarOPainelOuvir();
   expect(screen.queryByRole("button", { name: /^Editar (na quadra|detalhes)/ })).toBeNull();
   await tocar(/^Editar uma cópia/);
   expect(router.push).toHaveBeenLastCalledWith({
@@ -55,6 +58,7 @@ it.each([
 ])("na tática da pessoa, %s abre a tela e fecha as opções", async (nome, destino) => {
   await render(<TelaDaTatica tatica={TATICA} editavel />);
   await tocar(/^Opções/);
+  await esperarOPainelOuvir();
   expect(screen.queryByRole("button", { name: /^Editar uma cópia/ })).toBeNull();
   await tocar(nome);
   expect(router.push).toHaveBeenLastCalledWith(destino);
@@ -80,6 +84,7 @@ describe("sem passos", () => {
     const outra = { ...vazia, id: "outra", nome: "Fundo" };
     await render(<TelaDaTatica tatica={{ ...TATICA, variantes: [principal, outra] }} editavel />);
     await tocar(/^Opções/);
+    await esperarOPainelOuvir();
     await pessoa.press(screen.getByRole("radio", { name: /^Fundo/ }));
     expect(screen.getByText("Esta variante ainda não tem passos")).toBeOnTheScreen();
     await pessoa.press(screen.getByRole("radio", { name: new RegExp(`^${principal.nome}`) }));

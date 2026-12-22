@@ -4,6 +4,7 @@ import type { Problema } from "@/dominio/link/link";
 import { TATICA } from "../taticaDeTeste";
 import { LinkQuebrado } from "./CascaDaRecebida";
 import { TelaRecebida } from "./TelaRecebida";
+import { esperarOPainelOuvir } from "../telaDeTeste";
 
 jest.mock("expo-router", () => ({
   Link: ({ children }: { children: unknown }) => children,
@@ -67,6 +68,7 @@ describe("tática nova", () => {
 
   it("só ver traz Aprender, Treinar e a variante escolhida, sem guardar nem editar", async () => {
     await tocar(/^Opções/);
+    await esperarOPainelOuvir();
     await pessoa.press(screen.getByRole("radio", { name: /^Passa/ }));
     await tocar("Fechar");
     expect(await screen.findByText("Use quando o goleiro sai.")).toBeOnTheScreen();
@@ -75,6 +77,7 @@ describe("tática nova", () => {
     expect(screen.getByText("Use quando o goleiro sai.")).toBeOnTheScreen();
     expect(aoGuardar).not.toHaveBeenCalled();
     await tocar(/^Opções/);
+    await esperarOPainelOuvir();
     expect(botao(/^(Editar|Compartilhar)/)).toBeNull();
     await tocar(/^Guardar/);
     expect(aoGuardar).toHaveBeenCalledTimes(1);
@@ -84,6 +87,7 @@ describe("tática nova", () => {
     const segura = () => jest.mocked(usePreventRemove).mock.lastCall![0];
     expect(segura()).toBe(false);
     await tocar(/^Opções/);
+    await esperarOPainelOuvir();
     expect(segura()).toBe(true);
     await tocar("Fechar");
     await waitFor(() => expect(segura()).toBe(false));
@@ -93,6 +97,7 @@ describe("tática nova", () => {
     aoGuardar.mockResolvedValue(false);
     await tocar("Só ver");
     await tocar(/^Opções/);
+    await esperarOPainelOuvir();
     await tocar(/^Guardar/);
     expect(await screen.findByRole("alert")).toHaveTextContent(/^O aparelho não guardou/);
     expect(botao("Guardar")).toBeOnTheScreen();
@@ -138,6 +143,7 @@ it("de quem já tem outra versão, deixa ver a recebida antes de decidir", async
   expect(botao("Treinar")).toBeOnTheScreen();
   expect(aoGuardar).not.toHaveBeenCalled();
   await tocar(/^Opções/);
+  await esperarOPainelOuvir();
   await tocar(/^Guardar como cópia/);
   expect(aoGuardar).toHaveBeenCalledTimes(1);
 });
