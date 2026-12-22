@@ -56,5 +56,6 @@ Presença no treino, avisos no celular, lojas de aplicativo e edição simultân
 
 ## Em aberto
 
-- As coreografias do catálogo são rascunho até o Paulo validar cada uma.
+- As coreografias foram aceitas pelo Paulo como exemplos, desde que realistas. As regras que seguem e o que
+  é proposta nossa estão em [catalogo.md](catalogo.md); o técnico ajusta cada uma.
 - Os manuais da FIFA e da CONMEBOL ainda precisam ser lidos inteiros para fechar o catálogo.
