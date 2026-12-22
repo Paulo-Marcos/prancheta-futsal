@@ -19,6 +19,7 @@ import {
 jest.mock("expo-router", () => ({
   Link: ({ children }: { children: unknown }) => children,
   router: { push: jest.fn(), canGoBack: () => true },
+  useCanGoBack: () => true,
   usePreventRemove: jest.fn(),
 }));
 jest.mock("react-native-safe-area-context", () => ({
