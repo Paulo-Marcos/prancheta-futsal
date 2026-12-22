@@ -11,6 +11,7 @@ import type { MedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { Quadra } from "@/compartilhado/quadra/Quadra";
 import { descreverAcao } from "@/dominio/jogada/acaoDaPosicao";
 import { Opcoes, type PropsDasOpcoes } from "./Opcoes";
+import { enderecarTatica } from "./enderecarTatica";
 import { SemPassos } from "./SemPassos";
 import { DicaDaEtapa, LUGAR_DO_TEXTO } from "./TextoDoPasso";
 import { useReproducao } from "./useReproducao";
@@ -31,7 +32,7 @@ export const TEXTO_DO_INICIO = "Veja onde cada um começa.";
 
 /** Abre pausada, na posição inicial: quem estuda decide quando a jogada anda. */
 export function Aprender({ medida, folga, passoInicial, comFoco, aoTreinar, ...opcoes }: Props) {
-  const { tatica, variante, posicao, editavel, guardar } = opcoes;
+  const { tatica, variante, posicao, editavel, origem, guardar } = opcoes;
   const principal = useRef<ComponentRef<typeof View>>(null);
   const { desenho } = variante;
   const total = desenho.passos.length;
@@ -129,7 +130,7 @@ export function Aprender({ medida, folga, passoInicial, comFoco, aoTreinar, ...o
           </View>
         ) : (
           editavel && (
-            <Botao aoTocar={() => router.push(`/tatica/${tatica.id}/editar`)}>
+            <Botao aoTocar={() => router.push(enderecarTatica(tatica.id, origem, "/editar"))}>
               Editar na quadra
             </Botao>
           )

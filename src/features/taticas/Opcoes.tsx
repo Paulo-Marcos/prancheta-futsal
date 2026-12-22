@@ -12,6 +12,7 @@ import { cores } from "@/compartilhado/tema/tema";
 import { NOME_DA_POSICAO, type Posicao, type Variante } from "@/dominio/jogada/jogada";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { FolhaDeCompartilhar } from "./compartilhar/FolhaDeCompartilhar";
+import { enderecarTatica, type Origem } from "./enderecarTatica";
 
 export type PropsDasOpcoes = {
   painel: ReturnType<typeof usePainelLateral>;
@@ -23,6 +24,7 @@ export type PropsDasOpcoes = {
   aoEscolherPosicao: (posicao: Posicao) => void;
   /** A pessoa criou esta tática e pode mudá-la. As de exemplo só se copiam. */
   editavel: boolean;
+  origem?: Origem;
   /** Presente na que chegou por link: antes de ser da pessoa, só se guarda. */
   guardar?: { aoTocar: () => void; comoCopia: boolean };
 };
@@ -77,13 +79,14 @@ export function Opcoes(props: PropsDasOpcoes) {
   );
 }
 
-type AcoesProps = Pick<PropsDasOpcoes, "tatica" | "editavel" | "guardar"> & {
+type AcoesProps = Pick<PropsDasOpcoes, "tatica" | "editavel" | "origem" | "guardar"> & {
   /** Fecha o painel, porque a ação leva a outro lugar. */
   aoSair: () => void;
   aoCompartilhar: () => void;
 };
 
-function Acoes({ tatica, editavel, guardar, aoSair, aoCompartilhar }: AcoesProps) {
+function Acoes(props: AcoesProps) {
+  const { tatica, editavel, origem, guardar, aoSair, aoCompartilhar } = props;
   const sairPara = (acao: () => void) => () => {
     aoSair();
     acao();
@@ -115,13 +118,13 @@ function Acoes({ tatica, editavel, guardar, aoSair, aoCompartilhar }: AcoesProps
             icone="curva"
             nome="Editar na quadra"
             apoio="Passos e variantes"
-            aoTocar={irPara(`/tatica/${tatica.id}/editar`)}
+            aoTocar={irPara(enderecarTatica(tatica.id, origem, "/editar"))}
           />
           <LinhaDaGaveta
             icone="linhas"
             nome="Editar detalhes"
             apoio="Nome, tipo, sistema e orientação"
-            aoTocar={irPara(`/tatica/${tatica.id}/detalhes`)}
+            aoTocar={irPara(enderecarTatica(tatica.id, origem, "/detalhes"))}
           />
         </>
       ) : (

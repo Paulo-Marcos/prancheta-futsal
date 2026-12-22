@@ -12,11 +12,13 @@ type Pedido = {
   gravar: () => Promise<Resultado>;
   /** Tudo salvo, ou nada a salvar: hora de fechar a tela. */
   aoConcluir: () => void;
+  /** Presente quando voltar só fecha uma etapa de dentro da tela. */
+  recuar?: () => void;
 };
 
-/** Salvar, sair e falhar: o que é igual em toda tela que edita uma tática. */
-export function useGravacao({ valor, mudou, gravar, aoConcluir }: Pedido) {
-  const saida = useSaidaProtegida(mudou);
+/** Salvar, sair e falhar: o que é igual em toda tela que edita algo guardado. */
+export function useGravacao({ valor, mudou, gravar, aoConcluir, recuar }: Pedido) {
+  const saida = useSaidaProtegida(mudou, recuar);
   const [falhou, setFalhou] = useState<false | "sem espaço" | "sem saber">(false);
   const gravando = useRef(false);
   const ultimo = useRef({ valor, gravar });

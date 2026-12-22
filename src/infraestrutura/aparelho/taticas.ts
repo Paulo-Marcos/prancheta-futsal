@@ -5,9 +5,16 @@ import type { Tatica } from "@/dominio/tatica/tatica";
 import { limparLinha } from "@/dominio/tatica/textos";
 import { chaveDoTipo } from "@/dominio/tatica/tipos";
 import { guardarOuFalhar } from "./memoria";
+import { acharChaves, criarDeposito } from "./registros";
 
-/** Uma chave por tática: uma danificada não leva as outras junto. */
-const PREFIXO = "prancheta:tatica:";
+export { sortearId } from "./registros";
+
+const deposito = criarDeposito({
+  prefixo: "prancheta:tatica:",
+  ler: lerTatica,
+  ehDeVersaoFutura,
+  limpar: limparTatica,
+});
 /** Também um por chave: criar um tipo nunca regrava os outros. */
 const PREFIXO_DO_TIPO = "prancheta:tipo:";
 
@@ -34,67 +41,20 @@ export type RepositorioDeTaticas = {
 
 export const taticasNoAparelho: RepositorioDeTaticas = {
   async ler() {
-    const todas = await AsyncStorage.getAllKeys();
-    const chaves = todas.filter((chave) => chave.startsWith(PREFIXO));
-    // O id começa pela hora em que nasceu: a ordem das chaves é a de criação.
-    const guardadas = await AsyncStorage.multiGet([...chaves].sort().reverse());
-    const taticas: Tatica[] = [];
-    const danificadas: string[] = [];
-    const futuras: string[] = [];
-    for (const [chave, valor] of guardadas) {
-      const id = chave.slice(PREFIXO.length);
-      const lida = lerJson(valor);
-      const tatica = conferir(lida, id);
-      if (tatica) taticas.push(tatica);
-      else if (ehDeVersaoFutura(lida)) futuras.push(id);
-      else danificadas.push(id);
-    }
-    const tipos = (
-      await AsyncStorage.multiGet(todas.filter((chave) => chave.startsWith(PREFIXO_DO_TIPO)))
-    ).flatMap(([, tipo]) => (ehTipo(tipo) ? [tipo] : []));
-    return { taticas, danificadas, futuras, tipos };
+    const { bons, danificados, futuros } = await deposito.ler();
+    const tipos = await AsyncStorage.multiGet(await acharChaves(PREFIXO_DO_TIPO));
+    return {
+      taticas: bons,
+      danificadas: danificados,
+      futuras: futuros,
+      tipos: tipos.flatMap(([, tipo]) => (ehTipo(tipo) ? [tipo] : [])),
+    };
   },
 
-  async guardar(tatica) {
-    const valor = JSON.stringify(limparTatica(tatica));
-    // O que não se consegue ler de volta não conta como guardado.
-    if (conferir(lerJson(valor), tatica.id) === null) return false;
-    const guardou = await guardarOuFalhar(PREFIXO + tatica.id, valor);
-    if (guardou) pedirPermanencia();
-    return guardou;
-  },
+  guardar: deposito.guardar,
 
   async guardarTipo(tipo) {
     const limpo = limparLinha(tipo);
     return ehTipo(limpo) && guardarOuFalhar(PREFIXO_DO_TIPO + chaveDoTipo(limpo), limpo);
   },
 };
-
-/** Sem este pedido, o navegador pode apagar as táticas quando o aparelho fica sem espaço. */
-function pedirPermanencia() {
-  if (typeof navigator === "undefined") return;
-  void navigator.storage?.persist?.().catch(() => false);
-}
-
-/** Id para uma tática nova, único mesmo com duas criadas no mesmo instante em aparelhos diferentes. */
-export function sortearId(): string {
-  const acaso = Math.floor(Math.random() * 36 ** 6);
-  return `${Date.now().toString(36)}-${acaso.toString(36).padStart(6, "0")}`;
-}
-
-function lerJson(valor: string | null): unknown {
-  try {
-    return JSON.parse(valor ?? "");
-  } catch {
-    return null;
-  }
-}
-
-function conferir(valor: unknown, id: string): Tatica | null {
-  try {
-    const tatica = lerTatica(valor);
-    return tatica.id === id ? tatica : null;
-  } catch {
-    return null;
-  }
-}

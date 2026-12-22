@@ -2,11 +2,13 @@ import { router, useLocalSearchParams } from "expo-router";
 import Head from "expo-router/head";
 import { TaticaPropria } from "@/features/editor/TaticaPropria";
 import { TelaDoEditor } from "@/features/editor/TelaDoEditor";
+import { enderecarTatica, type Origem } from "@/features/taticas/enderecarTatica";
 import { TelaNaoEncontrada } from "@/features/taticas/TelaNaoEncontrada";
 import { taticasNoAparelho } from "@/infraestrutura/aparelho/taticas";
 
 export default function RotaDeEditar() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, variante, treino } = useLocalSearchParams<{ id: string } & Origem>();
+  const daTatica = enderecarTatica(id, { variante, treino });
   return (
     <TaticaPropria id={id} senao={<TelaNaoEncontrada />}>
       {(tatica) => (
@@ -17,9 +19,9 @@ export default function RotaDeEditar() {
           <TelaDoEditor
             tatica={tatica}
             nova={false}
-            volta={{ para: `/tatica/${id}`, nome: "Voltar para a tática" }}
+            volta={{ para: daTatica, nome: "Voltar para a tática" }}
             aoSalvar={taticasNoAparelho.guardar}
-            aoConcluir={() => router.dismissTo(`/tatica/${id}`)}
+            aoConcluir={() => router.dismissTo(daTatica)}
           />
         </>
       )}

@@ -12,6 +12,7 @@ import { cores, LARGURA_DA_COLUNA } from "../tema/tema";
 import { Botao } from "./Botao";
 import { BotaoDeFechar, Cobertura } from "./Cobertura";
 import { Icone, type NomeDeIcone } from "./Icone";
+import { pararNaPonta } from "./pararNaPonta";
 import { Texto } from "./Texto";
 
 type Props = {
@@ -66,15 +67,18 @@ type LinhaProps = {
   apoio?: string;
   aoTocar: () => void;
   perigo?: boolean;
+  /** Fica no lugar, sem ação: tirá-la poria outra debaixo do dedo. */
+  desativada?: boolean;
 };
 
-export function LinhaDaGaveta({ icone, nome, apoio, aoTocar, perigo = false }: LinhaProps) {
-  const cor = perigo ? cores.erro : cores.tinta;
+export function LinhaDaGaveta(props: LinhaProps) {
+  const { icone, nome, apoio, aoTocar, perigo = false, desativada = false } = props;
+  const cor = desativada ? cores.contorno : perigo ? cores.erro : cores.tinta;
   return (
     <Pressable
+      {...pararNaPonta(desativada, aoTocar)}
       role="button"
-      onPress={aoTocar}
-      style={({ pressed }) => [estilos.linha, pressed && estilos.pressionada]}
+      style={({ pressed }) => [estilos.linha, pressed && !desativada && estilos.pressionada]}
     >
       <Icone nome={icone} cor={cor} />
       <View style={estilos.textos}>
