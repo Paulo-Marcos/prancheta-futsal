@@ -1,0 +1,503 @@
+// Prova no navegador as táticas e os treinos da equipe, com duas pessoas em dois aparelhos, contra o
+// login e a API falsos e o banco dos testes: levar, ver, mudar, conflito, sem internet e saída. Fora do
+// portão, porque o Playwright não é dependência do projeto.
+//   node tests/navegador/provar-partilha.mjs <exportação sem a equipe> <com a equipe> [pasta das telas]
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { escreverLink } from "../equipe/apoio/doApp.mjs";
+import { montarTatica, montarTreino } from "../equipe/apoio/exemplos.mjs";
+import { subirServicoFalso } from "./servicoFalso.mjs";
+import { subirServidor } from "./servidor.mjs";
+
+const global = execFileSync("npm", ["root", "-g"], { encoding: "utf8", timeout: 20_000 }).trim();
+const { chromium } = createRequire(`${global}/`)("playwright");
+const [semEquipe, comEquipe, telas] = process.argv.slice(2);
+
+const TAMANHOS = [
+  { width: 390, height: 664 },
+  { width: 360, height: 560 },
+];
+const servidor = await subirServidor(4703);
+const site = servidor.endereco;
+const servico = await subirServicoFalso(4811, site);
+const navegador = await chromium.launch();
+
+async function novoAparelho(tamanho) {
+  const contexto = await navegador.newContext({ viewport: tamanho, locale: "pt-BR" });
+  contexto.setDefaultTimeout(8000);
+  const pagina = await contexto.newPage();
+  const erros = [];
+  pagina.on("pageerror", (erro) => erros.push(erro.message));
+  pagina.on("console", (recado) => {
+    const { url } = recado.location();
+    // Sem rede, o próprio navegador reclama do pedido que não foi.
+    const daRede = /net::ERR|Failed to load resource/.test(recado.text() + url);
+    if (["error", "warning"].includes(recado.type()) && !daRede) erros.push(recado.text());
+  });
+  const achar = (nome, papel = "button") =>
+    pagina.getByRole(papel, { name: nome, exact: typeof nome === "string" });
+  /** Espera a etapa passar a ouvir o toque, como a pessoa que lê antes de tocar. */
+  const tocar = async (nome, papel) => {
+    await achar(nome, papel).last().waitFor();
+    await pagina.waitForTimeout(600);
+    await achar(nome, papel).last().click();
+  };
+  const ver = (texto) => pagina.getByText(texto).locator("visible=true").last().waitFor();
+  const naoHa = async (nome, papel) =>
+    assert.equal(
+      await achar(nome, papel).locator("visible=true").count(),
+      0,
+      `não devia haver ${nome}`,
+    );
+  const irPara = (rota) => pagina.goto(site + rota);
+  return { contexto, pagina, erros, achar, tocar, ver, naoHa, irPara };
+}
+
+/**
+ * A página nunca rola: só a lista, por dentro. Nada fora da tela na largura, e todo alvo com tamanho de
+ * dedo. `rola` diz se a tela tem uma lista que pode passar da altura.
+ */
+async function conferirTela({ pagina }, nome, { rola = false } = {}) {
+  await pagina.waitForTimeout(500);
+  const { width, height } = pagina.viewportSize();
+  if (telas) {
+    const pasta = join(telas, `${width}x${height}`);
+    mkdirSync(pasta, { recursive: true });
+    await pagina.screenshot({ path: join(pasta, `${nome}.png`) });
+  }
+  const problemas = await pagina.evaluate((podeRolar) => {
+    const achados = [];
+    const { scrollWidth, scrollHeight } = document.documentElement;
+    if (scrollWidth > innerWidth) achados.push("passa da largura");
+    if (scrollHeight > innerHeight) achados.push("a página rola");
+    const janela = [...document.querySelectorAll('[role="dialog"]')].at(-1);
+    // Com uma janela aberta, o que está atrás dela não se alcança.
+    for (const peca of (janela ?? document).querySelectorAll("*")) {
+      if (podeRolar || !/auto|scroll/.test(getComputedStyle(peca).overflowY)) continue;
+      const sobra = peca.scrollHeight - peca.clientHeight;
+      if (sobra > 1 && peca.checkVisibility()) achados.push(`rola ${sobra}px`);
+    }
+    const alvos = "[role=button],[role=radio],[role=checkbox],[role=switch],a[href],input";
+    for (const alvo of document.querySelectorAll(alvos)) {
+      const { width, height } = alvo.getBoundingClientRect();
+      const texto = alvo.ariaLabel ?? alvo.textContent;
+      if (width > 0 && (width < 43.5 || height < 43.5)) {
+        achados.push(`alvo pequeno: ${texto} ${width}×${height}`);
+      }
+    }
+    return achados;
+  }, rola);
+  assert.deepEqual(problemas, [], `${nome} em ${width}×${height}`);
+}
+
+const novoLink = (tatica) =>
+  new URL(escreverLink(tatica), "http://x").href.slice("http://x".length);
+const LISTA = { rola: true };
+const pausar = ({ pagina }, ms) => pagina.waitForTimeout(ms);
+const plantar = ({ pagina }, registros) =>
+  pagina.evaluate((dados) => {
+    for (const [chave, valor] of Object.entries(dados)) {
+      localStorage.setItem(chave, JSON.stringify(valor));
+    }
+  }, registros);
+const lerAparelho = ({ pagina }) => pagina.evaluate(() => ({ ...localStorage }));
+const verNoTopo = ({ pagina }, nome) =>
+  pagina.getByRole("heading", { name: nome }).locator("visible=true").last().waitFor();
+
+async function entrarComo(aparelho, quem) {
+  await aparelho.tocar("Entrar com o Google");
+  await aparelho.pagina.getByRole("link", { name: quem }).click();
+}
+async function convidar(tecnico, equipe, papel) {
+  const [{ id }] = await servico.api.admin("select id from prancheta.equipe where nome = $1", [
+    equipe,
+  ]);
+  const { chave } = tecnico;
+  const resposta = await fetch("http://127.0.0.1:4811/rest/v1/rpc/criar_convite", {
+    method: "POST",
+    headers: {
+      ...{ apikey: "teste", authorization: `Bearer ${chave}` },
+      ...{ "content-profile": "prancheta", "content-type": "application/json" },
+    },
+    body: JSON.stringify({
+      p_equipe: id,
+      p_papel: papel,
+      p_expira_em: new Date(Date.now() + 86_400_000).toISOString(),
+    }),
+  });
+  const corpo = await resposta.json();
+  const { token } = Array.isArray(corpo) ? corpo[0] : corpo;
+  return `/convite#${token}`;
+}
+
+const provas = {
+  async "sem os dois valores não há seletor, nem Levar, e a lista é a de antes"() {
+    servidor.publicar(semEquipe);
+    const aparelho = await novoAparelho(TAMANHOS[0]);
+    await aparelho.irPara("/");
+    await aparelho.ver("Táticas");
+    await aparelho.naoHa(/Trocar$/);
+    await plantar(aparelho, { "prancheta:tatica:m1": montarTatica("m1", { nome: "Minha" }) });
+    await aparelho.irPara("/levar");
+    await aparelho.ver("Esta tática não está aqui");
+    await aparelho.irPara("/tatica/m1");
+    await aparelho.tocar(/^Opções/);
+    await aparelho.ver("Arquivar");
+    await aparelho.naoHa(/Levar para a equipe/);
+    assert.deepEqual(aparelho.erros, []);
+  },
+
+  async "a cópia aparece antes de o código da equipe chegar"() {
+    servidor.publicar(comEquipe);
+    const pessoa = await servico.cadastrar("Lia Pressa");
+    const aparelho = await novoAparelho(TAMANHOS[0]);
+    await aparelho.contexto.route("**/sw.js", (rota) => rota.abort());
+    await aparelho.irPara("/equipe");
+    await entrarComo(aparelho, pessoa.nome);
+    await aparelho.pagina.getByLabel("Nome da equipe").fill("Pressa");
+    await aparelho.tocar("Criar equipe");
+    await aparelho.ver("Quem está aqui");
+    await aparelho.irPara(novoLink(montarTatica("p1", { nome: "Já estava aqui" })));
+    await aparelho.tocar("Guardar");
+    await aparelho.tocar(/^Pressa/);
+    await aparelho.pagina.waitForURL(/\/tatica\//);
+    let pediu = false;
+    let soltar;
+    const espera = new Promise((pronto) => (soltar = pronto));
+    await aparelho.contexto.route(/\/telas-/, async (rota) => {
+      pediu = true;
+      await espera;
+      await rota.continue().catch(() => {});
+    });
+    await aparelho.irPara("/");
+    await aparelho.ver("Já estava aqui");
+    // Nem um exemplo de relance, com o código ainda a caminho.
+    assert.equal(await aparelho.pagina.getByText("Escanteio com bloqueio").count(), 0);
+    await pausar(aparelho, 300);
+    assert.ok(pediu, "a atualização vem em segundo plano");
+    soltar();
+    await pausar(aparelho, 500);
+  },
+};
+
+for (const tamanho of TAMANHOS) {
+  const marca = `${tamanho.width}×${tamanho.height}`;
+
+  provas[`da primeira tática ao atleta, em ${marca}`] = async () => {
+    servidor.publicar(comEquipe);
+    const nomes = { tecnico: `Dani ${tamanho.width}`, atleta: `Rafa ${tamanho.width}` };
+    const equipe = `Leões ${tamanho.width}`;
+    const chaves = await servico.cadastrar(nomes.tecnico);
+    await servico.cadastrar(nomes.atleta);
+
+    const tecnico = await novoAparelho(tamanho);
+    await tecnico.irPara("/");
+    await tecnico.naoHa(/Trocar$/);
+    await plantar(tecnico, {
+      "prancheta:tatica:m1": montarTatica("m1", { nome: "Saída de três" }),
+      "prancheta:tatica:m2": montarTatica("m2", { nome: "Lateral curto" }),
+      "prancheta:treino:t1": montarTreino("t1", [montarTatica("m1", { nome: "Saída de três" })]),
+    });
+    await tecnico.irPara("/equipe");
+    await entrarComo(tecnico, nomes.tecnico);
+    await tecnico.pagina.getByLabel("Nome da equipe").fill(equipe);
+    await tecnico.tocar("Criar equipe");
+    await verNoTopo(tecnico, `Levar para ${equipe}`);
+    await conferirTela(tecnico, "EqTrazer", LISTA);
+
+    await tecnico.irPara("/");
+    await tecnico.ver("A equipe ainda não tem táticas");
+    await conferirTela(tecnico, "EqVaziaTecnico");
+    await tecnico.tocar(/^Levar/);
+    await verNoTopo(tecnico, `Levar para ${equipe}`);
+    // A segunda gravação não chega: a rede caiu no meio.
+    let gravacoes = 0;
+    await tecnico.contexto.route("**/rpc/gravar_tatica", (rota) =>
+      rota.request().method() === "POST" && ++gravacoes === 2 ? rota.abort() : rota.continue(),
+    );
+    await tecnico.tocar(/^Levar 2 táticas/);
+    await tecnico.ver(/^Falt/);
+    await conferirTela(tecnico, "EqLevouParte");
+    await tecnico.contexto.unroute("**/rpc/gravar_tatica");
+    await tecnico.tocar(/^Enviar/);
+    await tecnico.ver("Pronto");
+    await conferirTela(tecnico, "EqLevou");
+    await tecnico.tocar("Ver táticas da equipe");
+    await tecnico.ver("Saída de três");
+    await tecnico.ver("Lateral curto");
+    await conferirTela(tecnico, "EqTaticas", LISTA);
+    assert.equal(await tecnico.pagina.getByText("Escanteio com bloqueio").count(), 0);
+    await tecnico.tocar(/Trocar$/);
+    await conferirTela(tecnico, "EqTrocar");
+    await tecnico.tocar(/^Só neste celular/, "radio");
+    await tecnico.ver("Escanteio com bloqueio");
+    await tecnico.tocar("Fechar");
+    await conferirTela(tecnico, "so-neste-celular", LISTA);
+    await tecnico.irPara("/tatica/m2");
+    await tecnico.tocar(/^Opções/);
+    await conferirTela(tecnico, "opcoes-da-tatica-local", LISTA);
+    await tecnico.tocar(/Levar para a equipe/);
+    await tecnico.ver("Não há o que levar");
+    await conferirTela(tecnico, "estado-nada-a-levar");
+    await tecnico.tocar(/^Ver táticas da equipe/);
+    await tecnico.ver("Lateral curto");
+
+    const atleta = await novoAparelho(tamanho);
+    await atleta.irPara(await convidar(chaves, equipe, "atleta"));
+    await entrarComo(atleta, nomes.atleta);
+    await atleta.tocar("Entrar na equipe");
+    await atleta.ver("2 de 50");
+    await atleta.pagina
+      .getByText("Táticas", { exact: true })
+      .locator("visible=true")
+      .last()
+      .click();
+    await atleta.ver("Saída de três");
+    await atleta.naoHa("Criar tática");
+    await conferirTela(atleta, "EqTaticas-atleta", LISTA);
+    await atleta.irPara("/treinos");
+    await atleta.ver("Treinos");
+    await atleta.naoHa("Marcar treino", "link");
+    await conferirTela(atleta, "EqTreinosAtleta", LISTA);
+    await atleta.irPara("/treinos/t1");
+    await atleta.ver("Saída de bola");
+    await conferirTela(atleta, "treino-do-atleta", LISTA);
+    await atleta.irPara("/tatica/m1");
+    await atleta.tocar(/^Opções/);
+    await atleta.naoHa(/^Arquivar/);
+    await conferirTela(atleta, "EqOpcoes-atleta", LISTA);
+    await atleta.contexto.setOffline(true);
+    await atleta.tocar(/Já estudei/, "switch");
+    await atleta.contexto.setOffline(false);
+    await atleta.irPara("/");
+    await atleta.ver("Saída de três");
+    await pausar(atleta, 800);
+
+    await tecnico.irPara("/tatica/m1");
+    await tecnico.tocar(/^Opções/);
+    await tecnico.ver("1 de 2");
+    await conferirTela(tecnico, "EqOpcoes", LISTA);
+    await tecnico.tocar(/Estudaram\s*1 de 2/);
+    await tecnico.ver(nomes.atleta);
+    await conferirTela(tecnico, "EqQuemEstudou", LISTA);
+    await tecnico.irPara("/treinos");
+    await tecnico.ver("Treinos");
+    await conferirTela(tecnico, "EqTreinos", LISTA);
+
+    // Sem internet: a última leitura abre do zero, e o que não pode ser feito não se oferece.
+    await atleta.irPara("/");
+    await atleta.pagina.evaluate(async () => void (await navigator.serviceWorker.ready));
+    await pausar(atleta, 1500);
+    await atleta.contexto.setOffline(true);
+    await atleta.pagina.reload();
+    await atleta.ver("Saída de três");
+    await atleta.ver("Sem internet. Dá para ver e treinar.");
+    await conferirTela(atleta, "EqSemSinal-atleta", LISTA);
+    await atleta.contexto.setOffline(false);
+    await atleta.pagina.reload();
+    await atleta.ver("Saída de três");
+    await pausar(atleta, 1200);
+    assert.equal(await atleta.pagina.getByText(/^Sem internet/).count(), 0);
+
+    assert.deepEqual([tecnico.erros, atleta.erros], [[], []]);
+  };
+
+  provas[`equipe vazia e tática recebida por link, em ${marca}`] = async () => {
+    servidor.publicar(comEquipe);
+    const nomes = { tecnico: `Nara ${tamanho.width}`, atleta: `Téo ${tamanho.width}` };
+    const equipe = `Associação Atlética do Bairro São João ${tamanho.width}`;
+    const chaves = await servico.cadastrar(nomes.tecnico);
+    await servico.cadastrar(nomes.atleta);
+    const tecnico = await novoAparelho(tamanho);
+    await tecnico.irPara("/equipe");
+    await entrarComo(tecnico, nomes.tecnico);
+    await tecnico.pagina.getByLabel("Nome da equipe").fill(equipe);
+    await tecnico.tocar("Criar equipe");
+    await tecnico.ver("Quem está aqui");
+    await tecnico.irPara("/treinos");
+    await conferirTela(tecnico, "treinos-vazios-do-tecnico", LISTA);
+
+    const atleta = await novoAparelho(tamanho);
+    await atleta.irPara(await convidar(chaves, equipe, "atleta"));
+    await entrarComo(atleta, nomes.atleta);
+    await atleta.tocar("Entrar na equipe");
+    await atleta.ver("2 de 50");
+    await atleta.irPara("/");
+    await atleta.ver("Ainda não tem tática aqui");
+    await conferirTela(atleta, "EqVaziaAtleta", LISTA);
+    await atleta.irPara("/treinos");
+    await conferirTela(atleta, "treinos-vazios-do-atleta", LISTA);
+
+    const recebida = novoLink(montarTatica("r1", { nome: "Veio pelo link" }));
+    await tecnico.irPara(recebida);
+    await tecnico.tocar("Guardar");
+    await tecnico.ver("Guardar onde?");
+    await conferirTela(tecnico, "EqGuardarOnde");
+    await tecnico.tocar(new RegExp(`^${equipe}`));
+    await tecnico.pagina.waitForURL(/\/tatica\//);
+    await tecnico.irPara("/");
+    await tecnico.ver("Veio pelo link");
+    assert.equal(
+      Object.keys(await lerAparelho(tecnico)).some((c) => /^prancheta:tatica:/.test(c)),
+      false,
+    );
+
+    // A que a equipe já tem abre direto. Outra, o atleta não tem onde escolher: fica no celular dele.
+    await atleta.irPara(recebida);
+    await atleta.pagina.waitForURL(/\/tatica\//);
+    await atleta.irPara("/");
+    await atleta.irPara(novoLink(montarTatica("r2", { nome: "Só para mim" })));
+    await atleta.tocar("Guardar");
+    await atleta.pagina.waitForURL(/\/tatica\//);
+    assert.ok(Object.keys(await lerAparelho(atleta)).some((c) => /^prancheta:tatica:/.test(c)));
+
+    // Sem sinal, a lista diz e continua ali.
+    await tecnico.contexto.route("**/rest/v1/**", (rota) => rota.abort());
+    await tecnico.pagina.reload();
+    await tecnico.ver("Sem internet. Dá para ver e treinar; mudar, só com sinal.");
+    await conferirTela(tecnico, "EqSemSinal", LISTA);
+    assert.deepEqual([tecnico.erros, atleta.erros], [[], []]);
+  };
+
+  provas[`mudar a mesma tática e ficar sem internet, em ${marca}`] = async () => {
+    servidor.publicar(comEquipe);
+    const nomes = { tecnico: `Bia ${tamanho.width}`, editor: `Gil ${tamanho.width}` };
+    const equipe = `Tigres ${tamanho.width}`;
+    const chaves = await servico.cadastrar(nomes.tecnico);
+    const chavesDoEditor = await servico.cadastrar(nomes.editor);
+    const tecnico = await novoAparelho(tamanho);
+    await tecnico.irPara("/equipe");
+    await entrarComo(tecnico, nomes.tecnico);
+    await tecnico.pagina.getByLabel("Nome da equipe").fill(equipe);
+    await tecnico.tocar("Criar equipe");
+    await tecnico.ver("Quem está aqui");
+
+    const editor = await novoAparelho(tamanho);
+    await editor.irPara(await convidar(chaves, equipe, "editor"));
+    await entrarComo(editor, nomes.editor);
+    await editor.tocar("Entrar na equipe");
+    await editor.ver("2 de 50");
+
+    // Com a rede boa, uma tática e um treino da equipe.
+    await tecnico.irPara("/");
+    await tecnico.ver("A equipe ainda não tem táticas");
+    const [{ id }] = await servico.api.admin("select id from prancheta.equipe where nome = $1", [
+      equipe,
+    ]);
+    const gravar = (quem, funcao, registro, revisao = null) =>
+      fetch(`http://127.0.0.1:4811/rest/v1/rpc/gravar_${funcao}`, {
+        method: "POST",
+        headers: {
+          ...{ apikey: "teste", authorization: `Bearer ${quem.chave}` },
+          ...{ "content-profile": "prancheta", "content-type": "application/json" },
+        },
+        body: JSON.stringify({ p_equipe: id, [`p_${funcao}`]: registro, p_revisao: revisao }),
+      }).then(async (resposta) => {
+        assert.equal(resposta.status, 200, await resposta.clone().text());
+        return resposta.json();
+      });
+    const tatica = montarTatica("e1", { nome: "Pressão alta" });
+    const treino = montarTreino("e2", [tatica]);
+    const deTatica = await gravar(chaves, "tatica", tatica);
+    const deTreino = await gravar(chaves, "treino", treino);
+
+    // Sem internet no meio da edição: a mudança espera e aparece como pendente.
+    await editor.irPara("/tatica/e1/detalhes");
+    await editor.pagina.getByLabel("Nome", { exact: true }).fill("Pressão no goleiro");
+    await editor.contexto.setOffline(true);
+    await editor.tocar("Salvar tática");
+    await editor.ver("Sem internet para salvar");
+    await conferirTela(editor, "EqEditorSemSinal");
+    await editor.tocar("Deixar para depois");
+    await editor.ver("Você mudou Pressão no goleiro");
+    await conferirTela(editor, "EqPendente", LISTA);
+
+    // Alguém muda a mesma antes de a rede voltar.
+    await gravar(chaves, "tatica", { ...tatica, nome: "Pressão da Bia" }, deTatica);
+    await editor.contexto.setOffline(false);
+    await editor.tocar(/^Você mudou Pressão no goleiro/);
+    await editor.ver("Bia mudou esta tática");
+    await conferirTela(editor, "EqMudou");
+    await editor.tocar("Guardar a minha como cópia");
+    await editor.ver("Pressão no goleiro (cópia)");
+    await editor.irPara("/");
+    await editor.ver("Pressão da Bia");
+    await editor.ver("Pressão no goleiro (cópia)");
+
+    await editor.irPara("/treinos/e2/editar");
+    await editor.pagina.getByLabel("Foco do treino").last().fill("Foco do Gil");
+    await gravar(chaves, "treino", { ...treino, foco: "Foco da Bia" }, deTreino);
+    await editor.tocar("Salvar treino");
+    await editor.ver("Bia mudou este treino");
+    await conferirTela(editor, "EqMudouTreino");
+    await editor.tocar("Trocar pela minha");
+    await editor.ver("Foco do Gil");
+
+    // Um rascunho deixado no meio, sem salvar: fechar o app não perde.
+    await editor.irPara("/tatica/e1/detalhes");
+    await editor.pagina.getByLabel("Nome", { exact: true }).fill("Pressão pela metade");
+    await pausar(editor, 1500);
+    await editor.irPara("/");
+    await editor.ver("Você estava mudando Pressão pela metade");
+    await conferirTela(editor, "estado-rascunho-pela-metade", LISTA);
+
+    // O banco recusa a sessão dele: o que falta enviar espera, e está lá quando ele entra de novo.
+    servico.api.encerrarSessao(chavesDoEditor.chave);
+    await editor.pagina.reload();
+    await editor.ver("Entre de novo");
+    await editor.ver(/A equipe ainda não viu: Pressão pela metade/);
+    await conferirTela(editor, "estado-entre-de-novo-com-pendente");
+    servico.api.abrirSessao(chavesDoEditor);
+    await editor.tocar("Entrar");
+    await entrarComo(editor, nomes.editor);
+    await editor.ver("Quem está aqui");
+    await editor.irPara("/");
+    await editor.ver("Você estava mudando Pressão pela metade");
+
+    // Tirado da equipe: nada dela fica, e o que não foi enviado passa para o celular.
+    await servico.api.admin(
+      `delete from prancheta.membro where equipe_id = $1 and papel = 'editor'`,
+      [id],
+    );
+    await editor.pagina.reload();
+    await editor.ver(`Você não está mais em ${equipe}`);
+    await conferirTela(editor, "EqTiraram");
+    await editor.tocar(/^Ver minhas táticas/);
+    await editor.ver("Pressão pela metade");
+    const guardado = Object.keys(await lerAparelho(editor));
+    assert.deepEqual(
+      guardado.filter((chave) => chave.includes(id)),
+      [],
+      "nada da equipe fica",
+    );
+
+    assert.deepEqual([tecnico.erros, editor.erros], [[], []]);
+  };
+}
+
+const caiu = [];
+for (const [nome, provar] of Object.entries(provas)) {
+  if (process.env.SO && !nome.includes(process.env.SO)) continue;
+  try {
+    await provar();
+    console.log(`ok  ${nome}`);
+  } catch (erro) {
+    caiu.push(nome);
+    console.log(`NÃO ${nome}\n${erro.stack}`);
+    for (const [i, contexto] of navegador.contexts().entries()) {
+      const [pagina] = contexto.pages();
+      if (telas)
+        await pagina
+          .screenshot({ path: join(telas, `caiu-${caiu.length}-${i}.png`) })
+          .catch(() => {});
+    }
+  }
+  for (const contexto of navegador.contexts()) await contexto.close();
+}
+await navegador.close();
+await servidor.parar();
+await servico.parar();
+process.exitCode = caiu.length > 0 ? 1 : 0;

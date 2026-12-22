@@ -8,6 +8,10 @@ const SCHEMA = "prancheta";
 const NOME = /^[a-z_]+$/;
 const LEITURAS = ["GET", "HEAD"];
 const COMPARACOES = { eq: "=", gt: ">" };
+/** O que não é coluna no endereço de uma tabela. */
+const DO_PEDIDO = ["select", "order", "offset", "limit", "columns"];
+/** A API do Supabase corta a resposta aqui, sem avisar. */
+const MAXIMO_DE_LINHAS = 1000;
 
 /** O que a API responde a cada família de erro do Postgres. */
 function escolherStatus(code, pessoa) {
@@ -42,11 +46,12 @@ export async function criarApi() {
       SCHEMA,
     );
     const [, , , ...resto] = url.pathname.split("/");
+    const preferencia = cabecalhos.get("prefer");
     try {
       return resto[0] === "rpc"
-        ? await executar(pessoa, (tx) => chamar(tx, resto[1], corpo ?? {}))
+        ? await executar(pessoa, (tx) => chamar(tx, resto[1], corpo ?? {}, url, preferencia))
         : await executar(pessoa, (tx) =>
-            tocarTabela(tx, resto[0], metodo, url, corpo, cabecalhos.get("prefer")),
+            tocarTabela(tx, resto[0], metodo, url, corpo, preferencia),
           );
     } catch (erro) {
       if (!erro.code) throw erro;
@@ -91,11 +96,23 @@ export async function criarApi() {
       );
     },
     encerrarSessao: (chave) => sessoes.delete(chave),
+    /** A mesma pessoa entra outra vez. */
+    abrirSessao: ({ chave, id }) => void sessoes.set(chave, id),
     fechar: () => pg.close(),
   };
 }
 
-async function chamar(tx, funcao, argumentos) {
+/** A página pedida e, para quem pediu a conta, quantas são ao todo. */
+function paginar(linhas, url, preferencia) {
+  const de = Number(url.searchParams.get("offset") ?? 0);
+  const pedidas = Number(url.searchParams.get("limit") ?? MAXIMO_DE_LINHAS);
+  const pagina = linhas.slice(de, de + Math.min(pedidas, MAXIMO_DE_LINHAS));
+  const total = preferencia?.includes("count=exact") ? linhas.length : "*";
+  const faixa = pagina.length === 0 ? "*" : `${de}-${de + pagina.length - 1}`;
+  return { status: 200, corpo: pagina, cabecalhos: { "content-range": `${faixa}/${total}` } };
+}
+
+async function chamar(tx, funcao, argumentos, url, preferencia) {
   const nomes = Object.keys(argumentos);
   [funcao, ...nomes].forEach((nome) => assert.match(nome, NOME));
   const { rows: achadas } = await tx.query(
@@ -110,7 +127,8 @@ async function chamar(tx, funcao, argumentos) {
     Object.values(argumentos),
   );
   if (achadas[0].tipo === "void") return { status: 204 };
-  return { status: 200, corpo: achadas[0].varias ? rows : Object.values(rows[0])[0] };
+  if (achadas[0].varias) return paginar(rows, url, preferencia);
+  return { status: 200, corpo: Object.values(rows[0])[0] };
 }
 
 async function tocarTabela(tx, tabela, metodo, url, corpo, preferencia) {
@@ -121,12 +139,23 @@ async function tocarTabela(tx, tabela, metodo, url, corpo, preferencia) {
     assert.match(nome, NOME),
   );
 
+  if (metodo === "POST") {
+    const nomes = Object.keys(corpo);
+    nomes.forEach((nome) => assert.match(nome, NOME));
+    const valores = Object.values(corpo).map(por);
+    await tx.query(
+      `insert into ${SCHEMA}.${tabela} (${nomes.join(", ")}) values (${valores.join(", ")})`,
+      parametros,
+    );
+    return { status: 201 };
+  }
+
   const mudancas = Object.entries(corpo ?? {}).map(([coluna, valor]) => {
     assert.match(coluna, NOME);
     return `${coluna} = ${por(valor)}`;
   });
   const filtros = [...url.searchParams]
-    .filter(([nome]) => nome !== "select")
+    .filter(([nome]) => !DO_PEDIDO.includes(nome))
     .map(([coluna, filtro]) => {
       assert.match(coluna, NOME);
       const [, operador, valor] = filtro.match(/^(\w+)\.(.*)$/);
@@ -147,12 +176,22 @@ async function tocarTabela(tx, tabela, metodo, url, corpo, preferencia) {
     const total = preferencia?.includes("count=exact") ? rows[0].n : "*";
     return { status: 200, cabecalhos: { "content-range": `*/${total}` } };
   }
+  const ordem = (url.searchParams.get("order") ?? "")
+    .split(",")
+    .filter(Boolean)
+    .map((coluna) => {
+      const [nome, sentido = "asc"] = coluna.split(".");
+      assert.match(nome, NOME);
+      return `${nome} ${sentido === "desc" ? "desc" : "asc"}`;
+    });
+  const emOrdem = ordem.length > 0 ? ` order by ${ordem.join(", ")}` : "";
   const comando = {
-    GET: `select ${colunas} from ${alvo}${onde}`,
+    GET: `select ${colunas} from ${alvo}${onde}${emOrdem}`,
     PATCH: `update ${alvo} set ${mudancas.join(", ")}${onde} returning ${colunas}`,
     DELETE: `delete from ${alvo}${onde} returning ${colunas}`,
   }[metodo];
-  return { status: 200, corpo: (await tx.query(comando, parametros)).rows };
+  const { rows } = await tx.query(comando, parametros);
+  return metodo === "GET" ? paginar(rows, url, preferencia) : { status: 200, corpo: rows };
 }
 
 /** O `fetch` de quem está com uma chave, sem rede no meio. */
