@@ -9,14 +9,14 @@ export default function RotaDosDetalhes() {
   const { id } = useLocalSearchParams<{ id: string }>();
   return (
     <TaticaPropria id={id} senao={<TelaNaoEncontrada />}>
-      {(tatica, { tipos, criarTipo }) => (
+      {(tatica, { grupos, criarTipo }) => (
         <>
           <Head>
             <title>{`Detalhes de ${tatica.nome} | Prancheta`}</title>
           </Head>
           <TelaDeDetalhes
             tatica={tatica}
-            tipos={tipos}
+            grupos={grupos}
             aoCriarTipo={criarTipo}
             volta={{ para: `/tatica/${id}`, nome: "Voltar para a tática" }}
             aoSalvar={taticasNoAparelho.guardar}

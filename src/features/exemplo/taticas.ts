@@ -101,7 +101,7 @@ const inicioDoOito = passo(
 const escanteio: Tatica = {
   id: "escanteio-com-bloqueio",
   nome: "Escanteio com bloqueio",
-  tipo: "Bola parada",
+  tipo: "Bola parada ofensiva",
   capa: { passo: 2, canto: [-1, -1.9] },
   variantes: [
     {
@@ -165,7 +165,7 @@ const escanteio: Tatica = {
 const lateral: Tatica = {
   id: "lateral-com-paralela",
   nome: "Lateral com paralela",
-  tipo: "Bola parada",
+  tipo: "Bola parada ofensiva",
   capa: { passo: 2, canto: [7.2, 2.8] },
   variantes: [
     {
@@ -302,7 +302,7 @@ const oito: Tatica = {
 const diagonal: Tatica = {
   id: "diagonal",
   nome: "Diagonal",
-  tipo: "Movimento",
+  tipo: "Movimentação",
   capa: { passo: 2, canto: [4.3, 4] },
   variantes: [
     {

@@ -6,7 +6,7 @@ import { ConviteDeInstalar } from "@/features/instalar/ConviteDeInstalar";
 import { TelaDeTaticas } from "@/features/taticas/TelaDeTaticas";
 
 export default function Inicio() {
-  const { leitura, tipos, tentarDeNovo } = useTaticasGuardadas();
+  const { leitura, tentarDeNovo } = useTaticasGuardadas();
   const proprias = typeof leitura === "string" ? [] : leitura.taticas;
   return (
     <>
@@ -15,7 +15,6 @@ export default function Inicio() {
       </Head>
       <TelaDeTaticas
         equipe="Equipe de exemplo"
-        tipos={tipos}
         taticas={[...proprias, ...TATICAS_DE_EXEMPLO]}
         convite={
           <>

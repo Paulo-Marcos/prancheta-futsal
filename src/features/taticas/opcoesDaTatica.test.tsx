@@ -24,15 +24,9 @@ it("a lista leva a Criar tática pelo mais", async () => {
 });
 
 it("o filtro traz os tipos que a pessoa criou", async () => {
-  const propria: Tatica = { ...TATICA, id: "ca", nome: "Três contra dois", tipo: "Contra-ataque" };
-  await render(
-    <TelaDeTaticas
-      equipe="Equipe"
-      taticas={[TATICA, propria]}
-      tipos={["Movimento", "Contra-ataque"]}
-    />,
-  );
-  await pessoa.press(screen.getByRole("radio", { name: "Contra-ataque" }));
+  const propria: Tatica = { ...TATICA, id: "ca", nome: "Três contra dois", tipo: "Quadrante" };
+  await render(<TelaDeTaticas equipe="Equipe" taticas={[TATICA, propria]} />);
+  await pessoa.press(screen.getByRole("radio", { name: "Quadrante" }));
   expect(screen.getByText("Três contra dois")).toBeOnTheScreen();
   expect(screen.queryByText("Paralela")).toBeNull();
 });

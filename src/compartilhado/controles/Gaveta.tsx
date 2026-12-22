@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { cores, LARGURA_DA_COLUNA } from "../tema/tema";
+import { alturas, cores, LARGURA_DA_COLUNA } from "../tema/tema";
 import { Botao } from "./Botao";
 import { Icone, type NomeDeIcone } from "./Icone";
 import { Texto } from "./Texto";
@@ -17,19 +17,21 @@ import { Texto } from "./Texto";
 type Props = {
   titulo: string;
   apoio?: string;
+  /** Um X no alto, para a folha comprida que não termina em botões. */
+  comFechar?: boolean;
   /** Voltar do Android, Esc ou toque fora. Nunca é a opção que perde trabalho. */
   aoFechar: () => void;
   children: ReactNode;
 };
 
 /** Folha que sobe do pé da tela para uma escolha curta. Prende o foco enquanto está aberta. */
-export function Gaveta({ titulo, apoio, aoFechar, children }: Props) {
+export function Gaveta({ titulo, apoio, comFechar = false, aoFechar, children }: Props) {
   const margens = useSafeAreaInsets();
   return (
     <Modal transparent statusBarTranslucent onRequestClose={aoFechar} aria-label={titulo}>
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={estilos.fundo}
+        style={[estilos.fundo, { paddingTop: margens.top + 16 }]}
       >
         <View
           testID="fora-da-gaveta"
@@ -38,24 +40,38 @@ export function Gaveta({ titulo, apoio, aoFechar, children }: Props) {
           onStartShouldSetResponder={() => true}
           onResponderRelease={aoFechar}
         />
-        <ScrollView
-          style={estilos.folha}
-          contentContainerStyle={[estilos.conteudo, { paddingBottom: 24 + margens.bottom }]}
-          keyboardShouldPersistTaps="handled"
-          bounces={false}
-        >
-          <View>
-            <Texto role="heading" aria-level={2} tamanho={apoio ? 18 : 20} peso={800}>
-              {titulo}
-            </Texto>
-            {apoio !== undefined && (
-              <Texto cor={cores.suave} style={estilos.apoio}>
-                {apoio}
+        <View style={estilos.folha}>
+          <View style={estilos.topo}>
+            <View style={estilos.textos}>
+              <Texto role="heading" aria-level={2} tamanho={apoio ? 18 : 20} peso={800}>
+                {titulo}
               </Texto>
+              {apoio !== undefined && (
+                <Texto cor={cores.suave} style={estilos.apoio}>
+                  {apoio}
+                </Texto>
+              )}
+            </View>
+            {comFechar && (
+              <Pressable
+                role="button"
+                aria-label="Fechar"
+                onPress={aoFechar}
+                style={estilos.fechar}
+              >
+                <Icone nome="fechar" cor={cores.tinta} />
+              </Pressable>
             )}
           </View>
-          {children}
-        </ScrollView>
+          <ScrollView
+            style={estilos.rolagem}
+            contentContainerStyle={[estilos.conteudo, { paddingBottom: 24 + margens.bottom }]}
+            keyboardShouldPersistTaps="handled"
+            bounces={false}
+          >
+            {children}
+          </ScrollView>
+        </View>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -111,7 +127,7 @@ export function ParDeBotoes({ cancelar, confirmar }: { cancelar: Acao; confirmar
 const estilos = StyleSheet.create({
   fundo: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(6,19,48,0.6)" },
   folha: {
-    flexGrow: 0,
+    flexShrink: 1,
     width: "100%",
     maxWidth: LARGURA_DA_COLUNA,
     alignSelf: "center",
@@ -119,7 +135,23 @@ const estilos = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
   },
-  conteudo: { paddingHorizontal: 20, paddingTop: 24, gap: 16 },
+  topo: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingTop: 24,
+    paddingBottom: 8,
+  },
+  fechar: {
+    width: alturas.toque,
+    height: alturas.toque,
+    marginVertical: -8,
+    marginRight: -10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rolagem: { flexGrow: 0 },
+  conteudo: { paddingHorizontal: 20, paddingTop: 8, gap: 16 },
   apoio: { marginTop: 2 },
   linha: { minHeight: 64, flexDirection: "row", alignItems: "center", gap: 14 },
   pressionada: { opacity: 0.6 },

@@ -4,13 +4,15 @@ import type { TextInput } from "react-native";
 import { CampoDeTexto } from "@/compartilhado/controles/CampoDeTexto";
 import { Chips } from "@/compartilhado/controles/Chips";
 import { SISTEMAS, type Tatica } from "@/dominio/tatica/tatica";
-import { EscolhaDeTipo, Formulario, Grupo } from "./Formulario";
+import type { GrupoDeTipos } from "@/dominio/tatica/tipos";
+import { EscolhaDeTipo } from "./EscolhaDeTipo";
+import { Formulario, Grupo } from "./Formulario";
 import { NaoSalvou, SairSemSalvar } from "./janelas";
 import { useSaidaProtegida } from "./useSaidaProtegida";
 
 type Props = {
   tatica: Tatica;
-  tipos: readonly string[];
+  grupos: readonly GrupoDeTipos[];
   /** Diz se guardou. */
   aoCriarTipo: (tipo: string) => Promise<boolean>;
   volta: { para: Href; nome: string };
@@ -22,7 +24,7 @@ type Props = {
 const OPCOES_DE_SISTEMA = SISTEMAS.map((sistema) => ({ valor: sistema as string, nome: sistema }));
 
 export function TelaDeDetalhes(props: Props) {
-  const { tatica: original, tipos, aoCriarTipo, volta, aoSalvar, aoConcluir } = props;
+  const { tatica: original, grupos, aoCriarTipo, volta, aoSalvar, aoConcluir } = props;
   const campo = useRef<ComponentRef<typeof TextInput>>(null);
   const [tatica, setTatica] = useState(original);
   const [falhou, setFalhou] = useState(false);
@@ -67,7 +69,7 @@ export function TelaDeDetalhes(props: Props) {
           erro={nome ? null : "Dê um nome à tática."}
         />
         <EscolhaDeTipo
-          tipos={tipos}
+          grupos={grupos}
           tipo={tatica.tipo}
           aoEscolher={(tipo) => setTatica((atual) => ({ ...atual, tipo }))}
           aoCriar={aoCriarTipo}

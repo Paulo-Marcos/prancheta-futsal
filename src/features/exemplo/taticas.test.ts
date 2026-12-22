@@ -39,7 +39,7 @@ describe.each(variantes)("$nome", ({ desenho, quandoUsar }) => {
 });
 
 it("leva as três táticas principais até a finalização, cada uma com duas variantes", () => {
-  const principais = TATICAS_DE_EXEMPLO.filter((tatica) => tatica.tipo !== "Movimento");
+  const principais = TATICAS_DE_EXEMPLO.filter((tatica) => tatica.tipo !== "Movimentação");
   expect(principais).toHaveLength(3);
   for (const { variantes: opcoes } of principais) {
     expect(opcoes).toHaveLength(2);

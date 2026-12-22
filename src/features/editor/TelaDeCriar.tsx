@@ -8,13 +8,14 @@ import { PROPORCAO } from "@/compartilhado/quadra/enquadramento";
 import { Miniatura } from "@/compartilhado/quadra/Miniatura";
 import { cores } from "@/compartilhado/tema/tema";
 import { desenharFormacao, FORMACOES, type Formacao } from "@/dominio/jogada/formacoes";
-import { TIPO_INICIAL } from "@/dominio/tatica/tipos";
-import { EscolhaDeTipo, Formulario, Grupo } from "./Formulario";
+import { TIPO_INICIAL, type GrupoDeTipos } from "@/dominio/tatica/tipos";
+import { EscolhaDeTipo } from "./EscolhaDeTipo";
+import { Formulario, Grupo } from "./Formulario";
 
 export type Comeco = { nome: string; tipo: string; formacao: Formacao };
 
 type Props = {
-  tipos: readonly string[];
+  grupos: readonly GrupoDeTipos[];
   /** Diz se guardou. */
   aoCriarTipo: (tipo: string) => Promise<boolean>;
   aoAbrirQuadra: (comeco: Comeco) => void;
@@ -22,7 +23,7 @@ type Props = {
   aoCopiar: (nome: string) => void;
 };
 
-export function TelaDeCriar({ tipos, aoCriarTipo, aoAbrirQuadra, aoCopiar }: Props) {
+export function TelaDeCriar({ grupos, aoCriarTipo, aoAbrirQuadra, aoCopiar }: Props) {
   const campo = useRef<ComponentRef<typeof TextInput>>(null);
   const [nome, setNome] = useState("");
   const [tipo, setTipo] = useState(TIPO_INICIAL);
@@ -46,7 +47,7 @@ export function TelaDeCriar({ tipos, aoCriarTipo, aoAbrirQuadra, aoCopiar }: Pro
         maxLength={60}
         erro={conferido && semNome ? "Dê um nome à tática." : null}
       />
-      <EscolhaDeTipo tipos={tipos} tipo={tipo} aoEscolher={setTipo} aoCriar={aoCriarTipo} />
+      <EscolhaDeTipo grupos={grupos} tipo={tipo} aoEscolher={setTipo} aoCriar={aoCriarTipo} />
       <Grupo nome="Começar de">
         <Comecos
           escolhida={formacao}

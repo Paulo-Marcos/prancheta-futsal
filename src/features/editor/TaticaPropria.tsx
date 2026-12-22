@@ -7,7 +7,7 @@ import type { Tatica } from "@/dominio/tatica/tatica";
 import { AvisoDeLeitura } from "./AvisoDeLeitura";
 import { useTaticasGuardadas } from "./useTaticasGuardadas";
 
-type Tipos = Pick<ReturnType<typeof useTaticasGuardadas>, "tipos" | "criarTipo">;
+type Tipos = Pick<ReturnType<typeof useTaticasGuardadas>, "grupos" | "criarTipo">;
 
 type Props = {
   id: string;
@@ -18,11 +18,11 @@ type Props = {
 
 /** Abre uma tática guardada pela pessoa, ou diz por que não abriu. */
 export function TaticaPropria({ id, children, senao }: Props) {
-  const { leitura, tipos, criarTipo, tentarDeNovo } = useTaticasGuardadas();
+  const { leitura, grupos, criarTipo, tentarDeNovo } = useTaticasGuardadas();
   if (leitura === "lendo") return <View style={estilos.tela} />;
   if (leitura !== "falhou") {
     const tatica = leitura.taticas.find((guardada) => guardada.id === id);
-    if (tatica) return children(tatica, { tipos, criarTipo });
+    if (tatica) return children(tatica, { grupos, criarTipo });
     if (!leitura.danificadas.includes(id)) return senao;
   }
   const soEsta = leitura === "falhou" ? leitura : { taticas: [], danificadas: [id], tipos: [] };

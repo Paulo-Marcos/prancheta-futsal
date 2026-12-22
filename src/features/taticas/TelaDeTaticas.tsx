@@ -10,7 +10,7 @@ import { Icone } from "@/compartilhado/controles/Icone";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { alturas, cores, fontes, raios } from "@/compartilhado/tema/tema";
 import { filtrarTaticas, type Filtro, type Tatica } from "@/dominio/tatica/tatica";
-import { TIPOS_DE_REFERENCIA } from "@/dominio/tatica/tipos";
+import { ordenarTipos } from "@/dominio/tatica/tipos";
 import { explicarBuscaVazia } from "./buscaVazia";
 import { CartaoDeTatica } from "./CartaoDeTatica";
 
@@ -19,18 +19,20 @@ const SEM_FILTRO: Filtro = { busca: "", tipo: null };
 type Props = {
   equipe: string;
   taticas: readonly Tatica[];
-  /** Os do filtro. */
-  tipos?: readonly string[];
   /** Abre a lista enquanto ninguém está procurando. */
   convite?: ReactNode;
 };
 
-export function TelaDeTaticas(props: Props) {
-  const { equipe, taticas, tipos = TIPOS_DE_REFERENCIA, convite } = props;
+export function TelaDeTaticas({ equipe, taticas, convite }: Props) {
   const margens = useSafeAreaInsets();
   const [filtro, setFiltro] = useState(SEM_FILTRO);
   const achadas = filtrarTaticas(taticas, filtro);
   const vazia = achadas.length === 0 ? explicarBuscaVazia(filtro) : null;
+  // O escolhido fica, mesmo que a última tática dele tenha mudado de tipo no editor.
+  const tipos = ordenarTipos([
+    ...taticas.map(({ tipo }) => tipo),
+    ...(filtro.tipo ? [filtro.tipo] : []),
+  ]);
   const procurando = filtro.busca !== "" || filtro.tipo !== null;
 
   return (

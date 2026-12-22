@@ -1,6 +1,6 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { juntarTipos } from "@/dominio/tatica/tipos";
+import { agruparTipos } from "@/dominio/tatica/tipos";
 import { taticasNoAparelho, type Guardadas } from "@/infraestrutura/aparelho/taticas";
 
 export type Leitura = "lendo" | "falhou" | Guardadas;
@@ -23,8 +23,8 @@ export function useTaticasGuardadas() {
 
   return {
     leitura,
-    /** Os de referência, os criados e os que as táticas usam. */
-    tipos: juntarTipos(typeof leitura === "string" ? [] : tiposDaPessoa(leitura)),
+    /** Os tipos de referência, os criados e os que as táticas usam. */
+    grupos: agruparTipos(typeof leitura === "string" ? [] : tiposDaPessoa(leitura)),
     async criarTipo(tipo: string): Promise<boolean> {
       const guardou = await taticasNoAparelho.guardarTipo(tipo);
       if (guardou) ler();

@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, userEvent } from "@testing-library/reac
 import { Redirect } from "expo-router";
 import { Text } from "react-native";
 import { temMarcadores } from "@/dominio/jogada/formacoes";
-import { TIPOS_DE_REFERENCIA } from "@/dominio/tatica/tipos";
+import { agruparTipos } from "@/dominio/tatica/tipos";
 import { taticasNoAparelho } from "@/infraestrutura/aparelho/taticas";
 import { AvisoDeLeitura } from "./AvisoDeLeitura";
 import { comecarTatica } from "./comeco";
@@ -28,6 +28,10 @@ const tocar = (name: string | RegExp) => pessoa.press(botao(name));
 const opcao = (name: string) => screen.getByRole("radio", { name });
 const escrever = (nome: RegExp, texto: string) =>
   fireEvent.changeText(screen.getByLabelText(nome), texto);
+async function escolherTipo(nome: string) {
+  await tocar(/^Tipo: /);
+  await tocar(nome);
+}
 const guardou = jest.fn<Promise<boolean>, [unknown]>();
 
 beforeEach(async () => {
@@ -42,7 +46,7 @@ describe("Criar tática", () => {
   beforeEach(() =>
     render(
       <TelaDeCriar
-        tipos={TIPOS_DE_REFERENCIA}
+        grupos={agruparTipos([])}
         aoCriarTipo={guardou}
         aoAbrirQuadra={aoAbrirQuadra}
         aoCopiar={aoCopiar}
@@ -59,7 +63,7 @@ describe("Criar tática", () => {
 
   it("leva nome, tipo e formação", async () => {
     await escrever(/^Nome/, " Saída ");
-    await pessoa.press(opcao("Saída de pressão"));
+    await escolherTipo("Saída de pressão");
     await pessoa.press(opcao("2-2"));
     await tocar("Abrir a quadra");
     expect(aoAbrirQuadra).toHaveBeenCalledWith({
@@ -78,7 +82,18 @@ describe("Criar tática", () => {
     expect(aoCopiar).toHaveBeenCalledWith("Minha");
   });
 
+  it("mostra os tipos em grupos, com o escolhido marcado, e fecha ao escolher", async () => {
+    await tocar("Tipo: Rotação. Trocar");
+    expect(screen.getByText("Número diferente em quadra")).toBeOnTheScreen();
+    expect(screen.queryByText("Criados pela equipe")).toBeNull();
+    expect(botao("Rotação, marcado")).toBeOnTheScreen();
+    await tocar("Goleiro-linha");
+    expect(screen.queryByText("Tipo da tática")).toBeNull();
+    expect(botao("Tipo: Goleiro-linha. Trocar")).toBeOnTheScreen();
+  });
+
   it("cria um tipo e já o deixa marcado", async () => {
+    await tocar(/^Tipo: /);
     await tocar("Novo tipo");
     await escrever(/^Nome do tipo/, "  Contra   ataque ");
     await tocar("Criar tipo");
@@ -93,6 +108,7 @@ describe("Criar tática", () => {
     ["", "Dê um nome ao tipo."],
     ["rotacao", "“Rotação” já está na lista."],
   ])("não cria o tipo %j", async (nome, recado) => {
+    await tocar(/^Tipo: /);
     await tocar("Novo tipo");
     await escrever(/^Nome do tipo/, nome);
     await tocar("Criar tipo");
@@ -102,11 +118,13 @@ describe("Criar tática", () => {
 
   it("diz quando o aparelho não guardou o tipo", async () => {
     guardou.mockResolvedValue(false);
+    await tocar(/^Tipo: /);
     await tocar("Novo tipo");
     await escrever(/^Nome do tipo/, "Quadrante");
     await tocar("Criar tipo");
     expect(screen.getByText(/^O aparelho não guardou/)).toBeOnTheScreen();
-    expect(opcao("Rotação")).toBeChecked();
+    await tocar("Cancelar");
+    expect(botao("Tipo: Rotação. Trocar")).toBeOnTheScreen();
   });
 });
 
@@ -125,11 +143,11 @@ it("Copiar mostra tipo e tamanho, e entrega a tática tocada", async () => {
 });
 
 describe("o começo pedido pelo endereço", () => {
-  const pedido = { nome: " Saída ", tipo: "Contra-ataque", formacao: "4-0" };
+  const pedido = { nome: " Saída ", tipo: "Quadrante", formacao: "4-0" };
 
   it("monta a formação, com o tipo que a pessoa criou", () => {
     const nova = comecarTatica("n1", pedido, [])!;
-    expect(nova).toMatchObject({ id: "n1", nome: "Saída", tipo: "Contra-ataque", sistema: "4-0" });
+    expect(nova).toMatchObject({ id: "n1", nome: "Saída", tipo: "Quadrante", sistema: "4-0" });
     expect(temMarcadores(nova.variantes[0].desenho)).toBe(true);
   });
 
@@ -158,10 +176,10 @@ describe("o começo pedido pelo endereço", () => {
     expect(aoConcluir).toHaveBeenCalledWith(taticas[0]!.id);
     await render(
       <TaticaPropria id={taticas[0]!.id} senao={<Text>Não está aqui</Text>}>
-        {({ nome }, { tipos }) => <Text>{[nome, tipos.at(-1)].join(", ")}</Text>}
+        {({ nome }, { grupos }) => <Text>{`${nome}, ${grupos.at(-1)!.tipos[0]}`}</Text>}
       </TaticaPropria>,
     );
-    expect(await screen.findByText("Saída, Contra-ataque")).toBeOnTheScreen();
+    expect(await screen.findByText("Saída, Quadrante")).toBeOnTheScreen();
   });
 });
 
@@ -206,7 +224,7 @@ describe("Detalhes", () => {
     render(
       <TelaDeDetalhes
         tatica={TATICA}
-        tipos={TIPOS_DE_REFERENCIA}
+        grupos={agruparTipos([])}
         aoCriarTipo={guardou}
         volta={{ para: "/", nome: "Voltar" }}
         aoSalvar={guardou}
@@ -217,14 +235,14 @@ describe("Detalhes", () => {
 
   it("muda nome, tipo, sistema e orientação sem tocar no desenho", async () => {
     await escrever(/^Nome/, " Roda 2 ");
-    await pessoa.press(opcao("Defesa"));
+    await escolherTipo("Marcação");
     await pessoa.press(opcao("3-1"));
     await escrever(/^Orientação/, " Sem pressa. ");
     await tocar("Salvar tática");
     expect(guardou).toHaveBeenCalledWith({
       ...TATICA,
       nome: "Roda 2",
-      tipo: "Defesa",
+      tipo: "Marcação",
       sistema: undefined,
       texto: "Sem pressa.",
     });
@@ -241,13 +259,13 @@ describe("Detalhes", () => {
   it("segura a saída com mudança e continua editando se o aparelho recusa", async () => {
     expect(saida.segura).toBe(false);
     guardou.mockResolvedValue(false);
-    await pessoa.press(opcao("Defesa"));
+    await escolherTipo("Marcação");
     expect(saida.segura).toBe(true);
     await tentarSair();
     await tocar("Salvar e sair");
     expect(screen.getByText("Não foi possível salvar")).toBeOnTheScreen();
     await tocar("Continuar editando");
-    expect(opcao("Defesa")).toBeChecked();
+    expect(botao("Tipo: Marcação. Trocar")).toBeOnTheScreen();
     expect(saida.repetir).not.toHaveBeenCalled();
     guardou.mockResolvedValue(true);
     await tentarSair();
