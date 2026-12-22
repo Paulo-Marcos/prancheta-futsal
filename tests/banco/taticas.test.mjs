@@ -578,6 +578,26 @@ testar("a maior jogada que o editor permite cabe no limite, e o excesso não", a
   );
 });
 
+testar(
+  "um ponto aceita todas as casas que o JavaScript escreve, e não mais que 100 letras",
+  async (c) => {
+    const gravarCom = (ponto) => {
+      const tatica = { ...comDesenho(comPasso({ bola: "PONTO" })), id: novoId() };
+      return c.editor.pedir("select prancheta.gravar_tatica($1, $2::json)", [
+        c.azul.id,
+        JSON.stringify(tatica).replace('"PONTO"', ponto),
+      ]);
+    };
+    // Restos de conta: 17 algarismos, e os que o banco escreve por extenso, com 34 casas.
+    await gravarCom(JSON.stringify([19.123456789012345, 39.123456789012345]));
+    await gravarCom(JSON.stringify([-1.1102230246251565e-16, 1.1102230246251565e-16]));
+    // O banco conta com um espaço depois da vírgula: "[1.000, 1.000]".
+    const comTamanho = (total) => `[1.000,1.${"0".repeat(total - "[1.000, 1.]".length)}]`;
+    await gravarCom(comTamanho(100));
+    await exigirErro(gravarCom(comTamanho(101)), "variante_desenho_check");
+  },
+);
+
 // --- estudo ----------------------------------------------------------------
 
 const ESTUDAR =

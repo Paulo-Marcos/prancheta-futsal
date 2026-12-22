@@ -225,6 +225,13 @@ begin
   if prancheta.meu_papel(p_equipe) is distinct from 'dono' then
     raise exception 'sem_permissao' using errcode = '42501';
   end if;
+  -- Antes do teto, que falaria das equipes de quem nem é desta. Quem sair daqui até o fim cai
+  -- na mesma recusa, lá embaixo.
+  if not exists (
+    select from prancheta.membro where equipe_id = p_equipe and pessoa_id = p_novo_dono
+  ) then
+    raise exception 'pessoa_fora_da_equipe' using errcode = 'P0001';
+  end if;
   -- Antes das linhas de membro, na mesma ordem em que a exclusão de uma conta as alcança.
   perform prancheta.exigir_vaga_de_dono(p_novo_dono, p_equipe);
 
