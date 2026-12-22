@@ -117,3 +117,12 @@ it("na inteira, o goleiro adversário recebe do companheiro dele", async () => {
   await gesto("area-de-toque", [10, 0.5]);
   expect((await gravado()).passos[0]!.bola).toBe("GA");
 });
+
+it("entre duas peças vizinhas, vale a que está mais perto do dedo", async () => {
+  // X1 está em [10, 29,6] e F em [10, 33,6].
+  const gesto = await abrir("inteira", "3-1");
+  await gesto("area-de-arrasto", [10, 31.5]);
+  expect((await gravado()).inicio.bola).toBe("X1");
+  await gesto("area-de-arrasto", [10, 31.7]);
+  expect((await gravado()).inicio.bola).toBe("F");
+});

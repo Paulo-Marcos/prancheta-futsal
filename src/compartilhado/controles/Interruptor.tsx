@@ -3,10 +3,10 @@ import { cores } from "../tema/tema";
 import { alternarComEspaco } from "./alternarComEspaco";
 import { Texto } from "./Texto";
 
-type Props = { nome: string; ligado: boolean; aoTocar: () => void };
+type Props = { nome: string; ligado: boolean; aoTocar: () => void; tamanho?: number };
 
 /** A linha inteira liga e desliga, não só a chave. */
-export function Interruptor({ nome, ligado, aoTocar }: Props) {
+export function Interruptor({ nome, ligado, aoTocar, tamanho = 16 }: Props) {
   return (
     <Pressable
       role="switch"
@@ -16,7 +16,7 @@ export function Interruptor({ nome, ligado, aoTocar }: Props) {
       onKeyDown={alternarComEspaco(aoTocar)}
       style={estilos.linha}
     >
-      <Texto tamanho={16} peso={600}>
+      <Texto tamanho={tamanho} peso={600}>
         {nome}
       </Texto>
       <View style={[estilos.trilho, ligado && estilos.ligado]}>

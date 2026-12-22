@@ -9,6 +9,7 @@ import { Texto } from "@/compartilhado/controles/Texto";
 import { Topo } from "@/compartilhado/controles/Topo";
 import { usePeloTeclado } from "@/compartilhado/controles/usePeloTeclado";
 import { alturas, cores } from "@/compartilhado/tema/tema";
+import { parteDe } from "@/dominio/jogada/jogada";
 import { acharPassoPerdido, arrematar, semPassosEmBranco } from "@/dominio/tatica/criar";
 import { limparTatica } from "@/dominio/tatica/limparTatica";
 import type { Tatica } from "@/dominio/tatica/tatica";
@@ -16,6 +17,7 @@ import { FilaDePassos } from "./FilaDePassos";
 import { fraseDaSaida } from "./fraseDaSaida";
 import { JanelasDaEdicao, type Janela } from "./JanelasDaEdicao";
 import { JanelasDaGravacao } from "./JanelasDaGravacao";
+import { LinhaDoPainel } from "./LinhaDoPainel";
 import { PainelDaBola } from "./PainelDaBola";
 import { PainelDoInicio } from "./PainelDoInicio";
 import { PainelDoPasso } from "./PainelDoPasso";
@@ -47,7 +49,11 @@ export function TelaDoEditor({ tatica: original, nova, volta, aoSalvar, aoConclu
   const [janela, setJanela] = useState<Janela | null>(null);
   const { peloTeclado, ouvir } = usePeloTeclado();
   const botaoCurvar = useRef<ComponentRef<typeof View>>(null);
+  const botaoDoTexto = useRef<ComponentRef<typeof View>>(null);
   const principal = useRef<ComponentRef<typeof View>>(null);
+
+  // Na quadra inteira a altura vale mais para a quadra: cada metro do campo tem metade dos pixels.
+  const baixo = parteDe(desenho) === "inteira";
 
   const mudou = nova || feito(tatica) !== feito(original);
   const gravacao = useGravacao({ valor: tatica, mudou, gravar, aoConcluir });
@@ -72,8 +78,10 @@ export function TelaDoEditor({ tatica: original, nova, volta, aoSalvar, aoConclu
   /** O Esc de uma folha aberta também passa por aqui, e é só dela. */
   function cancelar() {
     if (janela || gravacao.falhou || gravacao.saindo) return;
-    if (modo === "curvar") terminarCurva();
-    else agir();
+    if (modo === "curvar") return terminarCurva();
+    // Com uma peça escolhida, a linha única não mostra o texto do passo.
+    if (baixo && modo === "mover" && escolhida) return gestos.largarPeca();
+    agir();
   }
 
   function avancar() {
@@ -81,6 +89,12 @@ export function TelaDoEditor({ tatica: original, nova, volta, aoSalvar, aoConclu
     if (recado) agir(recado);
     else gestos.recomecar();
   }
+
+  const botaoPrincipal = (
+    <Botao ref={principal} aoTocar={avancar} style={estilos.principal}>
+      {total === 0 ? "Gravar o primeiro passo" : "Próximo passo"}
+    </Botao>
+  );
 
   return (
     <View
@@ -126,7 +140,7 @@ export function TelaDoEditor({ tatica: original, nova, volta, aoSalvar, aoConclu
             aoTerminarCurva={terminarCurva}
             peloTeclado={peloTeclado}
           />
-          <Painel style={estilos.painel} testID="painel-do-editor">
+          <Painel style={baixo ? estilos.baixo : estilos.painel} testID="painel-do-editor">
             <FilaDePassos
               total={total}
               passo={passo}
@@ -140,7 +154,27 @@ export function TelaDoEditor({ tatica: original, nova, volta, aoSalvar, aoConclu
               }}
               aoAbrirOpcoes={() => setJanela("passo")}
             />
-            {modo === "bola" ? (
+            {baixo ? (
+              <>
+                <LinhaDoPainel
+                  desenho={desenho}
+                  passo={passo}
+                  gestos={gestos}
+                  peloTeclado={peloTeclado}
+                  botaoCurvar={botaoCurvar}
+                  botaoDoTexto={botaoDoTexto}
+                  aoMudar={edicao.mudar}
+                  aoAbrirTexto={() => setJanela("texto")}
+                />
+                {modo === "bola" ? (
+                  <Botao tipo="secundario" aoTocar={() => agir()}>
+                    Cancelar
+                  </Botao>
+                ) : (
+                  botaoPrincipal
+                )}
+              </>
+            ) : modo === "bola" ? (
               <PainelDaBola peloTeclado={peloTeclado} aoCancelar={() => agir()} />
             ) : (
               <>
@@ -154,21 +188,34 @@ export function TelaDoEditor({ tatica: original, nova, volta, aoSalvar, aoConclu
                     botaoCurvar={botaoCurvar}
                   />
                 )}
-                <Botao ref={principal} aoTocar={avancar} style={estilos.principal}>
-                  {total === 0 ? "Gravar o primeiro passo" : "Próximo passo"}
-                </Botao>
+                {botaoPrincipal}
               </>
             )}
           </Painel>
         </ScrollView>
       </Coluna>
-      <JanelasDaEdicao aberta={janela} aoAbrir={setJanela} edicao={edicao} gestos={gestos} />
+      <JanelasDaEdicao
+        aberta={janela}
+        aoAbrir={setJanela}
+        edicao={edicao}
+        gestos={gestos}
+        ajuda={baixo ? ajudar(passo, peloTeclado) : undefined}
+        aoSairDoTexto={() => peloTeclado && botaoDoTexto.current?.focus()}
+      />
       <JanelasDaGravacao
         gravacao={gravacao}
         perda={() => fraseDaSaida(original, semPassosEmBranco(tatica), nova)}
       />
     </View>
   );
+}
+
+/** No painel baixo não cabe a orientação, e ela vai para as opções do passo. */
+function ajudar(passo: number, peloTeclado: boolean): string {
+  if (peloTeclado) return "As setas movem a peça ou a curva. Enter confirma, Esc cancela.";
+  return passo === 0
+    ? "Arraste as peças. Toque em uma para dar a bola."
+    : "Arraste uma peça ou toque nela para escolher.";
 }
 
 /** Texto que ainda não pode ser salvo já é mudança; abrir um passo em branco, não. */
@@ -187,5 +234,6 @@ const estilos = StyleSheet.create({
   },
   conteudo: { flexGrow: 1 },
   painel: { minHeight: PAINEL_DO_EDITOR },
+  baixo: { paddingTop: 10, paddingBottom: 16 },
   principal: { marginTop: "auto" },
 });

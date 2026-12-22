@@ -4,13 +4,15 @@ import { alternarComEspaco } from "@/compartilhado/controles/alternarComEspaco";
 import { Icone, type NomeDeIcone } from "@/compartilhado/controles/Icone";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { useFocoAoAbrir } from "@/compartilhado/controles/useFocoAoAbrir";
-import { cores } from "@/compartilhado/tema/tema";
+import { alturas, cores } from "@/compartilhado/tema/tema";
 
 type Foco = RefObject<ComponentRef<typeof View> | null>;
 
 type Props = {
   /** Sem peça escolhida não há em quem usar. */
-  desativadas: boolean;
+  desativadas?: boolean;
+  /** O ícone ao lado do nome, na altura de um campo. */
+  emLinha?: boolean;
   curvando: boolean;
   bloqueando: boolean;
   aoDarABola: () => void;
@@ -24,7 +26,8 @@ type Props = {
 
 export function Ferramentas(props: Props) {
   const {
-    desativadas,
+    desativadas = false,
+    emLinha = false,
     curvando,
     bloqueando,
     aoDarABola,
@@ -39,6 +42,7 @@ export function Ferramentas(props: Props) {
         icone="bola"
         nome="Dar a bola"
         desativada={desativadas}
+        emLinha={emLinha}
         aoTocar={aoDarABola}
         comFoco={comFoco}
       />
@@ -48,6 +52,7 @@ export function Ferramentas(props: Props) {
         nome="Curvar"
         ligada={curvando}
         desativada={desativadas}
+        emLinha={emLinha}
         aoTocar={aoCurvar}
       />
       <Ferramenta
@@ -55,6 +60,7 @@ export function Ferramentas(props: Props) {
         nome="Bloquear"
         ligada={bloqueando}
         desativada={desativadas}
+        emLinha={emLinha}
         aoTocar={aoBloquear}
       />
     </View>
@@ -68,6 +74,7 @@ type FerramentaProps = {
   /** Presente nas que ligam e desligam. */
   ligada?: boolean;
   desativada: boolean;
+  emLinha: boolean;
   aoTocar: () => void;
   comFoco?: boolean;
 };
@@ -78,6 +85,7 @@ function Ferramenta({
   nome,
   ligada,
   desativada,
+  emLinha,
   aoTocar,
   comFoco = false,
 }: FerramentaProps) {
@@ -94,10 +102,15 @@ function Ferramenta({
       disabled={desativada}
       onPress={aoTocar}
       onKeyDown={ligada === undefined || desativada ? undefined : alternarComEspaco(aoTocar)}
-      style={[estilos.ferramenta, ligada && estilos.ligada, desativada && estilos.desativada]}
+      style={[
+        estilos.ferramenta,
+        emLinha && estilos.emLinha,
+        ligada && estilos.ligada,
+        desativada && estilos.desativada,
+      ]}
     >
-      <Icone nome={icone} tamanho={22} cor={cor} />
-      <Texto tamanho={13} peso={600} cor={cor} numberOfLines={1}>
+      <Icone nome={icone} tamanho={emLinha ? 20 : 22} cor={cor} />
+      <Texto tamanho={emLinha ? 14 : 13} peso={600} cor={cor} numberOfLines={1}>
         {nome}
       </Texto>
     </Pressable>
@@ -117,6 +130,7 @@ const estilos = StyleSheet.create({
     justifyContent: "center",
     gap: 4,
   },
+  emLinha: { flexDirection: "row", minHeight: alturas.campo, borderRadius: 12 },
   desativada: { backgroundColor: cores.fundo },
   ligada: { borderColor: cores.azul, backgroundColor: cores.azulClaro },
 });

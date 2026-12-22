@@ -89,13 +89,18 @@ A peça escolhida tem anel branco tracejado; amarelo continua sendo só "você",
 alça da curva é o círculo branco com um mais. Durante o arrasto só a peça se move, por transform: as setas
 se redesenham quando ela é solta.
 
-| Tela               | Endereço                            | Desenho                                                                      |
-| ------------------ | ----------------------------------- | ---------------------------------------------------------------------------- |
-| Criar tática       | `/criar`, em duas etapas            | QuadraEscolher, EditorNova, EditorEscolherTipo, EditorTipo                   |
-| Copiar tática      | `/criar/copiar`                     | EditorCopiar                                                                 |
-| Quadra de uma nova | `/criar/quadra`                     | EditorInicio, EditorSemPeca, Editor, EditorBola, EditorTeclado, EditorPasso  |
-| Editar e detalhes  | `/tatica/<id>/editar`, `…/detalhes` | EditorVariante, EditorVariantes, EditorSair, EditorNaoSalvou, EditorDetalhes |
-| Ações de editar    | no painel Opções de `/tatica/<id>`  | CurtoOpcoes; na de exemplo, só "Editar uma cópia"                            |
+Na quadra inteira o painel é baixo e tem altura fixa: a fila de passos, uma linha de 48 px e o botão. A linha é o
+texto do passo, que se escreve numa folha. Com uma peça escolhida ela vira as três ferramentas; no Início, as duas
+chaves; em "Dar a bola", a pergunta; e o aviso a toma até ser fechado. A quadra não muda de tamanho nem de lugar.
+A orientação que não cabe ali fica nas opções do passo.
+
+| Tela               | Endereço                            | Desenho                                                                                                                                       |
+| ------------------ | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Criar tática       | `/criar`, em duas etapas            | QuadraEscolher, PartidaInteira, EditorNova, EditorEscolherTipo, EditorTipo                                                                    |
+| Copiar tática      | `/criar/copiar`                     | EditorCopiar                                                                                                                                  |
+| Quadra de uma nova | `/criar/quadra`                     | EditorInicio, EditorSemPeca, Editor, EditorBola, EditorTeclado, EditorPasso; na inteira, EditorInteira, EditorInteiraPeca, EditorInteiraTexto |
+| Editar e detalhes  | `/tatica/<id>/editar`, `…/detalhes` | EditorVariante, EditorVariantes, EditorSair, EditorNaoSalvou, EditorDetalhes                                                                  |
+| Ações de editar    | no painel Opções de `/tatica/<id>`  | CurtoOpcoes; na de exemplo, só "Editar uma cópia"                                                                                             |
 
 Uma tática sem passos segue TaticaSemPassos. A que está guardada e não abre vira uma faixa na lista
 (TaticasAviso), sem ser apagada; a faixa diz quando ela veio de uma versão mais nova do app.
@@ -146,6 +151,8 @@ O que já virou código, capturado da versão web, ao lado do desenho.
 ![Tática não encontrada: desenho e app](design/app/comparacao-avisos.webp)
 ![Quadra inteira: desenho e app](design/app/comparacao-quadra-inteira.webp)
 ![Defesa e escolha da parte: desenho e app](design/app/comparacao-quadra-defesa.webp)
+![Editor na quadra inteira: desenho e app](design/app/comparacao-editor-inteira.webp)
+![Partidas na quadra inteira: desenho e app](design/app/comparacao-partida-inteira.webp)
 ![Partes da quadra em telas ainda sem desenho próprio](design/app/partes-sem-desenho.webp)
 ![Escolher o tipo; a tela de criar é a de antes das partes: desenho e app](design/app/comparacao-editor-criar.webp)
 ![Novo tipo e copiar: desenho e app](design/app/comparacao-editor-tipo-e-copia.webp)

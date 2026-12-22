@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { CampoDeTexto } from "@/compartilhado/controles/CampoDeTexto";
@@ -11,15 +11,20 @@ import { limparLinha, limparTexto } from "@/dominio/tatica/textos";
 
 type OpcoesProps = {
   passo: number;
+  ajuda?: string;
   aoCriarVariante: () => void;
   aoApagar: () => void;
   aoFechar: () => void;
 };
 
-export function OpcoesDoPasso({ passo, aoCriarVariante, aoApagar, aoFechar }: OpcoesProps) {
+export function OpcoesDoPasso({ passo, ajuda, aoCriarVariante, aoApagar, aoFechar }: OpcoesProps) {
   const noInicio = passo === 0;
   return (
-    <Gaveta titulo={noInicio ? "Posição inicial" : `Passo ${passo}`} aoFechar={aoFechar}>
+    <Gaveta
+      titulo={noInicio ? "Posição inicial" : `Passo ${passo}`}
+      apoio={ajuda}
+      aoFechar={aoFechar}
+    >
       <View>
         <LinhaDaGaveta
           icone="ramo"
@@ -34,6 +39,34 @@ export function OpcoesDoPasso({ passo, aoCriarVariante, aoApagar, aoFechar }: Op
       <Botao tipo="secundario" aoTocar={aoFechar}>
         Fechar
       </Botao>
+    </Gaveta>
+  );
+}
+
+type TextoProps = {
+  passo: number;
+  texto: string;
+  aoEscrever: (texto: string) => void;
+  aoFechar: () => void;
+  /** Depois de sair da tela: o campo nasce com o foco, e a folha não sabe a quem o devolver. */
+  aoSair: () => void;
+};
+
+/** O texto vale enquanto se escreve: fechar de qualquer jeito não perde nada. */
+export function TextoNaFolha({ passo, texto, aoEscrever, aoFechar, aoSair }: TextoProps) {
+  const sair = useEffectEvent(aoSair);
+  useEffect(() => () => sair(), []);
+  return (
+    <Gaveta titulo={`Passo ${passo}`} comFechar aoFechar={aoFechar}>
+      <CampoDeTexto
+        rotulo="O que acontece neste passo"
+        value={texto}
+        onChangeText={aoEscrever}
+        maxLength={200}
+        alto={96}
+        autoFocus
+      />
+      <Botao aoTocar={aoFechar}>Pronto</Botao>
     </Gaveta>
   );
 }
