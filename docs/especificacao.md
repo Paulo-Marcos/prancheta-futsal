@@ -24,7 +24,7 @@ acesso para todos e sem desculpa.
 
 - A tática abre **pausada** e avança por toque, com rastro. "Reproduzir tudo" está a um toque.
 - "Eu sou": o atleta escolhe a posição e ela fica destacada em toda tática.
-- Modo Treinar: antes de cada passo, o atleta toca onde deveria ir e vê a distância do combinado.
+- Modo Treinar: antes de cada passo, o atleta toca onde deveria ir, vê a distância do combinado e, na hora, o movimento. Peça nunca pula de um lugar a outro.
 - Marca "já estudei", visível para dono e editor.
 
 ### Calendário

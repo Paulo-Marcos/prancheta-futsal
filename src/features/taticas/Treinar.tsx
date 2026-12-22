@@ -43,7 +43,7 @@ export function Treinar({ variante, posicao, aoEscolherPosicao, aoRever, area }:
   const [mirando, setMirando] = useState(false);
   // Quem responde pelo teclado leva o foco junto: da quadra para Continuar e de volta.
   const [peloTeclado, setPeloTeclado] = useState(false);
-  const { passo, tempo, irPara, mostrarPasso } = useReproducao(total);
+  const { passo, tempo, deslizarAte, mostrarPasso } = useReproducao(total);
   const { marcarMudanca, ehEco } = useEcoDoToque();
 
   const feitos = tentativa ? respostas.length - 1 : respostas.length;
@@ -61,20 +61,22 @@ export function Treinar({ variante, posicao, aoEscolherPosicao, aoRever, area }:
     setTentativa({ toque, semToque, resposta });
     setRespostas([...respostas, resposta.acertou]);
     setMirando(false);
+    // Ver o movimento é a resposta: quem precisasse pedir veria as peças pularem ao continuar.
+    mostrarPasso(feitos + 1);
     marcarMudanca();
   }
 
   function continuar() {
     if (ehEco()) return;
     setTentativa(null);
-    irPara(feitos + 1);
+    deslizarAte(feitos + 1);
     marcarMudanca();
   }
 
   function voltarAoInicio() {
     setTentativa(null);
     setRespostas([]);
-    irPara(0);
+    deslizarAte(0);
   }
 
   function recomecar() {
@@ -149,7 +151,7 @@ export function Treinar({ variante, posicao, aoEscolherPosicao, aoRever, area }:
               aoTocar={() => !ehEco() && mostrarPasso(feitos + 1)}
               style={estilos.botao}
             >
-              Ver o movimento
+              Ver de novo
             </Botao>
             <Botao aoTocar={continuar} comFoco={peloTeclado} style={estilos.botao}>
               {feitos + 1 === total ? "Ver resultado" : "Continuar"}
