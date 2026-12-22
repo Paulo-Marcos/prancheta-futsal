@@ -21,14 +21,13 @@ acesso para todos e sem desculpa.
 
 - Quadra com atletas, marcadores opcionais, bola e passos, no ataque, na defesa ou inteira.
 - Nome, tipo, sistema e texto. O tipo é um dos de referência ou um que a pessoa cria. Variantes, cada uma dizendo **quando usar**.
-- Links de vídeo e áudio gravado no app.
+- Links de vídeo e áudio gravado no app. Ainda por fazer, numa entrega própria.
 - Busca e filtro por situação ("Falta estudar", "Já estudei") ou por tipo, um de cada vez.
 - Tática se arquiva: sai da lista e da escolha para o roteiro, e continua abrindo pelos treinos. Só se apaga a que
   não está agora no roteiro de nenhum treino, nem cancelado. Tirou do roteiro, pode apagar, mesmo que ela já tenha
   sido treinada.
 - Duas pessoas editando a mesma tática, ou o mesmo treino: quem grava depois é avisado, e nada se perde.
-- Tetos contra abuso, bem acima do uso normal: 10 equipes por dono, 500 táticas e 2000 treinos por equipe, 20 vídeos e
-  20 áudios por tática.
+- Tetos contra abuso, bem acima do uso normal: 10 equipes por dono, 500 táticas e 2000 treinos por equipe.
 - Catálogo de movimentos prontos para copiar e ajustar.
 - Compartilhar por link, sem conta: quem abre vê a tática e pode guardar uma cópia. O que a pessoa já tem nunca muda por causa de um link.
 

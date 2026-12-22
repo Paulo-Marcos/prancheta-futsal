@@ -83,7 +83,7 @@ $$;
 
 -- Para a tela de antes do login: o primeiro nome de quem chamou, a equipe e o papel com que se
 -- entra, e nada mais. É a única função aberta a quem não entrou. "convidou" é nulo quando não
--- há nome para mostrar.
+-- há nome para mostrar, ou quando no lugar dele veio um e-mail. Os espaços são os de tem_texto.
 create function prancheta.ver_convite(p_token text)
 returns table (convidou text, equipe text, papel prancheta.papel)
 language plpgsql stable security definer set search_path = ''
@@ -96,7 +96,11 @@ begin
   perform prancheta.exigir_convite_aberto(v_convite);
 
   return query
-  select (regexp_match(nullif(p.nome, 'Sem nome'), '\S+'))[1], e.nome, v_convite.papel
+  select
+    case when p.nome <> 'Sem nome' and p.nome !~ '@' then (regexp_match(p.nome,
+      '[^\t-\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+'))[1]
+    end,
+    e.nome, v_convite.papel
   from prancheta.equipe e left join prancheta.perfil p on p.id = v_convite.criado_por
   where e.id = v_convite.equipe_id;
 end

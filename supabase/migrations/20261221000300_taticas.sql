@@ -1,4 +1,4 @@
--- Repositório de táticas: variantes com desenho, vídeos, áudios e estudo.
+-- Repositório de táticas: variantes com desenho, e estudo.
 --
 -- O id é o que o aparelho sorteou, e só vale dentro da equipe: a chave é sempre
 -- (equipe_id, id). Assim subir de novo não duplica, a mesma tática cabe em duas equipes, e
@@ -193,73 +193,8 @@ create table prancheta.variante (
     references prancheta.tatica (equipe_id, id) on delete cascade
 );
 
-create table prancheta.video (
-  id uuid primary key default gen_random_uuid(),
-  equipe_id uuid not null,
-  tatica_id prancheta.id_do_aparelho not null,
-  -- Só https: o link vira toque na tela, e "javascript:" ou "data:" seriam execução.
-  url text not null check (url ~ '^https://\S+$' and char_length(url) <= 2048),
-  foreign key (equipe_id, tatica_id)
-    references prancheta.tatica (equipe_id, id) on delete cascade
-);
-create index video_por_tatica on prancheta.video (equipe_id, tatica_id);
-
--- Lê a equipe do caminho "<equipe>/<arquivo>". Nulo quando não segue o formato;
--- o arquivo começa por letra ou número, para "." e ".." não passarem.
-create function prancheta.equipe_do_audio(p_caminho text) returns uuid
-language sql immutable set search_path = ''
-as $$
-  select case
-    when p_caminho ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/[A-Za-z0-9][A-Za-z0-9._-]*$'
-    then split_part(p_caminho, '/', 1)::uuid
-  end
-$$;
-
-create table prancheta.audio (
-  id uuid primary key default gen_random_uuid(),
-  equipe_id uuid not null,
-  tatica_id prancheta.id_do_aparelho not null,
-  caminho text not null unique
-    check (prancheta.equipe_do_audio(caminho) is not null and char_length(caminho) <= 200),
-  duracao_segundos integer not null check (duracao_segundos > 0),
-  foreign key (equipe_id, tatica_id)
-    references prancheta.tatica (equipe_id, id) on delete cascade
-);
-create index audio_por_tatica on prancheta.audio (equipe_id, tatica_id);
-
--- Vinte por tática. Depois de inserir, e não antes: a política já recusou quem não pode, e
--- quem é de fora não descobre nada pelo erro. Trava a tática para dois ao mesmo tempo não
--- passarem juntos na última vaga.
-create function prancheta.limitar_anexos() returns trigger
-language plpgsql security definer set search_path = ''
-as $$
-declare
-  v_quantos integer;
-begin
-  perform from prancheta.tatica
-  where equipe_id = new.equipe_id and id = new.tatica_id
-  for no key update;
-  execute format(
-    'select count(*) from prancheta.%I where equipe_id = $1 and tatica_id = $2', tg_table_name
-  ) into v_quantos using new.equipe_id, new.tatica_id;
-  if v_quantos > 20 then
-    raise exception 'limite_atingido' using errcode = 'P0001';
-  end if;
-  return null;
-end
-$$;
-
-create trigger limitar_videos after insert on prancheta.video
-for each row execute function prancheta.limitar_anexos();
-
-create trigger limitar_audios after insert on prancheta.audio
-for each row execute function prancheta.limitar_anexos();
-
 create trigger so_muda_arquivada_em before update on prancheta.tatica
 for each row execute function prancheta.so_muda('arquivada_em');
-
-create trigger so_muda_url before update on prancheta.video
-for each row execute function prancheta.so_muda('url');
 
 -- "Já estudei": a linha existir é a marca. As duas chaves garantem que só membro estuda, e
 -- só tática da própria equipe; quem sai leva a marca junto.
@@ -412,7 +347,7 @@ begin
 end
 $$;
 
--- Apaga de vez, com vídeos, áudios e estudos. Usada em treino, quem barra é o gatilho de
+-- Apaga de vez, com os estudos. Usada em treino, quem barra é o gatilho de
 -- treino. A que já não existe conta como apagada: o pedido pode ser um reenvio.
 create function prancheta.apagar_tatica(p_equipe uuid, p_id text, p_revisao uuid) returns void
 language plpgsql security definer set search_path = ''
@@ -436,8 +371,6 @@ $$;
 
 alter table prancheta.tatica enable row level security;
 alter table prancheta.variante enable row level security;
-alter table prancheta.video enable row level security;
-alter table prancheta.audio enable row level security;
 alter table prancheta.estudo enable row level security;
 
 create policy "membro vê as táticas" on prancheta.tatica
@@ -452,25 +385,6 @@ using (prancheta.pode_editar(equipe_id));
 create policy "membro vê as variantes" on prancheta.variante
 for select to authenticated
 using (prancheta.meu_papel(equipe_id) is not null);
-
-create policy "membro vê os vídeos" on prancheta.video
-for select to authenticated
-using (prancheta.meu_papel(equipe_id) is not null);
-
-create policy "dono e editor mexem nos vídeos" on prancheta.video
-for all to authenticated
-using (prancheta.pode_editar(equipe_id));
-
-create policy "membro vê os áudios" on prancheta.audio
-for select to authenticated
-using (prancheta.meu_papel(equipe_id) is not null);
-
--- O arquivo tem de estar na pasta da equipe da tática.
-create policy "dono e editor mexem nos áudios" on prancheta.audio
-for all to authenticated
-using (
-  prancheta.pode_editar(equipe_id) and equipe_id = prancheta.equipe_do_audio(caminho)
-);
 
 create policy "cada um vê o próprio estudo, e quem treina vê todos" on prancheta.estudo
 for select to authenticated
@@ -500,12 +414,6 @@ grant select, update (arquivada_em) on prancheta.tatica to authenticated;
 
 grant select on prancheta.variante to authenticated;
 
-grant select, insert (equipe_id, tatica_id, url), update (url), delete
-on prancheta.video to authenticated;
-
-grant select, insert (equipe_id, tatica_id, caminho, duracao_segundos), delete
-on prancheta.audio to authenticated;
-
 grant select, insert (equipe_id, tatica_id, pessoa_id), delete
 on prancheta.estudo to authenticated;
 
@@ -517,8 +425,6 @@ revoke execute on function
   prancheta.passo_valido(jsonb, jsonb, numeric),
   prancheta.desenho_valido(json),
   prancheta.capa_valida(json),
-  prancheta.equipe_do_audio(text),
-  prancheta.limitar_anexos(),
   prancheta.montar_tatica(uuid, text),
   prancheta.ler_taticas(uuid),
   prancheta.abrir_edicao(uuid),
@@ -527,13 +433,11 @@ revoke execute on function
   prancheta.apagar_tatica(uuid, text, uuid)
 from public;
 -- montar_tatica roda com a permissão de quem lê, e por isso quem lê precisa poder chamá-la. As
--- conferências, com a de quem grava direto: arquivar confere a linha da tática inteira, e áudio
--- confere o caminho.
+-- conferências, com a de quem grava direto: arquivar confere a linha da tática inteira.
 grant execute on function
   prancheta.tem_texto(text),
   prancheta.tipo_valido(text),
   prancheta.capa_valida(json),
-  prancheta.equipe_do_audio(text),
   prancheta.montar_tatica(uuid, text),
   prancheta.ler_taticas(uuid),
   prancheta.gravar_tatica(uuid, json, uuid),

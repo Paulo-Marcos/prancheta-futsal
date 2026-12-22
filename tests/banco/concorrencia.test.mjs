@@ -294,25 +294,18 @@ testar("a 10ª equipe, criando e recebendo ao mesmo tempo, é uma só", async ()
   await exigirErro(segundo, "limite_atingido");
 });
 
-testar("o último lugar de tática, treino e vídeo é de um só", async () => {
+testar("o último lugar de tática e de treino é de um só", async () => {
   const equipe = await montarEquipe();
-  const tatica = novaTatica();
-  await pedir(equipe.dono, GRAVAR("tatica", equipe, tatica));
-  const VIDEO = `insert into prancheta.video (equipe_id, tatica_id, url)
-    values ('${equipe.id}', '${tatica.id}', 'https://exemplo.test/v')`;
   await banco.admin.rodar(`
     insert into prancheta.tatica (equipe_id, id, nome, tipo, capa)
       select '${equipe.id}', 'a' || i, 'X', 'X', '{"passo":0,"canto":[0,0]}'
-      from generate_series(1, 498) i;
+      from generate_series(1, 499) i;
     insert into prancheta.treino (equipe_id, id, foco, dia, comeca, termina, local, cancelado)
       select '${equipe.id}', 'a' || i, 'X', '2020-01-01', '20:00', '21:00', 'X', true
-      from generate_series(1, 1999) i;
-    insert into prancheta.video (equipe_id, tatica_id, url)
-      select '${equipe.id}', '${tatica.id}', 'https://exemplo.test/v' from generate_series(1, 19)`);
+      from generate_series(1, 1999) i`);
   const casos = {
     tatica: [500, () => GRAVAR("tatica", equipe, novaTatica())],
     treino: [2000, () => GRAVAR("treino", equipe, novoTreino())],
-    video: [20, () => VIDEO],
   };
   for (const [tabela, [teto, criar]] of Object.entries(casos)) {
     const { segundo } = await cruzar([equipe.dono, criar()], [equipe.editor, criar()]);

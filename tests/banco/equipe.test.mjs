@@ -350,6 +350,20 @@ testar("também não se recebe a 11ª, e transferir para si mesmo no limite pass
   await c.dono.pedir("select prancheta.transferir_posse($1, $2)", [c.azul.id, c.dono.id]);
 });
 
+testar(
+  "transferir confere o papel, depois se a pessoa é da equipe, e só então o teto",
+  async (c) => {
+    await criarEquipes(c.atleta, 10);
+    await criarEquipes(c.estranho, 9);
+    const transferir = (de, para) =>
+      de.pedir("select prancheta.transferir_posse($1, $2)", [c.azul.id, para.id]);
+    await exigirErro(transferir(c.editor, c.atleta), "sem_permissao");
+    // De quem é de fora não se conta nem que está no teto.
+    await exigirErro(transferir(c.dono, c.estranho), "pessoa_fora_da_equipe");
+    await exigirErro(transferir(c.dono, c.atleta), "limite_atingido");
+  },
+);
+
 testar("foto grande demais ou sem https vira sem foto, e a no limite fica", async (c) => {
   const url = (tamanho) => "https://exemplo.test/".padEnd(tamanho, "a");
   for (const [foto, esperada] of [

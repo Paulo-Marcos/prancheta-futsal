@@ -4,7 +4,8 @@ Postgres do Supabase, schema `prancheta`. A permissão mora aqui; a tela só evi
 seria negado. Quem pode o quê: [especificação](../docs/especificacao.md). Por que os ids vêm do
 aparelho e toda gravação leva a revisão: [ADR 0007](../docs/adr/0007-ids-do-aparelho-e-revisao.md).
 
-**Nada disto foi aplicado em projeto nenhum ainda.**
+**Nada disto foi aplicado em projeto nenhum ainda.** Vídeo e áudio ficam para depois, numa migração
+própria ([issue 8](https://github.com/Paulo-Marcos/prancheta-futsal/issues/8)).
 
 ## Regras
 
@@ -38,7 +39,7 @@ npx supabase db push --dry-run
 npx supabase db push
 ```
 
-O terceiro só mostra o que vai ser aplicado: têm de aparecer os cinco arquivos de `migrations/`. O
+O terceiro só mostra o que vai ser aplicado: têm de aparecer os quatro arquivos de `migrations/`. O
 quarto aplica e pede a senha do banco. Não cole os arquivos à mão no painel: o Supabase não
 registraria que foram aplicados, e a próxima mudança tentaria criar tudo de novo.
 
@@ -82,15 +83,22 @@ Sem isso, todo pedido do app volta com erro.
      `https://paulo-marcos.github.io/prancheta-futsal/**`. Só com o primeiro, o login não volta para
      a tela da equipe nem para a do convite: o Supabase ignora endereço fora da lista.
 
-### 6. Conferir as permissões
+### 6. Conferir as proteções
 
-Faça isto depois de ligar o projeto, e sempre que alguém mexer em permissão pelo painel.
+Faça isto depois de ligar o projeto, e sempre que alguém mexer em tabela, política ou permissão pelo
+painel.
 
 1. No painel, abra o _SQL Editor_, cole o conteúdo de
    [`conferencia/conferir.sql`](conferencia/conferir.sql) e rode.
-2. **Nenhuma linha: está certo.** Cada linha é uma permissão `sobrando` ou `faltando`.
-3. Apareceu alguma? Rode [`conferencia/consertar.sql`](conferencia/consertar.sql), do mesmo jeito, e
-   confira de novo. Ele não mexe em nenhum dado.
+2. **Nenhuma linha: está certo.** Cada linha é algo `sobrando` ou `faltando`: permissão, tabela sem
+   proteção por linha (RLS), política, gatilho, ou função com poder a mais ou a menos.
+3. Apareceu alguma? A coluna `como_resolver` diz o que fazer. Quase sempre é rodar
+   [`conferencia/consertar.sql`](conferencia/consertar.sql), do mesmo jeito. Ele não mexe em nenhum
+   dado. Política ou gatilho que alguém criou ou apagou se resolve com o comando da própria linha.
+4. Confira de novo, até não vir nenhuma linha.
+
+A conferência não vê o conteúdo: se alguém editar uma política ou uma função no painel e mantiver o
+nome, ela não acusa. Mudança de banco é só por migração.
 
 ### 7. A chave que vai para o app
 
@@ -106,7 +114,9 @@ O Prancheta não precisa dela para nada. Se vazar, troque-a no painel na mesma h
 
 ### 8. Ligar o app ao banco
 
-É o último passo: até aqui o site continua funcionando sem equipe.
+É o último passo: até aqui o site continua funcionando sem equipe. **Ele só usa estas variáveis depois
+que a entrega do login ([PR 25](https://github.com/Paulo-Marcos/prancheta-futsal/pull/25)) estiver na
+`main`.** Criá-las antes não estraga nada, e não muda nada no site.
 
 No GitHub, em _Settings → Secrets and variables → Actions_, aba **Variables**, crie duas:
 
@@ -115,8 +125,8 @@ No GitHub, em _Settings → Secrets and variables → Actions_, aba **Variables*
 | `EXPO_PUBLIC_SUPABASE_URL`             | `https://CODIGO-DO-PROJETO.supabase.co`                |
 | `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | a chave **publicável** do passo 7. **Nunca a secreta** |
 
-As duas são públicas e vão dentro do site; por isso ficam em _Variables_, e não em _Secrets_. O site
-passa a usá-las na próxima publicação.
+As duas são públicas e vão dentro do site; por isso ficam em _Variables_, e não em _Secrets_. Com o
+login já na `main`, elas entram no site na publicação seguinte.
 
 ### 9. Conferir o app
 
@@ -127,12 +137,6 @@ passa a usá-las na próxima publicação.
 - [ ] `conferir.sql` não devolve nenhuma linha.
 - [ ] A chave no app é a publicável.
 - [ ] Com uma conta de teste, `excluir_conta()` apaga a linha em _Authentication → Users_.
-
-Quando o app gravar áudio:
-
-- [ ] Enviar um áudio, ouvi-lo com um atleta, e não conseguir com quem é de fora.
-- [ ] Apagar o áudio, a tática, a equipe e a conta: em cada caso o arquivo some de _Storage →
-      prancheta-audio_.
 
 O painel (_Advisors_) pode avisar que há funções `security definer` ao alcance da API. É de propósito:
 cada uma confere a permissão antes de qualquer coisa, e os testes passam todas por dono, editor, atleta,
@@ -158,8 +162,8 @@ gente de fora e quem não entrou.
 | `ler_treinos(p_equipe)`                         | membro                  | `treino`, `revisao`, `mudado_em`, `mudado_por`                               |
 | `gravar_treino(p_equipe, p_treino, p_revisao)`  | dono e editor           | a nova revisão                                                               |
 
-Direto nas tabelas: ler `equipe`, `membro`, `perfil`, `convite`, `estudo`, `video` e `audio`; arquivar
-(`tatica.arquivada_em`); posição (`membro.posicao`); estudo; vídeo e áudio; renomear e excluir a
+Direto nas tabelas: ler `equipe`, `membro`, `perfil`, `convite` e `estudo`; arquivar
+(`tatica.arquivada_em`); posição (`membro.posicao`); marcar e desmarcar estudo; renomear e excluir a
 equipe; remover pessoa e sair; cancelar um convite (`convite.revogado_em`, pelo `id`).
 
 ### Táticas e treinos
@@ -187,8 +191,8 @@ equipe; remover pessoa e sair; cancelar um convite (`convite.revogado_em`, pelo 
 - Até **50 pessoas** por equipe, com o dono. O convite não tem limite de usos: vale até vencer, ser
   revogado ou a equipe encher.
 - Há tetos contra abuso, folgados para o uso normal: **10 equipes** de que a mesma pessoa é dona,
-  **500 táticas** (com as arquivadas) e **2000 treinos** (com os cancelados) por equipe, **20 vídeos** e
-  **20 áudios** por tática. Passou, `limite_atingido`. Editar o que já existe continua valendo.
+  **500 táticas** (com as arquivadas) e **2000 treinos** (com os passados e os cancelados) por equipe.
+  Passou, `limite_atingido`. Editar o que já existe continua valendo.
 - Convite vale no máximo 30 dias. O prazo conta pelo relógio do banco: para oferecer "30 dias", envie
   alguns minutos a menos.
 - Ponha o token depois de `#` no link, e chame `ver_convite` por POST (o padrão de `rpc`): no
@@ -201,11 +205,6 @@ equipe; remover pessoa e sair; cancelar um convite (`convite.revogado_em`, pelo 
 - Atualizar ou apagar direto na tabela o que não se pode **não dá erro**: volta com zero linhas.
   Confira o retorno.
 - `excluir_conta()` leva junto a equipe em que a pessoa está sozinha. Diga isso **antes** de confirmar.
-- Áudio (o app ainda não envia): mande o arquivo para o bucket `prancheta-audio` em
-  `<equipe>/<arquivo>` e depois grave a linha em `audio` com o mesmo caminho.
-- **O banco não apaga arquivo de áudio.** Antes de apagar o áudio, a tática ou a equipe, e antes de
-  `excluir_conta()` para as equipes em que a pessoa está sozinha, o app lê os caminhos em `audio` e
-  apaga os arquivos pela API do Storage. Depois já não dá: ninguém mais os alcança, e eles ficam lá.
 
 ## Erros que a tela explica
 
@@ -239,7 +238,17 @@ Nenhum teste de uma conexão só acusa a falta delas. Quem acusa é `concorrenci
 | `aceitar_convite`  | a linha da equipe                | Dois ocupam a última vaga                                         |
 | `aceitar_convite`  | reler o convite, com `for share` | Entra quem acabou de ser removido, ou por link já revogado        |
 | `criar_equipe`     | o perfil de quem será dono       | Duas ao mesmo tempo passam do teto                                |
-| `limitar_anexos`   | a linha da tática                | Dois ocupam o último lugar de vídeo ou áudio                      |
 | `transferir_posse` | as duas linhas antes de mudar    | O Postgres derruba um dos pedidos por impasse                     |
 | `excluir_conta`    | as equipes da pessoa             | Some a equipe em que alguém acabou de entrar                      |
 | `abrir_edicao`     | a linha da equipe                | Dois gravam por cima um do outro, ou se apaga tática já no treino |
+
+## Limites conhecidos
+
+- **Uma conta de má-fé consegue encher o banco.** O plano gratuito do Supabase dá 500 MB, e acima disso o
+  banco pode parar de aceitar gravações, de todas as equipes. Os tetos limitam o estrago, mas não o
+  impedem: 10 equipes cheias, com tudo no tamanho máximo, dariam uns 9 GB. No uso normal a folga é
+  grande: 60 táticas têm perto de 150 kB de texto. Olhe o tamanho no painel de vez em quando; se subir sem
+  explicação, procure a equipe com táticas ou treinos demais.
+- **O teto de 2000 treinos conta os passados e os cancelados**, e treino não se apaga. Com três por
+  semana, são quase 13 anos.
+- Não há teto de convites por equipe.

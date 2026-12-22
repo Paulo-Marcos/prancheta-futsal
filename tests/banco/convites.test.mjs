@@ -147,6 +147,13 @@ testar("só o primeiro nome aparece no link; na equipe ele é inteiro", async (c
     ["Zé", "Zé"],
     // O perfil sem nome do provedor: "Sem" não é nome de ninguém.
     ["Sem nome", null],
+    // Espaços que o "\\s" do Postgres não conhece.
+    ["Maria\u00a0Silva", "Maria"],
+    ["\u202fMaria\u202fSilva", "Maria"],
+    ["\u00a0\u202f\ufeff", null],
+    // O provedor pode mandar o e-mail no lugar do nome.
+    ["pessoa@exemplo.test", null],
+    ["Maria pessoa@exemplo.test", null],
   ];
   for (const [nome, convidou] of nomes) {
     await c.admin("update prancheta.perfil set nome = $2 where id = $1", [c.editor.id, nome]);
