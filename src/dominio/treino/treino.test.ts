@@ -8,6 +8,7 @@ import {
   duracaoDe,
   estaCompleto,
   mudarComeco,
+  mudouTreino,
   reativarTreino,
   terminaNoDiaSeguinte,
   type Item,
@@ -71,6 +72,17 @@ it("tira espaço sobrando e o objetivo em branco", () => {
   const limpo = arrematarTreino({ ...TREINO, foco: " Bola parada ", objetivo: "  " });
   expect(limpo).toEqual(TREINO);
   expect(arrematarTreino({ ...TREINO, objetivo: " Sair " }).objetivo).toBe("Sair");
+});
+
+it("só conta como mudança o que muda o que vai ser gravado", () => {
+  const cancelado = cancelarTreino({ ...TREINO, objetivo: "Sair" });
+  expect(mudouTreino(cancelado, { ...cancelado })).toBe(false);
+  expect(mudouTreino(cancelado, { ...cancelado, objetivo: "Sair ", foco: " Bola parada" })).toBe(
+    false,
+  );
+  expect(mudouTreino(TREINO, { ...TREINO, objetivo: undefined })).toBe(false);
+  expect(mudouTreino(TREINO, { ...TREINO, roteiro: [ATIVIDADE, TATICA] })).toBe(true);
+  expect(mudouTreino(cancelado, { ...cancelado, objetivo: "" })).toBe(true);
 });
 
 describe("ler de fora", () => {

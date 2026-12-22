@@ -72,14 +72,18 @@ export function reativarTreino({ cancelado: _, ...treino }: Treino): Treino {
 }
 
 /** Tira espaço das pontas e o objetivo em branco, que não é objetivo. */
-export function arrematarTreino({ objetivo, ...treino }: Treino): Treino {
-  const limpo = objetivo?.trim();
+export function arrematarTreino(treino: Treino): Treino {
   return {
     ...treino,
     foco: treino.foco.trim(),
     local: treino.local.trim(),
-    ...(limpo && { objetivo: limpo }),
+    objetivo: treino.objetivo?.trim() || undefined,
   };
+}
+
+/** Se o que vai ser gravado é diferente do que já está. */
+export function mudouTreino(antes: Treino, depois: Treino): boolean {
+  return JSON.stringify(arrematarTreino(antes)) !== JSON.stringify(arrematarTreino(depois));
 }
 
 export type Falta = { foco: string | null; local: string | null; termina: string | null };
