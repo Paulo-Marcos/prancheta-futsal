@@ -45,7 +45,9 @@ export async function lerDonoDaSessao(): Promise<string | null> {
 export const guardaDaSessao = {
   getItem: (chave: string) => AsyncStorage.getItem(chave),
   setItem: (chave: string, valor: string) => AsyncStorage.setItem(chave, tirarDoGoogle(valor)),
-  removeItem: (chave: string) => AsyncStorage.removeItem(chave),
+  /** O próprio pacote tira a sessão que não se renova mais. A equipe que a pessoa via sai junto. */
+  removeItem: (chave: string) =>
+    AsyncStorage.multiRemove(chave === CHAVE_DA_SESSAO ? [chave, CHAVE_DA_ESCOLHIDA] : [chave]),
 };
 
 function tirarDoGoogle(valor: string): string {

@@ -29,7 +29,7 @@ export function TelaDeEquipe() {
   const chegada = useChegada();
   const [buscar] = useState(() => criarLeitura(chegada));
   const { leitura, reler } = useLeitura(buscar);
-  const { caiu, relerDepois } = useQueda(reler);
+  const { caiu, relerDepoisDe } = useQueda(reler);
   const [excluiu, setExcluiu] = useState(false);
 
   if (typeof leitura === "string") {
@@ -68,7 +68,7 @@ export function TelaDeEquipe() {
     <Dentro
       key={leitura.conta.pessoaId}
       {...leitura}
-      reler={relerDepois}
+      reler={relerDepoisDe(leitura.conta.pessoaId)}
       aoExcluir={() => setExcluiu(true)}
     />
   );

@@ -16,7 +16,7 @@ import { pode } from "@/dominio/equipe/papeis";
 import { sair } from "@/infraestrutura/equipe/conta";
 import { Etapa } from "./Etapa";
 import { FRASES } from "./frases";
-import { equipesNoBanco, excluirContaDe } from "./lerMinhaEquipe";
+import { equipesNoBanco, pedirComo } from "./lerMinhaEquipe";
 import { Pergunta } from "./Pergunta";
 import { QuemFica } from "./QuemFica";
 import { useEnvio, type Reler } from "./useEnvio";
@@ -133,7 +133,7 @@ export function FolhaDaConta(props: Props) {
               tipo: "definitivo",
               aoTocar: () =>
                 void envio.enviar(
-                  () => excluirContaDe(conta.pessoaId),
+                  () => pedirComo(conta.pessoaId, equipesNoBanco.excluirConta),
                   async () => {
                     aoExcluir();
                     await sair();

@@ -1,6 +1,16 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { render, screen, userEvent } from "@testing-library/react-native";
-import { banco, conta, entrarCom, rotas, valor } from "./equipeDeTeste";
+import {
+  banco,
+  conta,
+  entrarCom,
+  esperarAVolta,
+  EU,
+  guardarSessaoDe,
+  OUTRA,
+  rotas,
+  valor,
+} from "./equipeDeTeste";
 import { TelaDeConvite } from "./TelaDeConvite";
 
 jest.mock("@/infraestrutura/equipe/cliente", () => ({ banco: {} }));
@@ -116,15 +126,17 @@ function recusarSessao(pedido: jest.Mock, depois: object) {
   conta.encerrarSessao.mockImplementation(async () => {
     pedido.mockResolvedValue(depois);
     conta.lerConta.mockResolvedValue(valor(null));
-    return valor(null);
+    return true;
   });
 }
 
 it("sessão recusada ao abrir: o convite aparece, com o Google e o código ainda guardado", async () => {
   entrarCom();
+  await guardarSessaoDe(EU.pessoaId);
   rotas.parametros = { "#": CODIGO };
   recusarSessao(banco.verConvite, valor(VISTO));
   await render(<TelaDeConvite capa={null} />);
+  expect(conta.encerrarSessao).toHaveBeenCalledWith(EU.pessoaId);
   expect(screen.getByText("Rafa chamou você para Leões")).toBeOnTheScreen();
   expect(screen.getByText("Entre de novo")).toBeOnTheScreen();
   expect(await AsyncStorage.getItem(GUARDADO)).toBe(CODIGO);
@@ -137,6 +149,7 @@ it("sessão recusada ao aceitar: mesma coisa", async () => {
   recusarSessao(banco.aceitarConvite, valor("leoes"));
   await tocar("Entrar na equipe");
   expect(conta.encerrarSessao).toHaveBeenCalledTimes(1);
+  expect(conta.encerrarSessao).toHaveBeenCalledWith(EU.pessoaId);
   expect(screen.getByText("Entre de novo")).toBeOnTheScreen();
   expect(screen.getByRole("button", { name: "Entrar com o Google" })).toBeOnTheScreen();
   expect(await AsyncStorage.getItem(GUARDADO)).toBe(CODIGO);
@@ -146,6 +159,61 @@ it("recusado mesmo sem sessão, o problema é nosso, e a pessoa não fica entran
   await abrir({ "#": CODIGO }, { visto: { falha: "entre_de_novo" } as never });
   expect(screen.getByText("Não deu certo")).toBeOnTheScreen();
   expect(screen.queryByRole("button", { name: "Entrar com o Google" })).toBeNull();
+});
+
+describe("outra aba trocou de conta", () => {
+  const COM_A_OUTRA = "Você entra como atleta, com a conta cris@exemplo.test.";
+
+  it("aceitar antes de a tela perceber não põe a conta nova: mostra-a, e só o toque seguinte aceita", async () => {
+    await abrir({ "#": CODIGO }, { dentro: true });
+    banco.aceitarConvite.mockResolvedValue(valor("leoes"));
+    conta.lerConta.mockResolvedValue(valor(OUTRA));
+    await tocar("Entrar na equipe");
+    expect(banco.aceitarConvite).not.toHaveBeenCalled();
+    expect(screen.getByText(COM_A_OUTRA)).toBeOnTheScreen();
+    expect(await AsyncStorage.getItem(GUARDADO)).toBe(CODIGO);
+    await tocar("Entrar na equipe");
+    expect(banco.aceitarConvite).toHaveBeenCalledTimes(1);
+  });
+
+  it("e se ela só saiu, o Google aparece", async () => {
+    await abrir({ "#": CODIGO }, { dentro: true });
+    conta.lerConta.mockResolvedValue(valor(null));
+    await tocar("Entrar na equipe");
+    expect(banco.aceitarConvite).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Entrar com o Google" })).toBeOnTheScreen();
+  });
+
+  it("o que uma ouviu ao aceitar não fica na tela da outra", async () => {
+    const voltarParaAFrente = esperarAVolta();
+    await abrir({ "#": CODIGO }, { dentro: true });
+    banco.aceitarConvite.mockResolvedValue({ falha: "equipe_cheia" });
+    await tocar("Entrar na equipe");
+    expect(screen.getByText("A equipe está cheia")).toBeOnTheScreen();
+    conta.lerConta.mockResolvedValue(valor(OUTRA));
+    await voltarParaAFrente();
+    expect(screen.queryByText("A equipe está cheia")).toBeNull();
+    expect(screen.getByText(COM_A_OUTRA)).toBeOnTheScreen();
+  });
+
+  it("recusa atrasada não tira a conta nova, nem ao abrir nem ao aceitar", async () => {
+    entrarCom();
+    await guardarSessaoDe(EU.pessoaId);
+    rotas.parametros = { "#": CODIGO };
+    conta.encerrarSessao.mockResolvedValue(false);
+    banco.verConvite.mockResolvedValue(valor(VISTO));
+    banco.verConvite.mockResolvedValueOnce({ falha: "entre_de_novo" });
+    await render(<TelaDeConvite capa={null} />);
+    expect(conta.encerrarSessao).toHaveBeenLastCalledWith(EU.pessoaId);
+    banco.aceitarConvite.mockImplementation(async () => {
+      conta.lerConta.mockResolvedValue(valor(OUTRA));
+      return { falha: "entre_de_novo" };
+    });
+    await tocar("Entrar na equipe");
+    expect(conta.encerrarSessao).toHaveBeenLastCalledWith(EU.pessoaId);
+    expect(screen.getByText(COM_A_OUTRA)).toBeOnTheScreen();
+    expect(screen.queryByText("Entre de novo")).toBeNull();
+  });
 });
 
 it("dois toques em Entrar na equipe aceitam uma vez só", async () => {

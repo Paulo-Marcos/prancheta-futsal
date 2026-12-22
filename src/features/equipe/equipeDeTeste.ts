@@ -1,4 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { act } from "@testing-library/react-native";
+import { AppState } from "react-native";
 import type { Conta, Equipe, Membro } from "@/dominio/equipe/equipe";
 import type { Papel } from "@/dominio/equipe/papeis";
 
@@ -42,6 +44,12 @@ export const simularRotas = () => ({
   useFocusEffect: (efeito: () => void) => jest.requireActual("react").useEffect(efeito, [efeito]),
 });
 
+/** Prepara a volta do app para a frente, que relê a tela, e devolve quem a faz. */
+export function esperarAVolta(): () => Promise<void> {
+  const ouvir = jest.spyOn(AppState, "addEventListener");
+  return () => act(async () => ouvir.mock.lastCall![1]("active"));
+}
+
 /** O que o pacote de login guarda no aparelho de alguém. */
 export const guardarSessaoDe = (pessoaId: string) =>
   AsyncStorage.setItem("prancheta:equipe:sessao", JSON.stringify({ user: { id: pessoaId } }));
@@ -53,6 +61,9 @@ const membro = (pessoaId: string, nome: string, papel: Papel): Membro => ({
   papel,
   posicao: null,
 });
+
+/** Quem entrou no lugar, em outra aba. */
+export const OUTRA: Conta = { pessoaId: "outra", nome: "Cris Lima", email: "cris@exemplo.test" };
 
 /** "Leões": quem usa o app com o papel pedido, mais Edi (editor) e Cris (atleta). */
 export function montarEquipe(meuPapel: Papel, mudanca: Partial<Equipe> = {}): Equipe {
@@ -71,13 +82,14 @@ export const valor = <T>(este: T) => ({ valor: este });
 export function entrarCom(...equipes: Equipe[]) {
   jest.clearAllMocks();
   rotas.parametros = {};
-  for (const pedido of [...Object.values(banco), conta.sair, conta.encerrarSessao]) {
+  for (const pedido of [...Object.values(banco), conta.sair]) {
     pedido.mockReset().mockResolvedValue(valor(null));
   }
   banco.ler.mockResolvedValue(valor(equipes));
   banco.contarConvites.mockResolvedValue(valor(0));
   banco.contarOQueTem.mockResolvedValue(valor({ taticas: 12, treinos: 8, pessoas: 3 }));
   conta.lerConta.mockReset().mockResolvedValue(valor(EU));
+  conta.encerrarSessao.mockReset().mockResolvedValue(true);
   conta.concluirEntrada.mockReset().mockResolvedValue(null);
   conta.entrarComGoogle.mockReset().mockResolvedValue(null);
 }

@@ -7,6 +7,7 @@ import * as navegador from "./navegador";
 import {
   esquecerConvite,
   guardarConvite,
+  guardarEscolhida,
   lerConviteGuardado,
   lerDonoDaSessao,
 } from "./oQueFicaNoAparelho";
@@ -52,6 +53,8 @@ const sessao = (validade = 3600) => ({
   provider_refresh_token: "outra-do-google",
   user: PESSOA,
 });
+const guardarSessaoDe = (id: string) =>
+  AsyncStorage.setItem("prancheta:equipe:sessao", JSON.stringify({ user: { id } }));
 const irPara = jest.mocked(navegador.irPara);
 const guardados = async () =>
   Object.fromEntries(await AsyncStorage.multiGet(await AsyncStorage.getAllKeys()));
@@ -136,9 +139,44 @@ it("a sessão que o banco recusou sai, e o convite que a pessoa abria fica", asy
   await entrar();
   await guardarConvite(CODIGO);
   expect(await lerDonoDaSessao()).toBe("p1");
-  expect(await encerrarSessao()).toEqual({ valor: null });
+  expect(await encerrarSessao("p1")).toBe(true);
   expect(await lerConta()).toEqual({ valor: null });
   expect(await lerDonoDaSessao()).toBeNull();
+  expect(await guardados()).toEqual({ ...DA_PESSOA, "prancheta:equipe:convite": CODIGO });
+});
+
+it("recusa atrasada não encerra a sessão de quem entrou depois", async () => {
+  await entrar();
+  const antes = await guardados();
+  expect(await encerrarSessao("quem-saiu")).toBe(false);
+  expect(await guardados()).toEqual(antes);
+});
+
+it("nem a de quem entra enquanto o servidor é avisado", async () => {
+  await entrar();
+  rede.mockImplementationOnce(async () => {
+    await guardarSessaoDe("p2");
+    return new Response(null, { status: 204 });
+  });
+  expect(await encerrarSessao("p1")).toBe(true);
+  expect(await lerDonoDaSessao()).toBe("p2");
+});
+
+it("sem sessão, a recusa não desfaz a entrada que outra aba começou", async () => {
+  await entrarComGoogle("/equipe");
+  expect(await encerrarSessao("p1")).toBe(true);
+  responder(sessao());
+  expect(await concluirEntrada({ code: "codigo" })).toBeNull();
+});
+
+it("renovação recusada em definitivo leva junto a equipe escolhida, e só ela", async () => {
+  await entrarComGoogle("/equipe");
+  responder(sessao(-10));
+  await concluirEntrada({ code: "codigo" });
+  await guardarEscolhida("leoes");
+  await guardarConvite(CODIGO);
+  responder({ error_code: "refresh_token_not_found", msg: "não" }, 400);
+  expect(await lerConta()).toEqual({ valor: null });
   expect(await guardados()).toEqual({ ...DA_PESSOA, "prancheta:equipe:convite": CODIGO });
 });
 

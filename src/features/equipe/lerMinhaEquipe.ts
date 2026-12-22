@@ -12,12 +12,18 @@ import { lerDonoDaSessao, lerEscolhida } from "@/infraestrutura/equipe/oQueFicaN
 
 export const equipesNoBanco = criarEquipes(banco);
 
-/** Só a conta que a pessoa confirmou: se outra aba trocou de conta, a nova não se apaga no lugar dela. */
-export async function excluirContaDe(pessoaId: string): Promise<Resposta<null>> {
+/**
+ * Pede só como a conta que a tela mostra: se outra aba trocou de conta, a nova não se apaga nem entra
+ * numa equipe no lugar dela.
+ */
+export async function pedirComo<T>(
+  pessoaId: string,
+  pedir: () => Promise<Resposta<T>>,
+): Promise<Resposta<T>> {
   const agora = await lerConta();
   if ("falha" in agora) return agora;
-  if (agora.valor?.pessoaId !== pessoaId) return { falha: "nada_mudou" };
-  return equipesNoBanco.excluirConta();
+  if (agora.valor === null) return { falha: "entre_de_novo" };
+  return agora.valor.pessoaId === pessoaId ? pedir() : { falha: "nada_mudou" };
 }
 
 export type Situacao =
@@ -60,6 +66,7 @@ async function ler(falhaAoEntrar: Falha | null): Promise<Situacao> {
     };
   }
   if (equipes.falha !== "entre_de_novo") return { estado: "nao abriu", falha: equipes.falha };
-  await encerrarSessao();
+  // Outra aba trocou de conta enquanto o banco respondia: vale a que ficou.
+  if (!(await encerrarSessao(conta.valor.pessoaId))) return ler(falhaAoEntrar);
   return { estado: "fora", falha: "entre_de_novo" };
 }

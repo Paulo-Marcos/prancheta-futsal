@@ -7,7 +7,7 @@ import { lerSessao, login } from "./cliente";
 import { esperarAte } from "./esperarAte";
 import { estaSemSinal, irPara } from "./navegador";
 import { apagarDaConta } from "./daConta";
-import { apagarMenosOConvite } from "./oQueFicaNoAparelho";
+import { apagarMenosOConvite, lerDonoDaSessao } from "./oQueFicaNoAparelho";
 
 const AVISO_DE_SAIDA_EM_MS = 2000;
 
@@ -80,10 +80,19 @@ export async function lerConta(): Promise<Resposta<Conta | null>> {
 export const sair = (): Promise<Resposta<null>> => encerrar(apagarDaConta);
 
 /**
- * O banco não aceita mais a sessão: ela sai do aparelho para a pessoa entrar de novo. O convite que ela
- * estava abrindo fica.
+ * O banco não aceitou a sessão de `dono`: ela sai do aparelho para a pessoa entrar de novo, e o convite
+ * que ela estava abrindo fica. A recusa pode chegar tarde, quando outra aba já trocou de conta: a de
+ * quem entrou depois não sai. Diz se `dono` ficou sem sessão e ninguém tomou o lugar.
  */
-export const encerrarSessao = (): Promise<Resposta<null>> => encerrar(apagarMenosOConvite);
+export async function encerrarSessao(dono: string): Promise<boolean> {
+  const agora = await lerDonoDaSessao();
+  if (agora !== dono) return agora === null;
+  await encerrar(async () => {
+    // Avisar o servidor leva um tempo, e alguém pode ter entrado nele.
+    if ((await lerDonoDaSessao()) === dono) await apagarMenosOConvite();
+  });
+  return true;
+}
 
 async function encerrar(apagar: () => Promise<void>): Promise<Resposta<null>> {
   // Avisar o servidor pode falhar ou demorar, e não segura a saída. Se a sessão estava sendo renovada,

@@ -19,7 +19,7 @@ import { esquecerConvite, guardarEscolhida } from "@/infraestrutura/equipe/oQueF
 import { BotaoDoGoogle } from "./BotaoDoGoogle";
 import { fraseDaEntrada, FRASES } from "./frases";
 import { criarLeituraDoConvite } from "./lerConvite";
-import { equipesNoBanco } from "./lerMinhaEquipe";
+import { equipesNoBanco, pedirComo } from "./lerMinhaEquipe";
 import { NaoAbriu } from "./NaoAbriu";
 import { useChegada, type Chegada } from "./useChegada";
 import { useEntrar } from "./useEntrar";
@@ -42,7 +42,7 @@ const irParaTaticas = () => void irPara("/");
 function Convite({ chegada, capa }: { chegada: Chegada; capa: ReactNode }) {
   const [buscar] = useState(() => criarLeituraDoConvite(chegada));
   const { leitura, reler } = useLeitura(buscar);
-  const { caiu, relerDepois } = useQueda(reler);
+  const { caiu, relerDepoisDe } = useQueda(reler);
 
   if (typeof leitura === "string") {
     return (
@@ -72,7 +72,7 @@ function Convite({ chegada, capa }: { chegada: Chegada; capa: ReactNode }) {
         visto={visto}
         conta={conta}
         codigo={codigo}
-        reler={relerDepois}
+        reler={relerDepoisDe(conta.pessoaId)}
       />
     );
   }
@@ -121,7 +121,7 @@ function JaDentro({ capa, visto, conta, codigo, reler }: PropsDeDentro) {
   const papel = NOME_DO_PAPEL[visto.papel].toLowerCase();
   const aceitar = () =>
     enviar(
-      () => equipesNoBanco.aceitarConvite(codigo),
+      () => pedirComo(conta.pessoaId, () => equipesNoBanco.aceitarConvite(codigo)),
       async (equipeId) => {
         await guardarEscolhida(equipeId);
         await irPara("/equipe");

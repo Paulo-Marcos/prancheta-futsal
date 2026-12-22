@@ -1,14 +1,15 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, render, screen, userEvent } from "@testing-library/react-native";
-import { AppState } from "react-native";
 import { CODIGOS_DO_BANCO } from "@/dominio/equipe/falhas";
 import {
   banco,
   conta,
   entrarCom,
+  esperarAVolta,
   EU,
   guardarSessaoDe,
   montarEquipe,
+  OUTRA,
   rotas,
   valor,
 } from "./equipeDeTeste";
@@ -67,6 +68,16 @@ describe("antes de entrar", () => {
     expect(conta.concluirEntrada).toHaveBeenCalledTimes(1);
     expect(conta.concluirEntrada).toHaveBeenCalledWith({ code: "do-google" });
     expect(rotas.setParams.mock.calls[0][0]).toMatchObject({ code: undefined, "#": undefined });
+  });
+
+  it("a marca de qual ida é a volta vai ao login e também sai do endereço", async () => {
+    rotas.parametros = { code: "do-google", sb_flow_id: "esta-ida" };
+    await render(<TelaDeEquipe />);
+    expect(conta.concluirEntrada).toHaveBeenCalledWith({
+      code: "do-google",
+      sb_flow_id: "esta-ida",
+    });
+    expect(rotas.setParams.mock.calls[0][0]).toHaveProperty("sb_flow_id", undefined);
   });
 
   it.each(["code", "error"])("%s repetido no endereço não trava a tela", async (nome) => {
@@ -152,11 +163,12 @@ describe("sem equipe", () => {
     banco.criar.mockResolvedValue({ falha: "entre_de_novo" });
     conta.encerrarSessao.mockImplementation(async () => {
       conta.lerConta.mockResolvedValue(valor(null));
-      return valor(null);
+      return true;
     });
     await fireEvent.changeText(screen.getByLabelText("Nome da equipe"), "Leões");
     await fireEvent.press(botao("Criar equipe"));
     expect(conta.encerrarSessao).toHaveBeenCalledTimes(1);
+    expect(conta.encerrarSessao).toHaveBeenCalledWith(EU.pessoaId);
     expect(screen.getByText("Entre de novo")).toBeOnTheScreen();
     expect(temBotao("Entrar com o Google")).toBe(true);
     expect(screen.queryByText("Oi, Dani")).toBeNull();
@@ -318,15 +330,20 @@ describe("convidar", () => {
     expect(screen.getByText(/Quem abrir entra como atleta/)).toBeOnTheScreen();
   });
 
-  it("sessão recusada ao criar o link volta a oferecer o Google", async () => {
+  it.each([
+    ["criar o link", banco.convidar, ["Criar link"]],
+    ["cancelar o link", banco.cancelarConvite, ["Criar link", "Cancelar este link"]],
+  ])("sessão recusada ao %s volta a oferecer o Google", async (_, pedido, passos) => {
     await abrir(montarEquipe("dono"));
-    banco.convidar.mockResolvedValue({ falha: "entre_de_novo" });
+    banco.convidar.mockResolvedValue(valor(CONVITE));
+    pedido.mockResolvedValue({ falha: "entre_de_novo" });
     conta.encerrarSessao.mockImplementation(async () => {
       conta.lerConta.mockResolvedValue(valor(null));
-      return valor(null);
+      return true;
     });
-    await tocar("Convidar");
-    await tocar("Criar link");
+    for (const passo of ["Convidar", ...passos]) await tocar(passo);
+    expect(conta.encerrarSessao).toHaveBeenCalledWith(EU.pessoaId);
+    expect(screen.getByText("Entre de novo")).toBeOnTheScreen();
     expect(temBotao("Entrar com o Google")).toBe(true);
   });
 
@@ -506,12 +523,9 @@ describe("a conta", () => {
 });
 
 describe("outra aba trocou de conta", () => {
-  const OUTRA = { pessoaId: "outra", nome: "Cris Lima", email: "cris@exemplo.test" };
-  /** Como o app faz ao voltar para a frente. */
   let voltarParaAFrente: () => Promise<void>;
   beforeEach(() => {
-    const ouvir = jest.spyOn(AppState, "addEventListener");
-    voltarParaAFrente = () => act(async () => ouvir.mock.lastCall![1]("active"));
+    voltarParaAFrente = esperarAVolta();
   });
   const trocarDeConta = (...equipes: Parameters<typeof entrarCom>) => {
     conta.lerConta.mockResolvedValue(valor(OUTRA));
@@ -557,6 +571,32 @@ describe("outra aba trocou de conta", () => {
     expect(banco.excluirConta).not.toHaveBeenCalled();
     expect(conta.sair).not.toHaveBeenCalled();
     expect(screen.queryByText(/dani@exemplo.test/)).toBeNull();
+  });
+
+  it("recusa que chega depois da troca não tira a conta nova", async () => {
+    await abrir();
+    conta.encerrarSessao.mockResolvedValue(false);
+    banco.criar.mockImplementation(async () => {
+      trocarDeConta(SO_ATLETA);
+      return { falha: "entre_de_novo" };
+    });
+    await fireEvent.changeText(screen.getByLabelText("Nome da equipe"), "Leões");
+    await tocar("Criar equipe");
+    expect(conta.encerrarSessao).toHaveBeenCalledWith(EU.pessoaId);
+    expect(screen.getByText("Quem está aqui")).toBeOnTheScreen();
+    // A conta nova sai por vontade dela: ninguém foi recusado.
+    conta.lerConta.mockResolvedValue(valor(null));
+    await voltarParaAFrente();
+    expect(screen.getByText("Todo mundo vendo a mesma tática")).toBeOnTheScreen();
+  });
+
+  it("recusa atrasada ao abrir: lê de novo, com a conta que ficou", async () => {
+    entrarCom(SO_ATLETA);
+    banco.ler.mockResolvedValueOnce({ falha: "entre_de_novo" });
+    conta.encerrarSessao.mockResolvedValue(false);
+    await render(<TelaDeEquipe />);
+    expect(conta.encerrarSessao).toHaveBeenCalledWith(EU.pessoaId);
+    expect(screen.getByText("Quem está aqui")).toBeOnTheScreen();
   });
 
   it("sem internet, a equipe de uma não aparece para a outra", async () => {

@@ -1,6 +1,6 @@
 import { useState } from "react";
-import type { Falha } from "@/dominio/equipe/falhas";
 import { encerrarSessao } from "@/infraestrutura/equipe/conta";
+import type { Reler } from "./useEnvio";
 
 /**
  * O banco pode deixar de aceitar a sessão no meio do uso: relógio atrasado, ou conta excluída em outro
@@ -9,11 +9,12 @@ import { encerrarSessao } from "@/infraestrutura/equipe/conta";
 export function useQueda(reler: () => Promise<unknown>) {
   const [caiu, setCaiu] = useState(false);
 
-  async function relerDepois(falha: Falha | null = null): Promise<void> {
-    const agora = falha === "entre_de_novo";
-    if (agora) await encerrarSessao();
-    setCaiu(agora);
-    await reler();
-  }
-  return { caiu, relerDepois };
+  /** Para os pedidos que a tela faz por `dono`. */
+  const relerDepoisDe =
+    (dono: string): Reler =>
+    async (falha) => {
+      setCaiu(falha === "entre_de_novo" && (await encerrarSessao(dono)));
+      await reler();
+    };
+  return { caiu, relerDepoisDe };
 }
