@@ -1,5 +1,5 @@
 import { fireEvent, screen } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
 import type { Parte } from "@/dominio/quadra/medidas";
 import { criarTatica } from "@/dominio/tatica/criar";
 import {
@@ -62,6 +62,7 @@ it("a linha é o texto do passo; com uma peça escolhida, vira as ferramentas", 
   expect(botao("Dar a bola")).toBeOnTheScreen();
   expect(chave("Curvar")).toBeOnTheScreen();
   expect(chave("Bloquear")).toBeOnTheScreen();
+  expect(botao("Texto")).toBeOnTheScreen();
   expect(existe(TEXTO)).toBe(false);
   await tocarNaPeca(VAZIO);
   expect(botao(TEXTO)).toBeOnTheScreen();
@@ -97,6 +98,28 @@ it("o texto se escreve na folha do passo, e fechar não o perde", async () => {
   await escreverNaFolha("P gira.");
   await tocar("Fechar");
   expect(botao(`${TEXTO}: P gira.`)).toBeOnTheScreen();
+});
+
+it("com uma peça escolhida, “Texto” abre a mesma folha e a peça continua escolhida", async () => {
+  await abrirNoPasso();
+  await tocarNaPeca(PIVO);
+  await tocar("Texto");
+  await escreverNaFolha("P segura.");
+  await tocar("Pronto");
+  expect(botao("Dar a bola")).toBeOnTheScreen();
+  await tocarNaPeca(VAZIO);
+  expect(botao(`${TEXTO}: P segura.`)).toBeOnTheScreen();
+});
+
+it("pelo teclado, fechar a folha devolve o foco ao botão que a abriu", async () => {
+  await abrirNoPasso();
+  await teclar(botao(/^Pivô/), "Enter");
+  await tocar("Texto");
+  const focar = jest.spyOn(View.prototype, "focus");
+  await teclar(screen.getAllByText("Pronto")[0]!, "Enter");
+  await tocar("Pronto");
+  const quem = focar.mock.contexts.at(-1) as unknown as { props: Record<string, unknown> };
+  expect(quem.props["aria-label"] ?? quem.props.accessibilityLabel).toBe("Texto");
 });
 
 it("no início, as duas chaves dividem a linha", async () => {

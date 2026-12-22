@@ -11,8 +11,6 @@ type Foco = RefObject<ComponentRef<typeof View> | null>;
 type Props = {
   /** Sem peça escolhida não há em quem usar. */
   desativadas?: boolean;
-  /** O ícone ao lado do nome, na altura de um campo. */
-  emLinha?: boolean;
   curvando: boolean;
   bloqueando: boolean;
   aoDarABola: () => void;
@@ -20,6 +18,9 @@ type Props = {
   aoBloquear: () => void;
   /** Para a tela devolver o foco quando a curva fica pronta. */
   botaoCurvar: Foco;
+  /** Onde o texto do passo não está à vista: vira a quarta ferramenta, e todas ficam mais baixas. */
+  aoAbrirTexto?: () => void;
+  botaoDoTexto?: Foco;
   /** Quem deu a bola pelo teclado volta para cá. */
   comFoco: boolean;
 };
@@ -27,42 +28,50 @@ type Props = {
 export function Ferramentas(props: Props) {
   const {
     desativadas = false,
-    emLinha = false,
     curvando,
     bloqueando,
     aoDarABola,
     aoCurvar,
     aoBloquear,
     botaoCurvar,
+    aoAbrirTexto,
+    botaoDoTexto,
     comFoco,
   } = props;
+  const comum = { desativada: desativadas, baixa: aoAbrirTexto !== undefined };
   return (
     <View style={estilos.fila}>
       <Ferramenta
         icone="bola"
         nome="Dar a bola"
-        desativada={desativadas}
-        emLinha={emLinha}
         aoTocar={aoDarABola}
         comFoco={comFoco}
+        {...comum}
       />
       <Ferramenta
         ref={botaoCurvar}
         icone="curva"
         nome="Curvar"
         ligada={curvando}
-        desativada={desativadas}
-        emLinha={emLinha}
         aoTocar={aoCurvar}
+        {...comum}
       />
       <Ferramenta
         icone="bloqueio"
         nome="Bloquear"
         ligada={bloqueando}
-        desativada={desativadas}
-        emLinha={emLinha}
         aoTocar={aoBloquear}
+        {...comum}
       />
+      {aoAbrirTexto && (
+        <Ferramenta
+          ref={botaoDoTexto}
+          icone="lapis"
+          nome="Texto"
+          aoTocar={aoAbrirTexto}
+          {...comum}
+        />
+      )}
     </View>
   );
 }
@@ -74,7 +83,7 @@ type FerramentaProps = {
   /** Presente nas que ligam e desligam. */
   ligada?: boolean;
   desativada: boolean;
-  emLinha: boolean;
+  baixa: boolean;
   aoTocar: () => void;
   comFoco?: boolean;
 };
@@ -85,7 +94,7 @@ function Ferramenta({
   nome,
   ligada,
   desativada,
-  emLinha,
+  baixa,
   aoTocar,
   comFoco = false,
 }: FerramentaProps) {
@@ -104,13 +113,13 @@ function Ferramenta({
       onKeyDown={ligada === undefined || desativada ? undefined : alternarComEspaco(aoTocar)}
       style={[
         estilos.ferramenta,
-        emLinha && estilos.emLinha,
+        baixa && estilos.baixa,
         ligada && estilos.ligada,
         desativada && estilos.desativada,
       ]}
     >
-      <Icone nome={icone} tamanho={emLinha ? 20 : 22} cor={cor} />
-      <Texto tamanho={emLinha ? 14 : 13} peso={600} cor={cor} numberOfLines={1}>
+      <Icone nome={icone} tamanho={baixa ? 20 : 22} cor={cor} />
+      <Texto tamanho={13} peso={600} cor={cor} numberOfLines={1}>
         {nome}
       </Texto>
     </Pressable>
@@ -130,7 +139,7 @@ const estilos = StyleSheet.create({
     justifyContent: "center",
     gap: 4,
   },
-  emLinha: { flexDirection: "row", minHeight: alturas.campo, borderRadius: 12 },
+  baixa: { minHeight: alturas.campo, borderRadius: 12, gap: 1 },
   desativada: { backgroundColor: cores.fundo },
   ligada: { borderColor: cores.azul, backgroundColor: cores.azulClaro },
 });

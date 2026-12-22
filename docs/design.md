@@ -90,9 +90,9 @@ alça da curva é o círculo branco com um mais. Durante o arrasto só a peça s
 se redesenham quando ela é solta.
 
 Na quadra inteira o painel é baixo e tem altura fixa: a fila de passos, uma linha de 48 px e o botão. A linha é o
-texto do passo, que se escreve numa folha. Com uma peça escolhida ela vira as três ferramentas; no Início, as duas
-chaves; em "Dar a bola", a pergunta; e o aviso a toma até ser fechado. A quadra não muda de tamanho nem de lugar.
-A orientação que não cabe ali fica nas opções do passo.
+texto do passo, que se escreve numa folha. Com uma peça escolhida ela vira quatro botões, os três da peça e
+"Texto", que abre a mesma folha; no Início, as duas chaves; em "Dar a bola", a pergunta; e o aviso a toma até ser fechado. A quadra não muda de tamanho nem de lugar.
+A orientação que não cabe ali fica nas opções do passo. Cada ida à folha do texto se desfaz sozinha.
 
 | Tela               | Endereço                            | Desenho                                                                                                                                       |
 | ------------------ | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |

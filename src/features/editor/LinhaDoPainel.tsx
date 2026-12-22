@@ -59,13 +59,14 @@ export function LinhaDoPainel(props: Props) {
     if (escolhida) {
       return (
         <Ferramentas
-          emLinha
           curvando={modo === "curvar"}
           bloqueando={desenho.passos[passo - 1]?.bloqueio === escolhida}
           aoDarABola={semEco(() => gestos.agir(null, "bola"))}
           aoCurvar={semEco(gestos.ligarCurva)}
           aoBloquear={semEco(gestos.bloquear)}
           botaoCurvar={botaoCurvar}
+          botaoDoTexto={botaoDoTexto}
+          aoAbrirTexto={semEco(aoAbrirTexto)}
           comFoco={comFoco}
         />
       );
