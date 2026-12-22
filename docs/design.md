@@ -54,16 +54,22 @@ A peça escolhida tem anel branco tracejado; amarelo continua sendo só "você",
 alça da curva é o círculo branco com um mais. Durante o arrasto só a peça se move, por transform: as setas
 se redesenham quando ela é solta.
 
-| Tela               | Endereço                            | Desenho                                                |
-| ------------------ | ----------------------------------- | ------------------------------------------------------ |
-| Criar tática       | `/criar`                            | EditorNova, EditorEscolherTipo, EditorTipo             |
-| Copiar tática      | `/criar/copiar`                     | EditorCopiar                                           |
-| Quadra de uma nova | `/criar/quadra`                     | EditorInicio, Editor, EditorBola, EditorPasso e folhas |
-| Editar e detalhes  | `/tatica/<id>/editar`, `…/detalhes` | EditorVariante, EditorSair, EditorDetalhes             |
-| Opções da tática   | no topo de `/tatica/<id>`           | TaticaOpcoes; só na tática criada pela pessoa          |
+| Tela               | Endereço                            | Desenho                                                                      |
+| ------------------ | ----------------------------------- | ---------------------------------------------------------------------------- |
+| Criar tática       | `/criar`                            | EditorNova, EditorEscolherTipo, EditorTipo                                   |
+| Copiar tática      | `/criar/copiar`                     | EditorCopiar                                                                 |
+| Quadra de uma nova | `/criar/quadra`                     | EditorInicio, EditorSemPeca, Editor, EditorBola, EditorTeclado, EditorPasso  |
+| Editar e detalhes  | `/tatica/<id>/editar`, `…/detalhes` | EditorVariante, EditorVariantes, EditorSair, EditorNaoSalvou, EditorDetalhes |
+| Opções da tática   | no topo de `/tatica/<id>`           | TaticaOpcoes; só na tática criada pela pessoa                                |
 
-Pelo teclado, as setas movem a peça em foco meio metro, Enter escolhe ou confirma e Esc cancela. A mira de
-"Quem recebe?" é a de Treinar, em branco.
+Uma tática sem passos segue TaticaSemPassos. A que está guardada e não abre vira uma faixa na lista
+(TaticasAviso), sem ser apagada; a faixa diz quando ela veio de uma versão mais nova do app.
+
+Pelo teclado, as setas movem a peça em foco meio metro, Enter escolhe ou confirma, Espaço também alterna as
+chaves e Esc cancela. A mira de "Quem recebe?" é a de Treinar, em branco.
+
+Passo novo que só tem texto ou bloqueio não é gravado, porque nada anda nele: ao concluir ou salvar, o editor
+para nesse passo e diz o que falta.
 
 Os tipos de referência ficam em `src/dominio/tatica/tipos.ts`, em grupos. A lista é aberta: a pessoa cria os
 que faltarem, e o filtro da lista mostra só os tipos que têm tática.
@@ -90,6 +96,8 @@ O que já virou código, capturado da versão web, ao lado do desenho.
 ![Novo tipo e copiar: desenho e app](design/app/comparacao-editor-tipo-e-copia.webp)
 ![Editor na quadra: desenho e app](design/app/comparacao-editor-quadra.webp)
 ![Folhas do editor: desenho e app](design/app/comparacao-editor-folhas.webp)
+![Sem peça, teclado e falha ao salvar: desenho e app](design/app/comparacao-editor-estados.webp)
+![Variantes, sem passos e aviso na lista: desenho e app](design/app/comparacao-editor-variantes-e-avisos.webp)
 ![Opções, detalhes e lista: desenho e app](design/app/comparacao-editor-tatica.webp)
 ![Editor em 360 × 640](design/app/editor-pequeno.webp)
 
