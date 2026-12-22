@@ -21,8 +21,8 @@ import {
 } from "./historico";
 
 /** Estado do editor. O que devolve texto é o que a pessoa precisa saber depois do gesto. */
-export function useEdicao(tatica: Tatica) {
-  const [historico, setHistorico] = useState(() => abrirHistorico(tatica));
+export function useEdicao(tatica: Tatica, varianteInicial?: string) {
+  const [historico, setHistorico] = useState(() => abrirHistorico(tatica, varianteInicial));
   const { agora } = historico;
   const { passo } = agora;
   const variante = varianteAberta(agora);

@@ -1,8 +1,9 @@
 import { router, useLocalSearchParams } from "expo-router";
 import Head from "expo-router/head";
-import type { Pedido } from "@/features/editor/comeco";
+import { primeiro, type Pedido } from "@/features/editor/comeco";
 import { EditorDeNova } from "@/features/editor/EditorDeNova";
 import { TATICAS_DE_EXEMPLO } from "@/features/exemplo/taticas";
+import { enderecarTatica } from "@/features/taticas/enderecarTatica";
 
 export default function RotaDaQuadraNova() {
   const pedido = useLocalSearchParams<Pedido>();
@@ -14,7 +15,9 @@ export default function RotaDaQuadraNova() {
       <EditorDeNova
         pedido={pedido}
         prontas={TATICAS_DE_EXEMPLO}
-        aoConcluir={(id) => router.replace(`/tatica/${id}`)}
+        aoConcluir={(id) =>
+          router.replace(enderecarTatica(id, { variante: primeiro(pedido.variante) }))
+        }
       />
     </>
   );

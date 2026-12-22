@@ -7,7 +7,7 @@ import { limparLinha } from "@/dominio/tatica/textos";
 
 /** O que chega pelo endereço de `/criar/quadra`. Escrito à mão, um dado pode vir repetido. */
 export type Pedido = Partial<
-  Record<"nome" | "tipo" | "parte" | "formacao" | "copiar", string | string[]>
+  Record<"nome" | "tipo" | "parte" | "formacao" | "copiar" | "variante", string | string[]>
 >;
 
 /** Monta a tática pedida, ou devolve nulo quando falta algo e é preciso voltar a Criar. */
@@ -30,6 +30,6 @@ export function comecarTatica(id: string, pedido: Pedido, prontas: readonly Tati
   return nome && ehTipo(tipo) && formacao ? criarTatica({ id, nome, tipo, parte, formacao }) : null;
 }
 
-function primeiro(valor: string | string[] | undefined): string | undefined {
+export function primeiro(valor: string | string[] | undefined): string | undefined {
   return typeof valor === "string" ? valor : valor?.[0];
 }

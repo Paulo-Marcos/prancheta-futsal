@@ -116,6 +116,16 @@ async function esperarGuardar(pagina, versao) {
   );
 }
 
+/** Em `/criar` com o nome já escrito, passa pela segunda etapa e abre a quadra. */
+async function seguirAteAQuadra(pagina) {
+  await pagina.getByRole("button", { name: "Continuar" }).click();
+  await pagina.getByRole("radio", { name: "3-1", exact: true }).click();
+  // Logo depois de "Continuar", o botão que nasce no lugar dele toma o toque por repetido.
+  await pagina.waitForTimeout(500);
+  await pagina.getByRole("button", { name: "Abrir a quadra" }).click();
+  await pagina.getByText("Monte a posição inicial").waitFor();
+}
+
 const listarCaches = (pagina) => pagina.evaluate(() => caches.keys());
 
 /** Sem isto o navegador ainda acharia tudo no cache comum, que dura dez minutos. */
@@ -211,8 +221,8 @@ const casos = {
       "/?origem=icone": "Diagonal",
       "/tatica/diagonal": "Quando usar",
       "/instalar": "tela inicial",
-      "/criar": "Começar de",
-      "/criar/": "Começar de",
+      "/criar": "Parte da quadra",
+      "/criar/": "Parte da quadra",
       "/criar/copiar": "Copiar tática pronta",
       "/criar/quadra": "",
       "/recebida": "link",
@@ -373,9 +383,7 @@ const casos = {
     await antiga.waitForTimeout(1500);
     assert.equal(recarregou, false);
     // A tela da quadra ainda não tinha sido buscada, e no site ela já não existe.
-    await antiga.getByRole("radio", { name: "3-1", exact: true }).click();
-    await antiga.getByRole("button", { name: "Abrir a quadra" }).click();
-    await antiga.getByText("Monte a posição inicial").waitFor();
+    await seguirAteAQuadra(antiga);
     assert.equal(await versaoDe(antiga), A);
     assert.deepEqual(erros, []);
     await antiga.goto(`${site}/`);
@@ -552,9 +560,7 @@ const casos = {
     await servidor.mudarRede({});
     await esquecerCacheComum(contexto, antiga.pagina);
     await antiga.pagina.getByLabel("Nome", { exact: true }).fill("Edição em curso");
-    await antiga.pagina.getByRole("radio", { name: "3-1", exact: true }).click();
-    await antiga.pagina.getByRole("button", { name: "Abrir a quadra" }).click();
-    await antiga.pagina.getByText("Monte a posição inicial").waitFor();
+    await seguirAteAQuadra(antiga.pagina);
     assert.equal(await versaoDe(antiga.pagina), A);
     assert.deepEqual(erros, []);
     await antiga.pagina.close();
@@ -658,9 +664,7 @@ const casos = {
     });
     await servidor.mudarRede({ fora: true });
     await antiga.getByLabel("Nome", { exact: true }).fill("Segue aberta");
-    await antiga.getByRole("radio", { name: "3-1", exact: true }).click();
-    await antiga.getByRole("button", { name: "Abrir a quadra" }).click();
-    await antiga.getByText("Monte a posição inicial").waitFor();
+    await seguirAteAQuadra(antiga);
     assert.equal(await versaoDe(antiga), A);
     assert.equal((await abrir(contexto, "/criar/copiar")).versao, B);
     assert.deepEqual(erros, []);
