@@ -112,6 +112,8 @@ describe("Ver tudo e Parar", () => {
     // É o mesmo elemento: quem está com o foco nele continua nele.
     expect(botao("Parar")).toBe(verTudo);
     expect(botao("Parar")).toHaveStyle({ width: 102 });
+    const [quadrado] = botao("Parar").queryAll(({ type }) => type === "RNSVGPath");
+    expect(quadrado!.props.fill).toEqual(quadrado!.props.stroke);
     expect(View.prototype.focus).not.toHaveBeenCalled();
   });
 
@@ -215,20 +217,16 @@ describe("Ver tudo e Parar", () => {
     expect(screen.getByText("Para onde você vai?")).toBeOnTheScreen();
   });
 
-  it("mas parar e voltar valem nessa mesma hora", async () => {
+  it.each([
+    ["Parar", "Passo 2 de 2"],
+    ["Voltar um passo", "Passo 1 de 2"],
+  ])("mas %s vale nessa mesma hora", async (nome, passo) => {
     await abrir();
-    for (const [nome, passo] of [
-      ["Parar", "Passo 2 de 2"],
-      ["Voltar um passo", "Passo 1 de 2"],
-    ] as const) {
-      await encostar("Ver tudo");
-      expect(passoNaTela()).toBe("Passo 1 de 2");
-      // Do fim, ela antes volta ao começo: o último passo não chega sempre na mesma hora.
-      for (let i = 0; passoNaTela() !== "Passo 2 de 2" && i < 200; i++) await esperar(20);
-      await encostar(nome);
-      expect(tocaSozinha()).toBe(false);
-      expect(passoNaTela()).toBe(passo);
-      await respirar();
-    }
+    await encostar("Ver tudo");
+    await esperar(ATE_O_SEGUNDO + 100);
+    expect(passoNaTela()).toBe("Passo 2 de 2");
+    await encostar(nome);
+    expect(tocaSozinha()).toBe(false);
+    expect(passoNaTela()).toBe(passo);
   });
 });

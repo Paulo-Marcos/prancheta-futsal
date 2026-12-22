@@ -34,7 +34,9 @@ const tracos = () =>
 /** Diz o que é, com ícone, letra e palavra, e sem a seta que se confundia com avançar. */
 function conferirAba() {
   expect(within(aba()).getByText("Opções")).toHaveStyle({ color: cores.cartao });
-  expect(within(aba()).getByText("E")).toBeOnTheScreen();
+  const letra = within(aba()).getByText("E");
+  expect(letra).toBeOnTheScreen();
+  expect(letra.parent).toHaveStyle({ borderColor: cores.cartao, backgroundColor: cores.voce });
   expect(tracos()).toEqual([TRACOS.filtro]);
   expect(aba()).toHaveStyle({ backgroundColor: cores.marinho, width: 72, minHeight: 64 });
   expect(aba()).toHaveAccessibleName("Opções. Você é E, ala esquerda");
@@ -116,5 +118,5 @@ it("a letra diminui antes de o texto passar de três linhas", async () => {
     return fontSize;
   };
   expect(await letraDe(85)).toBe(17);
-  expect(await letraDe(89)).toBe(15);
+  expect(await letraDe(86)).toBe(15);
 });
