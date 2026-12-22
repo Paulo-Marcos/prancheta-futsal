@@ -265,6 +265,20 @@ describe("textos do técnico", () => {
     expect(alturaDoLugar()).toBe(36 + 150);
   });
 
+  it("mede os títulos de todas as posições: trocar de posição não mexe na quadra", async () => {
+    await abrir();
+    const medidos = () =>
+      screen
+        .getByTestId("medidor-de-titulos", { includeHiddenElements: true })
+        .queryAll(({ type }) => type === "Text")
+        .map((no) => no.children.join(""));
+    const antes = medidos();
+    // O que faz quem foi escolhido e o que faria outra posição.
+    expect(antes).toEqual(expect.arrayContaining(["Você conduz", "Você fica parado"]));
+    await escolher("Pivô");
+    expect(medidos()).toEqual(antes);
+  });
+
   it.each([
     ["só até onde sobra", 430, 150, LUGAR_DO_TEXTO + 430 - 390 / PROPORCAO],
     ["nada, quando a quadra usa tudo", 307, 150, LUGAR_DO_TEXTO],

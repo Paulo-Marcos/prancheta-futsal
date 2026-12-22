@@ -10,7 +10,7 @@ import { usePeloTeclado } from "@/compartilhado/controles/usePeloTeclado";
 import type { MedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { Quadra } from "@/compartilhado/quadra/Quadra";
 import { descreverAcao } from "@/dominio/jogada/acaoDaPosicao";
-import type { Desenho, Posicao } from "@/dominio/jogada/jogada";
+import { POSICOES, type Desenho, type Posicao } from "@/dominio/jogada/jogada";
 import { Opcoes, type PropsDasOpcoes } from "./Opcoes";
 import { enderecarTatica } from "./enderecarTatica";
 import { SemPassos } from "./SemPassos";
@@ -42,6 +42,14 @@ export function cabecalhoDoPasso(
     titulo: `Passo ${passo} de ${desenho.passos.length}`,
     acao: posicao && descreverAcao(desenho, passo, posicao),
   };
+}
+
+/** Os de todas as posições, e não só da escolhida: trocar de posição não pode mexer na quadra. */
+export function cabecalhosDaVariante(desenho: Desenho): Cabecalho[] {
+  const todos = desenho.passos.flatMap((_, i) =>
+    POSICOES.map((posicao) => cabecalhoDoPasso(desenho, i + 1, posicao)),
+  );
+  return [...new Map(todos.map((este) => [`${este.titulo} ${este.acao}`, este])).values()];
 }
 
 /** Abre pausada, na posição inicial: quem estuda decide quando a jogada anda. */

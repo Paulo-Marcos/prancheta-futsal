@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Coluna } from "@/compartilhado/controles/Coluna";
@@ -9,7 +9,7 @@ import { useMedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { alturas, cores } from "@/compartilhado/tema/tema";
 import { parteDe } from "@/dominio/jogada/jogada";
 import type { Tatica } from "@/dominio/tatica/tatica";
-import { Aprender, cabecalhoDoPasso, TEXTO_DO_INICIO } from "./Aprender";
+import { Aprender, cabecalhosDaVariante, TEXTO_DO_INICIO } from "./Aprender";
 import type { Origem } from "./enderecarTatica";
 import type { PropsDasOpcoes } from "./Opcoes";
 import { alturaDaEtapa, LUGAR_DO_TEXTO, MedidorDeTextos } from "./TextoDoPasso";
@@ -60,7 +60,7 @@ export function TelaDaTatica(props: Props) {
   const [textoMaisAlto, setTextoMaisAlto] = useState(0);
   const [tituloMaisAlto, setTituloMaisAlto] = useState(0);
   const { desenho } = variante;
-  const cabecalhos = desenho.passos.map((_, i) => cabecalhoDoPasso(desenho, i + 1, posicao));
+  const cabecalhos = useMemo(() => cabecalhosDaVariante(desenho), [desenho]);
   const textos = desenho.passos.map(({ texto }) => texto);
   if (textos.length > 0) textos.push(variante.quandoUsar || TEXTO_DO_INICIO);
   const pedido = alturaDaEtapa(tituloMaisAlto, textoMaisAlto) - LUGAR_DO_TEXTO;
