@@ -1,5 +1,6 @@
 import { useRef, type ComponentRef, type RefObject } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import { alternarComEspaco } from "@/compartilhado/controles/alternarComEspaco";
 import { Icone, type NomeDeIcone } from "@/compartilhado/controles/Icone";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { useFocoAoAbrir } from "@/compartilhado/controles/useFocoAoAbrir";
@@ -92,6 +93,7 @@ function Ferramenta({
       aria-label={nome}
       disabled={desativada}
       onPress={aoTocar}
+      onKeyDown={ligada === undefined || desativada ? undefined : alternarComEspaco(aoTocar)}
       style={[estilos.ferramenta, ligada && estilos.ligada]}
     >
       <Icone nome={icone} tamanho={22} cor={cor} />

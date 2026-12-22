@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import { cores } from "../tema/tema";
+import { alternarComEspaco } from "./alternarComEspaco";
 import { Texto } from "./Texto";
 
 type Props = { nome: string; ligado: boolean; aoTocar: () => void };
@@ -12,6 +13,7 @@ export function Interruptor({ nome, ligado, aoTocar }: Props) {
       aria-checked={ligado}
       aria-label={nome}
       onPress={aoTocar}
+      onKeyDown={alternarComEspaco(aoTocar)}
       style={estilos.linha}
     >
       <Texto tamanho={16} peso={600}>

@@ -1,5 +1,5 @@
 import { act, fireEvent, screen } from "@testing-library/react-native";
-import { StyleSheet, View, processColor } from "react-native";
+import { Platform, StyleSheet, View, processColor } from "react-native";
 import { coresDaQuadra } from "@/compartilhado/quadra/cores";
 import { alternarMarcadores } from "@/dominio/jogada/formacoes";
 import { trocarDesenho } from "@/dominio/tatica/criar";
@@ -18,6 +18,7 @@ import {
   conferirLugar,
   darABola,
   encostar,
+  espaco,
   escrever,
   gravado,
   interromper,
@@ -678,6 +679,46 @@ describe("teclado", () => {
     await tocar("Dar a bola");
     await teclar(screen.getByText("Quem recebe?"), "Escape");
     expect(screen.queryByText("Quem recebe?")).toBeNull();
+  });
+
+  it("Espaço liga e desliga as chaves no navegador, uma vez só e sem rolar a página", async () => {
+    jest.replaceProperty(Platform, "OS", "web");
+    const naoRolar = await espaco(chave("Marcadores"));
+    expect(chave("Marcadores")).toBeChecked();
+    expect(naoRolar).toHaveBeenCalled();
+    await espaco(chave("Nosso goleiro"));
+    expect(chave("Nosso goleiro")).toBeChecked();
+    await tocar("Passo 1");
+    await teclar(botao(/^Ala esquerda/), "Enter");
+    for (const nome of ["Curvar", "Bloquear"]) {
+      await espaco(chave(nome));
+      expect(chave(nome)).toBeChecked();
+      await espaco(chave(nome), true);
+      expect(chave(nome)).toBeChecked();
+      await espaco(chave(nome));
+      expect(chave(nome)).not.toBeChecked();
+    }
+  });
+
+  it("Espaço fica com o sistema fora do navegador, que já toca a chave por ele", async () => {
+    const naoRolar = await espaco(chave("Marcadores"));
+    expect(chave("Marcadores")).not.toBeChecked();
+    expect(naoRolar).not.toHaveBeenCalled();
+  });
+
+  it("Esc na curva devolve o foco a Curvar, e com uma folha aberta só fecha a folha", async () => {
+    await tocar("Passo 1");
+    await teclar(botao(/^Ala esquerda/), "Enter");
+    await apertar(chave("Curvar"));
+    const focos = jest.mocked(View.prototype.focus);
+    focos.mockClear();
+    await tocar("Mais opções do passo");
+    await teclar(botao("Fechar"), "Escape");
+    expect(focos).not.toHaveBeenCalled();
+    await tocar("Fechar");
+    await teclar(screen.getByText("O que acontece neste passo"), "Escape");
+    expect(focos).toHaveBeenCalledTimes(1);
+    expect(chave("Curvar")).not.toBeChecked();
   });
 
   it("curva pelas setas e devolve o foco ao confirmar", async () => {

@@ -61,6 +61,20 @@ export function TelaDoEditor({ tatica: original, nova, volta, aoSalvar, aoConclu
     return "falta";
   }
 
+  function terminarCurva() {
+    edicao.fecharGrupo();
+    agir();
+    // A alça some, e o foco cairia na página.
+    botaoCurvar.current?.focus();
+  }
+
+  /** O Esc de uma folha aberta também passa por aqui, e é só dela. */
+  function cancelar() {
+    if (janela || gravacao.falhou || gravacao.saindo) return;
+    if (modo === "curvar") terminarCurva();
+    else agir();
+  }
+
   function avancar() {
     const recado = edicao.avancar();
     if (recado) agir(recado);
@@ -74,7 +88,7 @@ export function TelaDoEditor({ tatica: original, nova, volta, aoSalvar, aoConclu
     <View
       style={estilos.tela}
       onKeyDownCapture={() => setPeloTeclado(true)}
-      onKeyDown={({ nativeEvent }) => nativeEvent.key === "Escape" && agir()}
+      onKeyDown={({ nativeEvent }) => nativeEvent.key === "Escape" && cancelar()}
       onStartShouldSetResponderCapture={() => {
         setPeloTeclado(false);
         return false;
@@ -118,12 +132,7 @@ export function TelaDoEditor({ tatica: original, nova, volta, aoSalvar, aoConclu
             aoMover={gestos.mover}
             aoCurvar={gestos.curvarAte}
             aoDarABola={gestos.darABola}
-            aoTerminarCurva={() => {
-              edicao.fecharGrupo();
-              agir();
-              // A alça some, e o foco cairia na página.
-              botaoCurvar.current?.focus();
-            }}
+            aoTerminarCurva={terminarCurva}
             peloTeclado={peloTeclado}
           />
           <Painel style={encolheu ? estilos.painelBaixo : estilos.painel}>

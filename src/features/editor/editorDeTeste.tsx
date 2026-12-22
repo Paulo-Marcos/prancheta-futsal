@@ -110,6 +110,13 @@ export async function teclar(alvo: ReturnType<typeof botao>, ...teclas: string[]
   await proximoQuadro();
 }
 
+/** Aperta Espaço e devolve o que impede a página de rolar. */
+export async function espaco(alvo: ReturnType<typeof botao>, repeat = false) {
+  const preventDefault = jest.fn();
+  await fireEvent(alvo, "keyDown", { nativeEvent: { key: " ", repeat }, preventDefault });
+  return preventDefault;
+}
+
 export const camada = (peca: string) =>
   screen.getByTestId(`peca-${peca}`, { includeHiddenElements: true });
 
