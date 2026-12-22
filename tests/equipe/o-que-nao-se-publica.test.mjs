@@ -1,10 +1,13 @@
 // O que não pode sair na exportação nem ficar guardado no navegador.
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
+import { conferirValores } from "../../scripts/exportar-web.mjs";
 import { prepararPasta, temChaveSecreta } from "../../scripts/preparar-web.mjs";
 import { SITE, visitar } from "../navegadorDeMentira.mjs";
 
@@ -24,6 +27,77 @@ test("reconhece a chave secreta nos dois formatos, e deixa passar a pública", (
   assert.equal(temChaveSecreta(`a="${montarJwt("service_role")}"`), true);
   assert.equal(temChaveSecreta(`a="${montarJwt("anon")}"`), false);
   assert.equal(temChaveSecreta('a="sb_publishable_exemplo123"'), false);
+});
+
+const ENDERECO = "https://projeto.supabase.co";
+const PUBLICA = "sb_publishable_exemplo-123";
+const conferir = (endereco, chave) =>
+  Object.values(
+    conferirValores({
+      EXPO_PUBLIC_SUPABASE_URL: endereco,
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: chave,
+    }),
+  );
+
+test("os dois valores saem aparados, e os dois vazios são a equipe desligada", () => {
+  assert.deepEqual(conferir(`  ${ENDERECO}/ \n`, `\t${PUBLICA}\n`), [ENDERECO, PUBLICA]);
+  const anon = montarJwt("anon");
+  assert.deepEqual(conferir(ENDERECO, anon), [ENDERECO, anon]);
+  assert.deepEqual(conferir("http://127.0.0.1:4811", PUBLICA)[0], "http://127.0.0.1:4811");
+  assert.deepEqual(conferir("", ""), ["", ""]);
+  assert.deepEqual(conferir(undefined, "  "), ["", ""]);
+});
+
+for (const [nome, endereco, chave, aviso] of [
+  ["só o endereço", ENDERECO, " ", /PUBLISHABLE_KEY, não/],
+  ["só a chave", "", PUBLICA, /SUPABASE_URL, não/],
+  ["endereço sem https", "http://projeto.supabase.co", PUBLICA, /SUPABASE_URL não é/],
+  ["endereço que só parece desta máquina", "http://127.0.0.1.fora.test", PUBLICA, /_URL não é/],
+  ["endereço sem protocolo", "projeto.supabase.co", PUBLICA, /SUPABASE_URL não é/],
+  ["endereço com caminho", `${ENDERECO}/rest/v1`, PUBLICA, /SUPABASE_URL não é/],
+  ["endereço com senha", "https://eu:senha@projeto.supabase.co", PUBLICA, /_URL não é/],
+  ["os dois trocados", PUBLICA, ENDERECO, /não é/],
+  ["chave de outra coisa", ENDERECO, "segredo-qualquer", /não é uma chave publicável/],
+  ["chave com sobra no meio", ENDERECO, "sb_publishable_ab cd", /não é uma chave publicável/],
+  ["JWT de quem entrou", ENDERECO, montarJwt("authenticated"), /não é uma chave publicável/],
+  ["chave secreta", ENDERECO, SECRETA, /chave secreta/],
+  ["chave de serviço", ENDERECO, montarJwt("service_role"), /chave secreta/],
+  ["secreta no lugar do endereço", SECRETA, PUBLICA, /chave secreta/],
+]) {
+  test(`a exportação nem começa com ${nome}, e o aviso não mostra o que veio`, () => {
+    assert.throws(
+      () => conferir(endereco, chave),
+      ({ message }) => {
+        assert.match(message, aviso);
+        for (const valor of [endereco, chave].map((v) => v.trim()).filter(Boolean)) {
+          assert.equal(message.includes(valor), false, "mostrou o valor");
+        }
+        return true;
+      },
+    );
+  });
+}
+
+test("o comando de exportar é o que confere, e para antes de escrever qualquer coisa", () => {
+  const raiz = fileURLToPath(new URL("../..", import.meta.url));
+  const { scripts } = JSON.parse(readFileSync(join(raiz, "package.json"), "utf8"));
+  assert.match(scripts["exportar:web"], /^node scripts\/exportar-web\.mjs && /);
+  const { status, stdout, stderr } = spawnSync(
+    process.execPath,
+    [join(raiz, "scripts/exportar-web.mjs")],
+    {
+      encoding: "utf8",
+      timeout: 20_000,
+      env: {
+        ...process.env,
+        EXPO_PUBLIC_SUPABASE_URL: ENDERECO,
+        EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "chave-errada",
+      },
+    },
+  );
+  assert.equal(status, 1);
+  assert.match(stderr, /A exportação parou/);
+  assert.doesNotMatch(stdout + stderr, /chave-errada/);
 });
 
 function exportarCom(t, chave) {

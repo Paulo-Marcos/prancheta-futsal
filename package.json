@@ -9,7 +9,7 @@
     "web": "expo start --web",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "exportar:web": "expo export --platform web && node scripts/preparar-web.mjs",
+    "exportar:web": "node scripts/exportar-web.mjs && node scripts/preparar-web.mjs",
     "test": "jest && node --test \"tests/**/*.test.mjs\"",
     "tipos": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
