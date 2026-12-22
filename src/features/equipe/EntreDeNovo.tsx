@@ -15,7 +15,7 @@ export function EntreDeNovo() {
         <Aviso
           icone="gente"
           titulo="Entre de novo"
-          texto="Faz tempo que você não abre a equipe neste celular."
+          texto="Por segurança, confirme que é você para abrir a equipe."
         >
           <BotaoDoGoogle abrindo={abrindo} aoTocar={entrar} />
         </Aviso>

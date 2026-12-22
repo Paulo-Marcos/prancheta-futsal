@@ -173,7 +173,7 @@ describe("mudar alguém", () => {
 
   it.each([
     ["Remover", "remover", /links de convite são cancelados/],
-    ["Passar a posse", "passarPosse", /você, como editor/],
+    ["Passar a posse", "passarPosse", /Os links que chamam editor deixam de valer/],
   ] as const)("%s só acontece depois de confirmar", async (nome, pedido, aviso) => {
     await abrir(montarEquipe("dono"));
     await tocar(/^Cris Lima/);
@@ -188,6 +188,16 @@ describe("mudar alguém", () => {
     expect(banco[pedido]).toHaveBeenCalledTimes(1);
     expect(banco[pedido]).toHaveBeenCalledWith("leoes", "cris");
     expect(screen.queryByText(aviso)).toBeNull();
+  });
+
+  it("quem receberia a posse já tem 10 equipes: a tela não diz que é você", async () => {
+    await abrir(montarEquipe("dono"));
+    banco.passarPosse.mockResolvedValue({ falha: "limite_atingido" });
+    await tocar(/^Cris Lima/);
+    await tocar("Passar a posse");
+    await tocar("Passar a posse");
+    expect(screen.getByText("Essa pessoa já tem 10 equipes")).toBeOnTheScreen();
+    expect(screen.queryByText(FRASES.limite_atingido.titulo)).toBeNull();
   });
 
   it.each([...CODIGOS_DO_BANCO, "sem_internet", "nada_mudou", "defeito"] as const)(
@@ -525,6 +535,7 @@ describe("o servidor", () => {
     banco.ler.mockResolvedValue({ falha: "entre_de_novo" });
     await render(<TelaDeEquipe />);
     expect(screen.getByText("Entre de novo")).toBeOnTheScreen();
+    expect(screen.getByText(/^Por segurança, confirme que é você/)).toBeOnTheScreen();
     expect(conta.sair).toHaveBeenCalledTimes(1);
     await usuario.press(botao("Entrar com o Google"));
     expect(conta.entrarComGoogle).toHaveBeenCalledWith("/equipe");

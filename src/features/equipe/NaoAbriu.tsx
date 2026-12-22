@@ -1,12 +1,12 @@
 import { Aviso } from "@/compartilhado/controles/Aviso";
 import { Botao } from "@/compartilhado/controles/Botao";
 import type { Falha } from "@/dominio/equipe/falhas";
-import { FRASES } from "./frases";
+import { FRASES, type Frase } from "./frases";
 
 type Props = {
   falha: Falha;
   /** O que dizer, quando a tela sabe dizer melhor. */
-  frase?: { titulo: string; texto: string };
+  frase?: Frase;
   aoTentar: () => void;
 };
 

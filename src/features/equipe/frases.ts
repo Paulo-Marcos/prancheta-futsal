@@ -1,7 +1,7 @@
 import type { OQueTem } from "@/dominio/equipe/exclusao";
 import type { Falha } from "@/dominio/equipe/falhas";
 
-type Frase = { titulo: string; texto: string };
+export type Frase = { titulo: string; texto: string };
 
 const PEDIR_OUTRO = "Peça um link novo para quem mandou.";
 /** Vencido e cancelado se resolvem do mesmo jeito, e a tela é uma só. */
@@ -77,6 +77,15 @@ export const fraseDaEntrada = (falha: Falha): Frase =>
 /** Ao criar um link, "vencido" quer dizer que o relógio do celular está atrasado. */
 export const fraseDoLink = (falha: Falha): Frase =>
   FRASES[falha === "convite_vencido" ? "convite_acima_do_limite" : falha];
+
+/** Ao passar a posse, quem está no limite é quem a receberia. */
+export const fraseDaPosse = (falha: Falha): Frase =>
+  falha === "limite_atingido"
+    ? {
+        titulo: "Essa pessoa já tem 10 equipes",
+        texto: "É o máximo para um técnico. Escolha outra pessoa para ficar no seu lugar.",
+      }
+    : FRASES[falha];
 
 /** Quando a tela toda depende do que não chegou: lembra o que continua servindo. */
 export const fraseDaAbertura = (falha: Falha): Frase =>

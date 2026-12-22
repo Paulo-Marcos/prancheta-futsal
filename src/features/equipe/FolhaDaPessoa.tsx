@@ -11,7 +11,7 @@ import { acoesSobre, type Equipe, type Membro } from "@/dominio/equipe/equipe";
 import { POSICOES_NA_EQUIPE, type PosicaoNaEquipe } from "@/dominio/equipe/posicao";
 import { EscolhaDePapel } from "./EscolhaDePapel";
 import { Etapa } from "./Etapa";
-import { FRASES } from "./frases";
+import { fraseDaPosse, FRASES } from "./frases";
 import { equipesNoBanco } from "./lerMinhaEquipe";
 import { Pergunta } from "./Pergunta";
 import { useEnvio } from "./useEnvio";
@@ -58,8 +58,11 @@ export function FolhaDaPessoa({ equipe, membro, ehVoce, reler, aoFechar }: Props
       <Gaveta titulo={`Passar a posse para ${nome}?`} comFechar aoFechar={aoFechar}>
         <Etapa key="passar">
           <Pergunta
-            textos={[`${nome} fica como técnico, e você, como editor. Só ${nome} pode devolver.`]}
+            textos={[
+              `${nome} fica como técnico, e você, como editor. Só ${nome} pode devolver. Os links que chamam editor deixam de valer.`,
+            ]}
             falha={envio.falha}
+            dizer={fraseDaPosse}
             confirmar={{
               nome: envio.enviando ? "Passando…" : "Passar a posse",
               aoTocar: () =>

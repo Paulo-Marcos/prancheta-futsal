@@ -4,20 +4,25 @@ import { Alerta } from "@/compartilhado/controles/Alerta";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { Texto } from "@/compartilhado/controles/Texto";
 import type { Falha } from "@/dominio/equipe/falhas";
-import { FRASES } from "./frases";
+import { FRASES, type Frase } from "./frases";
 
 type Props = {
   /** O que vai acontecer, uma frase por linha. */
   textos: readonly string[];
   falha?: Falha | null;
+  /** Como dizer a falha, quando aqui ela quer dizer outra coisa. */
+  dizer?: (falha: Falha) => Frase;
   confirmar: { nome: string; aoTocar: () => void; tipo?: "principal" | "definitivo" };
   aoVoltar: () => void;
   /** Entre o texto e os botões, para quem precisa escrever antes de confirmar. */
   children?: ReactNode;
 };
 
+const dizerSempre = (falha: Falha) => FRASES[falha];
+
 /** Diz o que muda antes de mudar. Quem vem pelo teclado nasce em "Voltar". */
-export function Pergunta({ textos, falha = null, confirmar, aoVoltar, children }: Props) {
+export function Pergunta(props: Props) {
+  const { textos, falha = null, dizer = dizerSempre, confirmar, aoVoltar, children } = props;
   return (
     <>
       {textos.map((texto) => (
@@ -26,7 +31,7 @@ export function Pergunta({ textos, falha = null, confirmar, aoVoltar, children }
         </Texto>
       ))}
       {children}
-      {falha && <Alerta {...FRASES[falha]} />}
+      {falha && <Alerta {...dizer(falha)} />}
       <View style={estilos.botoes}>
         <Botao tipo={confirmar.tipo} aoTocar={confirmar.aoTocar}>
           {confirmar.nome}
