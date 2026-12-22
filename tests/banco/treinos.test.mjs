@@ -48,6 +48,14 @@ testarPorAtor("ler os treinos da equipe", MEMBROS, async (c) => {
   return ["select * from prancheta.ler_treinos($1)", [c.azul.id]];
 });
 
+testarPorAtor("montar um treino", MEMBROS, async (c) => {
+  const { treino } = await porTreino(c.azul);
+  return [
+    "select from prancheta.montar_treino($1, $2) m where m is not null",
+    [c.azul.id, treino.id],
+  ];
+});
+
 testarPorAtor("criar treino", TECNICOS, (c) => pedidoDeTreino(c.azul, novoTreino()));
 
 testarPorAtor(
@@ -187,6 +195,34 @@ testar("editar treino que não existe não o cria", async (c) => {
   );
 });
 
+testar("mandar o mesmo treino com as chaves em outra ordem não muda nada", async (c) => {
+  const treino = novoTreino();
+  const revisao = await gravarTreino(c.editor, c.azul, treino);
+  const virar = (valor) =>
+    valor === null || typeof valor !== "object" || Array.isArray(valor)
+      ? valor
+      : Object.fromEntries(Object.entries(valor).reverse());
+  const virado = virar({ ...treino, roteiro: treino.roteiro.map(virar) });
+  assert.equal(await gravarTreino(c.editor, c.azul, virado, revisao), revisao);
+  const trocado = { ...treino, roteiro: [...treino.roteiro].reverse() };
+  assert.notEqual(await gravarTreino(c.editor, c.azul, trocado, revisao), revisao);
+});
+
+testar("uma equipe tem no máximo 2000 treinos, e editar no limite ainda passa", async (c) => {
+  const treino = novoTreino();
+  const revisao = await gravarTreino(c.editor, c.azul, treino);
+  await c.admin(
+    `insert into prancheta.treino (equipe_id, id, foco, dia, comeca, termina, local, cancelado)
+     select $1, 'a' || i, 'X', '2020-01-01', '20:00', '21:00', 'X', true
+     from generate_series(1, 1998) i`,
+    [c.azul.id],
+  );
+  await gravarTreino(c.editor, c.azul, novoTreino());
+  await exigirErro(gravarTreino(c.editor, c.azul, novoTreino()), "limite_atingido");
+  await gravarTreino(c.verde.editor, c.verde, novoTreino());
+  await gravarTreino(c.editor, c.azul, cancelarTreino(treino), revisao);
+});
+
 // --- o que o app não saberia ler -------------------------------------------
 
 testar("o banco recusa todo treino que o app não saberia ler", async (c) => {
@@ -259,7 +295,7 @@ testar("os limites de tamanho são os do app", async (c) => {
     })),
   });
   await gravarTreino(c.editor, c.azul, comItens(100));
-  await exigirErro(gravarTreino(c.editor, c.azul, comItens(101)), "item_treino_ordem_check");
+  await exigirErro(gravarTreino(c.editor, c.azul, comItens(101)), "documento_invalido");
 });
 
 // --- tática usada em treino ------------------------------------------------

@@ -163,12 +163,31 @@ for each row execute function prancheta.exigir_dono();
 -- em membro.papel nem de inserir em membro.
 -- ---------------------------------------------------------------------------
 
+-- Dono de no máximo 10 equipes, sem contar a que está em jogo. Trava o perfil: quem cria ou
+-- recebe duas ao mesmo tempo passa aqui uma de cada vez.
+create function prancheta.exigir_vaga_de_dono(p_pessoa uuid, p_equipe uuid) returns void
+language plpgsql set search_path = ''
+as $$
+begin
+  perform from prancheta.perfil where id = p_pessoa for no key update;
+  if (
+    select count(*) from prancheta.membro
+    where pessoa_id = p_pessoa and papel = 'dono' and equipe_id is distinct from p_equipe
+  ) >= 10
+  then
+    raise exception 'limite_atingido' using errcode = 'P0001';
+  end if;
+end
+$$;
+
 create function prancheta.criar_equipe(p_nome text) returns uuid
 language plpgsql security definer set search_path = ''
 as $$
 declare
   v_equipe uuid;
 begin
+  perform prancheta.exigir_vaga_de_dono(prancheta.pessoa_atual(), null);
+
   set constraints prancheta.um_dono_por_equipe deferred;
   insert into prancheta.equipe (nome) values (p_nome) returning id into v_equipe;
   insert into prancheta.membro (equipe_id, pessoa_id, papel)
@@ -203,6 +222,12 @@ create function prancheta.transferir_posse(p_equipe uuid, p_novo_dono uuid) retu
 language plpgsql security definer set search_path = ''
 as $$
 begin
+  if prancheta.meu_papel(p_equipe) is distinct from 'dono' then
+    raise exception 'sem_permissao' using errcode = '42501';
+  end if;
+  -- Antes das linhas de membro, na mesma ordem em que a exclusão de uma conta as alcança.
+  perform prancheta.exigir_vaga_de_dono(p_novo_dono, p_equipe);
+
   set constraints prancheta.um_dono_por_equipe deferred;
 
   -- As duas linhas de uma vez, e sempre na mesma ordem: quem as disputa espera aqui, antes
@@ -212,8 +237,7 @@ begin
   order by pessoa_id
   for update;
 
-  -- A própria linha de dono é a permissão: de duas transferências ao mesmo tempo, a
-  -- segunda já não encontra um dono.
+  -- De duas transferências ao mesmo tempo, a segunda já não encontra um dono.
   update prancheta.membro set papel = 'editor'
   where equipe_id = p_equipe and pessoa_id = prancheta.pessoa_atual() and papel = 'dono';
   if not found then
@@ -239,6 +263,8 @@ as $$
 declare
   v_apagadas text[];
 begin
+  -- Quem transfere uma equipe para esta pessoa também trava o perfil dela antes do resto.
+  perform from prancheta.perfil where id = prancheta.pessoa_atual() for no key update;
   -- Quem aceita convite trava a mesma linha: ninguém entra entre a contagem e a exclusão.
   perform from prancheta.equipe
   where id in (
@@ -258,6 +284,9 @@ begin
   )
   select coalesce(array_agg(nome order by nome), '{}') into v_apagadas from apagadas;
 
+  -- Sai das equipes antes de o perfil sumir: é assim que os links que ela criou caem, porque
+  -- depois já não há como saber que eram dela.
+  delete from prancheta.membro where pessoa_id = prancheta.pessoa_atual();
   delete from auth.users where id = prancheta.pessoa_atual();
   return v_apagadas;
 end
@@ -284,9 +313,6 @@ for select to authenticated
 using (prancheta.meu_papel(id) is not null);
 
 create policy "dono renomeia a equipe" on prancheta.equipe
-  -- Sai das equipes antes de o perfil sumir: é assim que os links que ela criou caem, porque
-  -- depois já não há como saber que eram dela.
-  delete from prancheta.membro where pessoa_id = prancheta.pessoa_atual();
 for update to authenticated
 using (prancheta.meu_papel(id) = 'dono');
 

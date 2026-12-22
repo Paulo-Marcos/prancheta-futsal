@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { cadastrar } from "./apoio/cena.mjs";
 import { exigirErro, exigirRecusa, prepararBanco } from "./apoio/banco.mjs";
+import { gravarTatica, novaTatica } from "./apoio/conteudo.mjs";
 
 const { testar, testarPorAtor } = prepararBanco();
 const MEMBROS = ["dono", "editor", "atleta"];
@@ -302,4 +303,69 @@ testar("estar sozinho numa equipe não apaga a de outra pessoa sozinha", async (
   await c.estranho.pedir("select prancheta.criar_equipe('Dela')");
   assert.deepEqual(await excluir(c.atleta), []);
   assert.equal((await c.admin("select * from prancheta.equipe where nome = 'Dela'")).length, 1);
+});
+
+testar("dono sozinho exclui a equipe, com o que há nela, e continua com a conta", async (c) => {
+  const { linhas } = await c.dono.pedir("select prancheta.criar_equipe('Só minha') as id");
+  const [{ id }] = linhas;
+  await gravarTatica(c.dono, { id }, novaTatica());
+  const { linhas: excluida } = await c.dono.pedir(
+    "delete from prancheta.equipe where id = $1 returning id",
+    [id],
+  );
+  assert.deepEqual(excluida, [{ id }]);
+  for (const tabela of ["membro", "tatica", "variante"]) {
+    assert.deepEqual(
+      await c.admin(`select from prancheta.${tabela} where equipe_id = $1`, [id]),
+      [],
+    );
+  }
+  assert.deepEqual(await donosDe(c, c.azul.id), [c.dono.id]);
+});
+
+// --- tetos contra abuso ----------------------------------------------------
+
+const criarEquipes = async (pessoa, quantas) => {
+  for (let i = 0; i < quantas; i++) await pessoa.pedir("select prancheta.criar_equipe('Mais uma')");
+};
+
+testar(
+  "cada pessoa é dona de no máximo 10 equipes, e as em que só participa não contam",
+  async (c) => {
+    await criarEquipes(c.dono, 9);
+    await exigirErro(criarEquipes(c.dono, 1), "limite_atingido");
+    await c.dono.pedir("select prancheta.transferir_posse($1, $2)", [c.azul.id, c.atleta.id]);
+    await criarEquipes(c.dono, 1);
+  },
+);
+
+testar("também não se recebe a 11ª, e transferir para si mesmo no limite passa", async (c) => {
+  await criarEquipes(c.atleta, 10);
+  await exigirErro(
+    c.dono.pedir("select prancheta.transferir_posse($1, $2)", [c.azul.id, c.atleta.id]),
+    "limite_atingido",
+  );
+  assert.deepEqual(await donosDe(c, c.azul.id), [c.dono.id]);
+  await criarEquipes(c.dono, 9);
+  await c.dono.pedir("select prancheta.transferir_posse($1, $2)", [c.azul.id, c.dono.id]);
+});
+
+testar("foto grande demais ou sem https vira sem foto, e a no limite fica", async (c) => {
+  const url = (tamanho) => "https://exemplo.test/".padEnd(tamanho, "a");
+  for (const [foto, esperada] of [
+    [url(2048), url(2048)],
+    [url(2049), null],
+    ["http://exemplo.test/f.png", null],
+  ]) {
+    const [{ id }] = await c.admin(
+      "insert into auth.users (raw_user_meta_data) values ($1) returning id",
+      [JSON.stringify({ avatar_url: foto })],
+    );
+    assert.deepEqual(await c.admin("select foto from prancheta.perfil where id = $1", [id]), [
+      { foto: esperada },
+    ]);
+  }
+  await c.admin("savepoint fora");
+  await exigirErro(c.admin("update prancheta.perfil set foto = $1", [url(2049)]), "foto_check");
+  await c.admin("rollback to fora");
 });

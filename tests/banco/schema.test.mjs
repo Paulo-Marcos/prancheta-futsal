@@ -48,12 +48,44 @@ testar("função interna não se chama pela API", async (c) => {
       "desenho_valido",
       "exigir_convite_aberto",
       "exigir_dono",
+      "exigir_vaga_de_dono",
+      "limitar_anexos",
+      "lista_cabe",
       "passo_valido",
       "ponto_valido",
       "resumir_token",
       "revogar_convites",
       "segurar_tatica_usada",
       "so_muda",
+    ],
+  );
+});
+
+// Estas passam por cima da RLS. Uma a mais na lista é uma porta a mais: só entra com teste por ator.
+testar("só estas funções rodam com a permissão do dono do banco", async (c) => {
+  const definer = await c.admin(
+    `select proname from pg_proc where pronamespace = 'prancheta'::regnamespace and prosecdef
+     order by proname`,
+  );
+  assert.deepEqual(
+    definer.map(({ proname }) => proname),
+    [
+      "aceitar_convite",
+      "apagar_tatica",
+      "criar_convite",
+      "criar_equipe",
+      "criar_perfil",
+      "excluir_conta",
+      "exigir_dono",
+      "gravar_tatica",
+      "gravar_treino",
+      "limitar_anexos",
+      "meu_papel",
+      "mudar_papel",
+      "revogar_convites",
+      "segurar_tatica_usada",
+      "transferir_posse",
+      "ver_convite",
     ],
   );
 });

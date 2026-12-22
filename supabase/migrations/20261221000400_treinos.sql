@@ -124,6 +124,15 @@ begin
   if v_revisao is distinct from p_revisao then
     raise exception 'mudou_no_servidor' using errcode = 'P0001';
   end if;
+  if not prancheta.lista_cabe(p_treino -> 'roteiro', 0, 100) then
+    raise exception 'documento_invalido' using errcode = '22023';
+  end if;
+  -- Os cancelados e os que já passaram contam.
+  if v_revisao is null
+    and (select count(*) from prancheta.treino where equipe_id = p_equipe) >= 2000
+  then
+    raise exception 'limite_atingido' using errcode = 'P0001';
+  end if;
 
   insert into prancheta.treino (
     equipe_id, id, foco, dia, comeca, termina, local, objetivo, cancelado
