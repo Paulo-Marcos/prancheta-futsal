@@ -28,6 +28,10 @@ const TELA_BAIXA = 640;
 
 type Props = {
   titulo: string;
+  /** Uma situação que vale para o painel todo, ao lado do título. */
+  etiqueta?: string;
+  /** O que o leitor de tela ouve ao entrar no painel. Sem ele, o título. */
+  nome?: string;
   painel: ReturnType<typeof usePainelLateral>;
   /** Entre uma parte e outra. Em tela baixa é menor. */
   espaco?: number;
@@ -38,7 +42,8 @@ type Props = {
 };
 
 /** Escolhas que entram pela direita, por cima da tela. */
-export function PainelLateral({ titulo, painel, espaco = 16, children, porCima }: Props) {
+export function PainelLateral(props: Props) {
+  const { titulo, etiqueta, nome = titulo, painel, espaco = 16, children, porCima } = props;
   const margens = useSafeAreaInsets();
   const baixa = useWindowDimensions().height - margens.top - margens.bottom < TELA_BAIXA;
   const entre = baixa ? 10 : espaco;
@@ -49,7 +54,7 @@ export function PainelLateral({ titulo, painel, espaco = 16, children, porCima }
 
   if (!aberto) return null;
   return (
-    <Cobertura titulo={titulo} aoFechar={fechar} sombra={sombra} testID="fora-do-painel">
+    <Cobertura titulo={nome} aoFechar={fechar} sombra={sombra} testID="fora-do-painel">
       <View style={[estilos.coluna, CORTE as ViewStyle]}>
         <Animated.View
           {...arrastos.painel}
@@ -58,9 +63,18 @@ export function PainelLateral({ titulo, painel, espaco = 16, children, porCima }
         >
           <View aria-hidden style={estilos.alca} />
           <View style={[estilos.topo, baixa && estilos.topoJusto, toque]}>
-            <Texto role="heading" aria-level={2} tamanho={20} peso={800}>
-              {titulo}
-            </Texto>
+            <View style={estilos.titulo}>
+              <Texto role="heading" aria-level={2} tamanho={20} peso={800}>
+                {titulo}
+              </Texto>
+              {etiqueta !== undefined && (
+                <View style={estilos.etiqueta}>
+                  <Texto tamanho={14} peso={700} cor={cores.suave}>
+                    {etiqueta}
+                  </Texto>
+                </View>
+              )}
+            </View>
             <BotaoDeFechar aoFechar={fechar} />
           </View>
           {/* Com o mouse, o clique do fim do arrasto escolheria a opção de onde ele saiu. */}
@@ -115,6 +129,13 @@ const estilos = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+  },
+  titulo: { flexDirection: "row", alignItems: "center", gap: 10 },
+  etiqueta: {
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: cores.fundo,
   },
   topoJusto: { height: 52, paddingTop: 8 },
   conteudo: { flexGrow: 1, paddingHorizontal: 20 },

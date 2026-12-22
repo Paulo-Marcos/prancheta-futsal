@@ -96,6 +96,7 @@ export function Opcoes({ aoSair, ...props }: Props) {
       </View>
       <PainelLateral
         titulo="Opções"
+        {...(arquivo?.arquivada && { etiqueta: "Arquivada", nome: "Opções. Tática arquivada" })}
         painel={painel}
         espaco={14}
         porCima={
@@ -180,13 +181,6 @@ function Acoes(props: AcoesProps) {
   return (
     <View style={estilos.acoes}>
       {estudo && <ChaveDoEstudo {...estudo} />}
-      {arquivo?.arquivada && (
-        <View style={estilos.aviso}>
-          <Texto peso={600} style={estilos.textoDoAviso}>
-            Esta tática está arquivada.
-          </Texto>
-        </View>
-      )}
       <NaoGuardou falha={falha} />
       <View testID="acoes-da-tatica" style={estilos.grade}>
         <Acao icone="compartilhar" nome="Compartilhar" aoTocar={sairPara(aoCompartilhar)} />
@@ -339,13 +333,6 @@ const estilos = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: cores.linha,
   },
-  aviso: {
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    backgroundColor: cores.fundo,
-  },
-  textoDoAviso: { lineHeight: 19.5 },
   grade: { flexDirection: "row", flexWrap: "wrap", gap: ENTRE_ACOES },
   // Duas por linha, e a que sobra fica do mesmo tamanho.
   acao: {

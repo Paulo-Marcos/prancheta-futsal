@@ -147,11 +147,13 @@ describe("arquivar", () => {
 
     await act(() => router.push(`/tatica/${id}`));
     await tocar(/^Opções/);
-    expect(screen.getByText("Esta tática está arquivada.")).toBeOnTheScreen();
+    expect(screen.getByText("Arquivada")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Opções. Tática arquivada")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Arquivar" })).toBeNull();
     await tocar("Desarquivar");
     expect(await guardado(`prancheta:arquivada:${id}`)).toBeNull();
-    expect(screen.queryByText("Esta tática está arquivada.")).toBeNull();
+    expect(screen.queryByText("Arquivada")).toBeNull();
+    expect(screen.queryByLabelText("Opções. Tática arquivada")).toBeNull();
     expect(screen.getByRole("button", { name: "Arquivar" })).toBeOnTheScreen();
     await voltarParaALista();
     expect(screen.getByText(nome)).toBeOnTheScreen();
