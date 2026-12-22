@@ -7,8 +7,8 @@ import { SISTEMAS, type Tatica } from "@/dominio/tatica/tatica";
 import type { GrupoDeTipos } from "@/dominio/tatica/tipos";
 import { EscolhaDeTipo } from "./EscolhaDeTipo";
 import { Formulario, Grupo } from "./Formulario";
-import { JanelasDaGravacao } from "./JanelasDaGravacao";
-import { useGravacao, type Resultado } from "./useGravacao";
+import { JanelasDaGravacao } from "@/compartilhado/gravacao/JanelasDaGravacao";
+import { useGravacao, type Resultado } from "@/compartilhado/gravacao/useGravacao";
 
 type Props = {
   tatica: Tatica;

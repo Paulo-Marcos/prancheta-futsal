@@ -14,14 +14,14 @@ import type { Tatica } from "@/dominio/tatica/tatica";
 import { FilaDePassos } from "./FilaDePassos";
 import { fraseDaSaida } from "./fraseDaSaida";
 import { JanelasDaEdicao, type Janela } from "./JanelasDaEdicao";
-import { JanelasDaGravacao } from "./JanelasDaGravacao";
+import { JanelasDaGravacao } from "@/compartilhado/gravacao/JanelasDaGravacao";
 import { PainelDaBola } from "./PainelDaBola";
 import { PainelDoInicio } from "./PainelDoInicio";
 import { PainelDoPasso } from "./PainelDoPasso";
 import { QuadraDoEditor } from "./QuadraDoEditor";
 import { useEdicao } from "./useEdicao";
 import { useGestos } from "./useGestos";
-import { useGravacao, type Resultado } from "./useGravacao";
+import { useGravacao, type Resultado } from "@/compartilhado/gravacao/useGravacao";
 
 type Props = {
   tatica: Tatica;
