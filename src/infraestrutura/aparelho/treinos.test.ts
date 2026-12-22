@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { cancelarTreino, criarTreino, type Treino } from "@/dominio/treino/treino";
+import { RegistroIlegivel } from "./registros";
 import { mudarTreino, treinosNoAparelho } from "./treinos";
 
 const treino = (id: string): Treino => ({
@@ -91,7 +92,7 @@ describe("mudar um que já está guardado", () => {
     ["de versão futura", JSON.stringify({ ...lido, versao: 2 })],
   ])("não passa por cima de um %s", async (_, valor) => {
     await AsyncStorage.setItem(CHAVE, valor);
-    expect(await mudarTreino(lido, cancelarTreino)).toBe(false);
+    await expect(mudarTreino(lido, cancelarTreino)).rejects.toThrow(RegistroIlegivel);
     expect(await AsyncStorage.getItem(CHAVE)).toBe(valor);
   });
 

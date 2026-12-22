@@ -1,6 +1,6 @@
 import { ehTreinoDeVersaoFutura, lerTreino } from "@/dominio/treino/lerTreino";
 import { arrematarTreino, type Treino } from "@/dominio/treino/treino";
-import { criarDeposito, type Registros } from "./registros";
+import { criarDeposito, RegistroIlegivel, type Registros } from "./registros";
 
 export type TreinosGuardados = Registros<Treino>;
 
@@ -21,7 +21,8 @@ export const treinosNoAparelho: RepositorioDeTreinos = criarDeposito({
 
 /**
  * Muda o que está guardado agora, e não o que a tela leu antes: outra aba pode ter mudado o resto.
- * `lido` serve só se ele sumiu do aparelho. Como `guardar`, só falha quando falta espaço.
+ * `lido` serve só se ele sumiu do aparelho. Falha como `guardar`, e também com
+ * `RegistroIlegivel`.
  */
 export async function mudarTreino(
   lido: Treino,
@@ -31,6 +32,6 @@ export async function mudarTreino(
   if (guardados === null) return false;
   const { bons, danificados, futuros } = guardados;
   // Um registro que este app não lê não é dele para sobrescrever.
-  if ([...danificados, ...futuros].includes(lido.id)) return false;
+  if ([...danificados, ...futuros].includes(lido.id)) throw new RegistroIlegivel();
   return treinosNoAparelho.guardar(mudar(bons.find(({ id }) => id === lido.id) ?? lido));
 }
