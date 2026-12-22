@@ -34,7 +34,10 @@ export function Aprender(props: Props) {
   const principal = useRef<ComponentRef<typeof View>>(null);
   const { desenho } = variante;
   const total = desenho.passos.length;
-  const { passo, tempo, irPara, avancar, reproduzirTudo } = useReproducao(total, passoInicial);
+  const { passo, tempo, irPara, deslizarAte, avancar, reproduzirTudo } = useReproducao(
+    total,
+    passoInicial,
+  );
   const { ehEco } = useEcoDoToque(passoInicial > 0);
   const { alturaMaxima, encolheu } = encaixarQuadra(area, PAINEL_ESSENCIAL);
 
@@ -45,12 +48,12 @@ export function Aprender(props: Props) {
   const noFim = passo === total;
 
   function andar() {
-    if (noFim) irPara(0);
+    if (noFim) deslizarAte(0);
     else avancar();
   }
 
   function voltar() {
-    irPara(passo - 1);
+    deslizarAte(passo - 1);
     // No início este botão se apaga, e o foco cairia na página.
     if (passo === 1) principal.current?.focus();
   }
@@ -66,7 +69,7 @@ export function Aprender(props: Props) {
         rotulo={`${tatica.nome}, ${titulo.toLowerCase()}. ${texto}`}
       />
       <Painel style={encolheu ? estilos.painelBaixo : estilos.painel}>
-        <BarrasDePasso total={total} feitos={passo} aoIrPara={irPara} rentes={encolheu} />
+        <BarrasDePasso total={total} feitos={passo} aoIrPara={deslizarAte} rentes={encolheu} />
         <View aria-live="polite" style={estilos.explicacao}>
           <Texto tamanho={14} peso={700} cor={cores.suave}>
             {titulo}
