@@ -1,4 +1,5 @@
-import { render, screen, userEvent } from "@testing-library/react-native";
+import { act, render, screen, userEvent } from "@testing-library/react-native";
+import { TextInput } from "react-native";
 import { router } from "expo-router";
 import { emoldurar, escreverLink, lerLink, VERSAO_DO_LINK } from "@/dominio/link/link";
 import { TATICA } from "../taticaDeTeste";
@@ -12,20 +13,31 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-const pessoa = userEvent.setup();
+const pessoa = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+/** Mais do que dura um toque duplo. */
+const respirar = () => act(() => jest.advanceTimersByTime(500));
 const tocar = (name: string | RegExp) => pessoa.press(screen.getByRole("button", { name }));
 const LINK = `https://site.exemplo${escreverLink(TATICA)}`;
 
-async function colar(mensagem: string) {
+async function abrirFolha() {
   await render(<TelaDeTaticas taticas={[TATICA]} />);
   await tocar("Criar tática");
   await tocar(/^Abrir link recebido/);
+}
+
+async function colar(mensagem: string) {
+  await abrirFolha();
+  await respirar();
   const campo = screen.getByLabelText("Link da tática");
   if (mensagem) await pessoa.paste(campo, mensagem);
   await tocar("Abrir");
 }
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.useFakeTimers();
+  jest.clearAllMocks();
+});
+afterEach(() => jest.useRealTimers());
 
 it.each([
   ["o link", LINK],
@@ -62,4 +74,19 @@ it("mexer no campo tira o erro", async () => {
   await colar("nada");
   await pessoa.type(screen.getByLabelText(/^Link da tática/), "x");
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("abre com o foco no campo, que é onde se cola", async () => {
+  const focar = jest.mocked(TextInput.prototype.focus);
+  await abrirFolha();
+  expect(focar).toHaveBeenCalledTimes(1);
+});
+
+it("o segundo toque de quem abriu a folha não reclama do campo vazio", async () => {
+  await abrirFolha();
+  await tocar("Abrir");
+  expect(screen.queryByRole("alert")).toBeNull();
+  await respirar();
+  await tocar("Abrir");
+  expect(screen.getByRole("alert")).toBeOnTheScreen();
 });

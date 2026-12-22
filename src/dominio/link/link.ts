@@ -53,28 +53,46 @@ export function lerLink(texto: string): LinkLido {
   }
 }
 
-/** Acha o link numa mensagem inteira e devolve o que vem depois de `#`. Nulo se não há link. */
-export function acharLink(mensagem: string): string | null {
-  const achado = LINK_NA_MENSAGEM.exec(mensagem);
-  return achado && (achado[1] ?? "");
-}
-/** Há aplicativo que troca o `#` por `%23`. */
-const LINK_NA_MENSAGEM = new RegExp(`${CAMINHO_DO_LINK}(?![a-z])/?(?:(?:#|%23)([^]*))?`);
-
 /**
- * Separa o código do que a mensagem colou nele, pelo tamanho que ele mesmo diz ter. Tenta ainda juntar
- * as linhas em que um e-mail o quebrou. Nulo quando falta um pedaço.
+ * Acha a tática numa mensagem inteira: com mais de um link, vale o primeiro que abre. Nulo se não há
+ * link nenhum.
  */
+export function lerMensagem(mensagem: string): LinkLido | null {
+  // Um e-mail quebra a linha em qualquer lugar do endereço. Sem espaços o link volta a ser um só, e o
+  // que vier colado depois dele sobra no fim.
+  const juntos = lerLinks(mensagem.replace(/\s/g, ""));
+  const inteiro = juntos.find(abriu) ?? juntos.find(ehFuturo);
+  // Num link cortado, o que colou parece uma alteração: o motivo certo está na mensagem como veio.
+  return inteiro ?? lerLinks(mensagem)[0] ?? juntos[0] ?? null;
+}
+
+const abriu = (link: LinkLido) => "tatica" in link;
+const ehFuturo = (link: LinkLido) => "problema" in link && link.problema === "futuro";
+
+/** Uma conversa tem poucos. O resto é alguém tentando travar o app. */
+const MAXIMO_DE_LINKS = 20;
+
+function lerLinks(texto: string): LinkLido[] {
+  const links: LinkLido[] = [];
+  for (const [, codigo = ""] of texto.matchAll(LINK_NA_MENSAGEM)) {
+    links.push(lerLink(codigo));
+    if (links.length === MAXIMO_DE_LINKS) break;
+  }
+  return links;
+}
+/** Há rede social que acrescenta `?…` antes do `#`, e aplicativo que troca o `#` por `%23`. */
+const LINK_NA_MENSAGEM = new RegExp(
+  `${CAMINHO_DO_LINK}(?![a-z])/?(?:\\?[^#\\s]*?(?=#|%23))?(?:(?:#|%23)([0-9A-Za-z]*))?`,
+  "g",
+);
+
+/** Separa o código do que veio colado nele, pelo tamanho que ele mesmo diz ter. Nulo se falta um pedaço. */
 function recortar(texto: string): string | null {
   const [seguido = ""] = /^[0-9A-Za-z]*/.exec(texto) ?? [];
-  const fim = MOLDURA + numeroDasLetras(seguido.slice(CASAS.versao, CASAS.versao + CASAS.tamanho));
   if (seguido.length < MOLDURA) return null;
-  if (seguido.length >= fim) return seguido.slice(0, fim);
-  const junto = texto.replace(/\s/g, "").slice(0, fim);
-  const inteiro = /^[0-9A-Za-z]*$/.test(junto) && junto.length === fim;
-  return inteiro && junto === emoldurar(numeroDasLetras(junto[0]!), junto.slice(MOLDURA))
-    ? junto
-    : null;
+  const tamanho = seguido.slice(CASAS.versao, CASAS.versao + CASAS.tamanho);
+  const fim = MOLDURA + numeroDasLetras(tamanho);
+  return seguido.length < fim ? null : seguido.slice(0, fim);
 }
 
 /** Prepara os palpites com o vocabulário, igual ao escrever e ao ler. */

@@ -1,3 +1,4 @@
+import type { Desenho, Movimento, Passo, Variante } from "../jogada/jogada";
 import { abrirPasso, curvar, moverPeca, passarBola } from "../jogada/edicao";
 import { alternarGoleiro, FORMACOES } from "../jogada/formacoes";
 import type { Ponto } from "../quadra/medidas";
@@ -9,7 +10,7 @@ import { comprimir } from "./compressao";
 import { criarEscriba } from "./escriba";
 import { LIMITES, percorrerTatica } from "./formato";
 import { emLetras } from "./base62";
-import { acharLink, emoldurar, escreverLink, lerLink, VERSAO_DO_LINK } from "./link";
+import { emoldurar, escreverLink, lerLink, lerMensagem, VERSAO_DO_LINK } from "./link";
 import { COMPLETA, criarAcaso, sortearTatica } from "./taticaDeTeste";
 import { VOCABULARIO } from "./vocabulario";
 
@@ -155,7 +156,7 @@ describe("link estragado", () => {
       const lixo = Array.from({ length: inteiro(400) }, () => um(letras)).join("");
       expect(lerLink(lixo)).toHaveProperty("problema");
       const lido = lerLink(emoldurar(VERSAO_DO_LINK, lixo));
-      if ("tatica" in lido) expect(lerTatica(lido.tatica)).toBe(lido.tatica);
+      if ("tatica" in lido) expect(lerTatica(lido.tatica)).toEqual(lido.tatica);
     }
     for (const estranho of ["", "#", "🧤", "%", "../../x", "<script>", "\0".repeat(50)]) {
       expect(lerLink(estranho)).toEqual({ problema: "incompleto" });
@@ -187,6 +188,7 @@ describe("link feito para enganar", () => {
     ["bola fora do mundo", comPasso({ bola: [50, 50] })],
     ["bloqueio do goleiro", comPasso({ bloqueio: "G" })],
     ["nome em branco", { ...COMPLETA, nome: "  " }],
+    ["nome só de espaço invisível", { ...COMPLETA, nome: "\u200b\u3164\u2800" }],
     ["tipo com espaço sobrando", { ...COMPLETA, tipo: " Rotação" }],
     ["duas variantes com o mesmo id", { ...COMPLETA, variantes: [principal, principal] }],
   ])("recusa %s", (_, tatica) => {
@@ -202,6 +204,13 @@ describe("link feito para enganar", () => {
     const lido = lerLink(codigoDe({ ...COMPLETA, capa }));
     expect(lido).toEqual({
       tatica: { ...COMPLETA, capa: escolherCapa(principal.desenho) },
+    });
+  });
+
+  it("limpa o texto que viraria a tela de quem lê", () => {
+    const suja = { ...COMPLETA, nome: "Gol\u202e\nfalso\u0007" };
+    expect(lerLink(forjar((fio) => void percorrerTatica(fio, suja)))).toEqual({
+      tatica: { ...COMPLETA, nome: "Gol falso" },
     });
   });
 
@@ -232,11 +241,10 @@ describe("link feito para enganar", () => {
 });
 
 describe("achar na mensagem", () => {
-  const link = `https://site.exemplo${escreverLink(COMPLETA)}`;
-  const ler = (mensagem: string) => {
-    const achado = acharLink(mensagem);
-    return achado === null ? null : lerLink(achado);
-  };
+  const SITE = "https://paulo-marcos.github.io/prancheta-futsal";
+  const link = SITE + escreverLink(COMPLETA);
+  const cortado = link.slice(0, -9);
+  const outra = SITE + escreverLink({ ...COMPLETA, nome: "Outra tática" });
 
   it.each([
     ["sozinho", link],
@@ -246,16 +254,84 @@ describe("achar na mensagem", () => {
     ["quebrado em linhas por um e-mail", link.replace(/.{60}/g, "$&\r\n")],
     ["com o # trocado por %23", link.replace("#", "%23")],
     ["com barra antes do #", link.replace("#", "/#")],
+    ["com o que uma rede social acrescenta", link.replace("#", "?fbclid=IwAR0a_b-c%3D&x=1#")],
+    ["com o acréscimo e o %23", link.replace("#", "?fbclid=IwAR0%3D%23")],
+    ["depois de um link cortado", `${cortado}\nesse veio cortado, tenta este: ${link}`],
+    ["antes de outro que também abre", `${link}\n${outra}`],
   ])("abre o link %s", (_, mensagem) => {
-    expect(ler(mensagem)).toEqual({ tatica: COMPLETA });
+    expect(lerMensagem(mensagem)).toEqual({ tatica: COMPLETA });
   });
 
-  it("separa quem não mandou link de quem mandou um cortado", () => {
-    expect(ler("oi, segue a tática")).toBeNull();
-    expect(ler("https://site.exemplo/recebidas#abc")).toBeNull();
-    expect(ler(link.slice(0, link.indexOf("#")))).toEqual({ problema: "incompleto" });
-    expect(ler(`${link.slice(0, -9)}\n\nOlha essa tática que o professor mandou`)).toEqual({
-      problema: "incompleto",
-    });
+  it("abre o link quebrado em qualquer ponto do endereço e do código", () => {
+    for (let ponto = 1; ponto < link.length; ponto++) {
+      const mensagem = `Segue:\n${link.slice(0, ponto)}\r\n${link.slice(ponto)}\nTreina hoje!`;
+      expect([ponto, lerMensagem(mensagem)]).toEqual([ponto, { tatica: COMPLETA }]);
+    }
+  });
+
+  it("separa quem não mandou link de quem mandou um estragado", () => {
+    expect(lerMensagem("oi, segue a tática")).toBeNull();
+    expect(lerMensagem("https://site.exemplo/recebidas#abc")).toBeNull();
+    const incompleto = { problema: "incompleto" };
+    expect(lerMensagem(link.slice(0, link.indexOf("#")))).toEqual(incompleto);
+    expect(lerMensagem(`${cortado}\n\nOlha essa tática que o professor mandou`)).toEqual(
+      incompleto,
+    );
+    const futuro = `${SITE}/recebida#${emoldurar(VERSAO_DO_LINK + 1, "abc")}`;
+    expect(lerMensagem(`${cortado} ${futuro}`)).toEqual({ problema: "futuro" });
+  });
+
+  it("não trava com uma mensagem enorme cheia de links falsos", () => {
+    const antes = Date.now();
+    for (const falso of ["/recebida#", "/recebida?", "/recebida%23 ", "/recebida#1zzz"]) {
+      expect(lerMensagem(falso.repeat(200_000))).toHaveProperty("problema");
+    }
+    expect(Date.now() - antes).toBeLessThan(5000);
+  });
+});
+
+/**
+ * Campo novo na tática derruba a compilação aqui: ou ele vai no link, com versão nova, ou ele se perde
+ * sem ninguém notar em quem recebe. Veja o ADR 0004.
+ */
+describe("todo campo vai no link", () => {
+  const TATICA: Record<Exclude<keyof Tatica, "origem">, true> = {
+    id: true,
+    nome: true,
+    tipo: true,
+    sistema: true,
+    texto: true,
+    capa: true,
+    variantes: true,
+  };
+  const CAPA: Record<keyof Tatica["capa"], true> = { passo: true, canto: true };
+  const VARIANTE: Record<keyof Variante, true> = {
+    id: true,
+    nome: true,
+    quandoUsar: true,
+    desenho: true,
+  };
+  const DESENHO: Record<keyof Desenho, true> = { versao: true, inicio: true, passos: true };
+  const INICIO: Record<keyof Desenho["inicio"], true> = { pecas: true, bola: true };
+  const PASSO: Record<keyof Passo, true> = {
+    texto: true,
+    movimentos: true,
+    bola: true,
+    bloqueio: true,
+  };
+  const MOVIMENTO: Record<keyof Movimento, true> = { ate: true, via: true };
+
+  const { tatica } = lerLink(CODIGO) as { tatica: Tatica };
+  const { desenho } = tatica.variantes[0];
+  it.each<[string, object, object]>([
+    ["tática", TATICA, tatica],
+    ["capa", CAPA, tatica.capa],
+    ["variante", VARIANTE, tatica.variantes[0]],
+    ["desenho", DESENHO, desenho],
+    ["início", INICIO, desenho.inicio],
+    ["passo", PASSO, desenho.passos[0]!],
+    ["movimento", MOVIMENTO, desenho.passos[0]!.movimentos.E!],
+  ])("%s", (_, campos, recebido) => {
+    expect(Object.keys(recebido).sort()).toEqual(Object.keys(campos).sort());
   });
 });

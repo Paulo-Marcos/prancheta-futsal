@@ -1,4 +1,5 @@
 import type { Tatica } from "../tatica/tatica";
+import { cortarTexto } from "../tatica/textos";
 import { idDeOrigem, percorrerTatica } from "./formato";
 
 export type JaTenho = { id: string; igual: boolean };
@@ -24,7 +25,7 @@ export function adotarRecebida(recebida: Tatica, id: string, comoCopia: boolean)
 }
 
 function nomearCopia(nome: string): string {
-  return nome.slice(0, TAMANHO_DO_NOME - COPIA.length).trimEnd() + COPIA;
+  return cortarTexto(nome, TAMANHO_DO_NOME - COPIA.length).trimEnd() + COPIA;
 }
 
 /** São iguais quando o link das duas diria a mesma coisa. */

@@ -54,5 +54,7 @@ describe("guardar", () => {
     const { nome } = adotarRecebida({ ...COMPLETA, nome: "a".repeat(60) }, "c", true);
     expect(nome).toHaveLength(60);
     expect(nome).toMatch(/a \(cópia\)$/);
+    const comLuva = { ...COMPLETA, nome: `${"a".repeat(51)}🧤 da equipe` };
+    expect(adotarRecebida(comLuva, "c", true).nome).toBe(`${"a".repeat(51)} (cópia)`);
   });
 });
