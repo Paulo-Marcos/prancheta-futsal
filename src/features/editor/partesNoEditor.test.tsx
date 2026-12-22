@@ -70,7 +70,7 @@ it("na inteira, a peça e o lugar dela crescem uma vez e meia", async () => {
   });
 });
 
-it("o toque no início dá a bola ao adversário, que no ataque não a recebe", async () => {
+it("fora do ataque, o toque no início dá a bola ao adversário", async () => {
   const naInteira = await abrir("inteira", "3-1");
   await naInteira("area-de-arrasto", [10, 29.6]);
   expect((await gravado()).inicio.bola).toBe("X1");
@@ -97,4 +97,23 @@ it("chama de adversário quem pode ter a bola, e de marcador só no ataque", asy
   await gesto("area-de-arrasto", [10, 34]);
   await apertar(chave("Bloquear"));
   expect(screen.getByText(/^Ligue os adversários no Início/)).toBeOnTheScreen();
+});
+
+it("na inteira, o toque no goleiro adversário é chute: a nossa equipe não passa para ele", async () => {
+  const gesto = await abrir("inteira", "3-1");
+  await tocar("Gravar o primeiro passo");
+  await gesto("area-de-arrasto", [10, 21]);
+  await tocar("Dar a bola");
+  await gesto("area-de-toque", [10, 0.5]);
+  expect((await gravado()).passos[0]!.bola).toEqual([expect.closeTo(10), expect.closeTo(0.5)]);
+});
+
+it("na inteira, o goleiro adversário recebe do companheiro dele", async () => {
+  const gesto = await abrir("inteira", "3-1");
+  await gesto("area-de-arrasto", [10, 29.6]);
+  await tocar("Gravar o primeiro passo");
+  await gesto("area-de-arrasto", [10, 21]);
+  await tocar("Dar a bola");
+  await gesto("area-de-toque", [10, 0.5]);
+  expect((await gravado()).passos[0]!.bola).toBe("GA");
 });

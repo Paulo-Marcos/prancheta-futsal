@@ -15,7 +15,7 @@ import { alcaDaCurva } from "@/dominio/jogada/edicao";
 import {
   ehAdversario,
   parteDe,
-  podeTerABola,
+  podeReceber,
   type Bola,
   type Desenho,
   type Peca,
@@ -73,7 +73,8 @@ export function QuadraDoEditor(props: Props) {
   const pecas = Object.entries(quadro.pecas) as Lugar[];
   const nossas = pecas.filter(([peca]) => !ehAdversario(peca));
   const adversarios = pecas.filter(([peca]) => ehAdversario(peca));
-  const recebem = [...nossas, ...adversarios].filter(([peca]) => podeTerABola(desenho, peca));
+  const ehDestino = (peca: Peca) => podeReceber(desenho, quemPassa, peca);
+  const recebem = [...nossas, ...adversarios].filter(([peca]) => ehDestino(peca));
   const alca = modo === "curvar" && escolhida ? alcaDaCurva(desenho, passo, escolhida) : null;
   const dono = typeof quadro.bola === "string" ? quadro.bola : null;
 
@@ -85,7 +86,7 @@ export function QuadraDoEditor(props: Props) {
 
   function temAnel(peca: Peca): boolean {
     // Pelo teclado quem aponta é a mira.
-    if (modo === "bola") return !peloTeclado && peca !== quemPassa && podeTerABola(desenho, peca);
+    if (modo === "bola") return !peloTeclado && peca !== quemPassa && ehDestino(peca);
     return peca === escolhida;
   }
 

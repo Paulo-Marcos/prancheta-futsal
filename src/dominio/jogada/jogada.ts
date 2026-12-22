@@ -63,6 +63,15 @@ export function podeTerABola(desenho: Desenho, peca: Peca): boolean {
   return parteDe(desenho) !== "ataque" || !ehAdversario(peca);
 }
 
+/**
+ * Quem pode receber de quem está com a bola. Nossa equipe não passa para o goleiro adversário:
+ * o que vai na direção dele é chute, e na quadra inteira ele cobre o gol todo para o dedo.
+ */
+export function podeReceber(desenho: Desenho, quemPassa: Bola | null, peca: Peca): boolean {
+  const eNossa = typeof quemPassa === "string" && !ehAdversario(quemPassa);
+  return podeTerABola(desenho, peca) && !(eNossa && peca === "GA");
+}
+
 export function ehPosicao(peca: string): peca is Posicao {
   return (POSICOES as readonly string[]).includes(peca);
 }
