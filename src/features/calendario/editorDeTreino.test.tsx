@@ -22,6 +22,20 @@ import type { Etapa } from "./etapas";
 jest.mock("expo-router", () =>
   jest.requireActual<typeof import("./calendarioDeTeste")>("./calendarioDeTeste").simularRotas(),
 );
+/** Trocado pelo teste de quem pede menos movimento. */
+const mockMovimento = { reduzido: false };
+jest.mock("react-native-reanimated", () => {
+  const real =
+    jest.requireActual<typeof import("react-native-reanimated")>("react-native-reanimated");
+  const { View: Simples } = jest.requireActual<typeof import("react-native")>("react-native");
+  return {
+    __esModule: true,
+    ...real,
+    // A de verdade tira a transição do estilo antes de o teste poder vê-la.
+    default: { ...real.default, View: Simples },
+    useReducedMotion: () => mockMovimento.reduzido,
+  };
+});
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
@@ -233,6 +247,18 @@ describe("o roteiro", () => {
     expect(botao("Menos 5 minutos")).toBeEnabled();
   });
 
+  it("um item guardado com minutos quebrados também para nos limites", async () => {
+    const [item] = TREINO.roteiro;
+    await screen.unmount();
+    await abrir({
+      treino: { ...TREINO, roteiro: [{ ...item!, minutos: 178 }] },
+      etapaInicial: "roteiro",
+    });
+    await tocar(/^Aquecimento/);
+    await tocar("Mais 5 minutos");
+    expect(screen.getAllByText("180 min").length).toBeGreaterThan(0);
+  });
+
   it("sobe, desce e tira pela folha do item", async () => {
     await tocar(/^Roda, Na ala/);
     await tocar("Subir");
@@ -318,6 +344,19 @@ describe("o roteiro", () => {
       const { props } = botao("Mover Aquecimento");
       expect(StyleSheet.flatten(props.style)).toMatchObject({ touchAction: "none" });
       expect(props.onResponderTerminationRequest()).toBe(false);
+    });
+
+    it.each([
+      ["deslizam", false, 120],
+      ["mudam de lugar sem deslizar com movimento reduzido", true, 0],
+    ])("as outras linhas %s", async (_, reduzido, transitionDuration) => {
+      mockMovimento.reduzido = reduzido;
+      const alca = botao("Mover Aquecimento");
+      await fireEvent(alca, "responderGrant", dedo(100));
+      await fireEvent(alca, "responderMove", dedo(180));
+      mockMovimento.reduzido = false;
+      const { style } = screen.getByTestId("linha-item-2").props;
+      expect(StyleSheet.flatten(style)).toMatchObject({ transitionDuration });
     });
 
     it("longe demais para na ponta, e um segundo dedo não puxa a linha", async () => {
@@ -432,6 +471,17 @@ describe("sair", () => {
       expect(screen.getByText("1 variante marcada ainda não entrou no roteiro.")).toBeOnTheScreen();
       await tocar("Continuar escolhendo");
       expect(screen.getByRole("checkbox", { name: /^Na ala/ })).toBeChecked();
+    });
+
+    it("quem chegou por um link também é segurado: não há etapa a fechar, mas há o que perder", async () => {
+      rotas.temTelaAtras = false;
+      await screen.rerender(<View />);
+      await abrir({ treino: TREINO, etapaInicial: "roteiro" });
+      await tocar("Colocar tática");
+      expect(saida.segura).toBe(false);
+      await escolher("checkbox", /^Na ala/);
+      expect(saida.segura).toBe(true);
+      rotas.temTelaAtras = true;
     });
 
     it("dali mesmo as coloca", async () => {
