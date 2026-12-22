@@ -90,8 +90,8 @@ export function useEdicao(tatica: Tatica) {
     criarVariante(pedido: Pick<NovaVariante, "nome" | "quandoUsar">) {
       const { livre } = largar();
       setHistorico(
-        mudar(livre, ({ tatica: atual }) => {
-          const nova = criarVariante(atual, { ...pedido, de: variante.id, passo });
+        mudar(livre, ({ tatica: atual, passo: ate }) => {
+          const nova = criarVariante(atual, { ...pedido, de: variante.id, passo: ate });
           const desenhoNovo = nova.tatica.variantes.at(-1)!.desenho;
           return { tatica: nova.tatica, varianteId: nova.id, passo: desenhoNovo.passos.length };
         }),

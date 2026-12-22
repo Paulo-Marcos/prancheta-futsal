@@ -227,6 +227,17 @@ describe("curvar e bloquear", () => {
     expect((await gravado()).passos[0]!.movimentos.E).toEqual({ ate: [4, 10], via: [9, 12] });
   });
 
+  it("arrastar outra peça encerra a curva", async () => {
+    await abrirEditor();
+    await tocar("Passo 1");
+    await arrastar([16, 14], [14, 8]);
+    await tocarNaPeca([4, 10]);
+    await apertar(chave("Curvar"));
+    await arrastar([14, 8], [13, 9]);
+    expect(chave("Curvar")).not.toBeChecked();
+    expect(screen.queryByTestId("peca-alca", { includeHiddenElements: true })).toBeNull();
+  });
+
   it("explica que só se curva quem corre", async () => {
     await abrirEditor();
     await tocar("Passo 1");
@@ -390,6 +401,39 @@ it("a variante nasce do passo aberto, e o topo troca entre elas", async () => {
   expect(principal).toEqual(TATICA.variantes[0]);
   expect(fundo).toMatchObject({ nome: "Fundo", quandoUsar: "Quando a ala fecha." });
   expect(fundo!.desenho.passos.map(({ movimentos }) => movimentos.E!.ate)).toEqual([[8, 8]]);
+});
+
+describe("com um passo antigo esvaziado", () => {
+  beforeEach(async () => {
+    await abrirEditor();
+    await tocar("Passo 2");
+    await tocar("Próximo passo");
+    await arrastar([10, 17], [12, 15]);
+    await tocar("Passo 1");
+    await arrastar([4, 10], [4, 14]);
+    await escrever("O que acontece neste passo", "");
+  });
+
+  it("ir a um passo seguinte abre o que a pessoa tocou, com o número novo", async () => {
+    await tocar("Passo 2");
+    expect(botao("Passo 1, aberto")).toBeOnTheScreen();
+    expect(campo("O que acontece neste passo")).toHaveDisplayValue("E passa.");
+    expect(botao("Passo 2")).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Passo 3" })).toBeNull();
+  });
+
+  it("a variante copia só até onde a folha promete", async () => {
+    await tocar("Mais opções do passo");
+    await tocar(/^Criar variante daqui/);
+    expect(screen.getByText("Começa da mesma posição inicial.")).toBeOnTheScreen();
+    await escrever(/^Nome/, "Fundo");
+    await escrever(/^Quando usar/, "Quando a ala fecha.");
+    await tocar("Criar variante");
+    expect(botao("Posição inicial, aberto")).toBeOnTheScreen();
+    const [principal, fundo] = (await concluir()).variantes;
+    expect(principal.desenho.passos.map(({ texto }) => texto)).toEqual(["E passa.", ""]);
+    expect(fundo!.desenho.passos).toEqual([]);
+  });
 });
 
 describe("sair", () => {
@@ -568,6 +612,39 @@ describe.each([
     expect(aoSalvar).not.toHaveBeenCalled();
     expect(saida.repetir).not.toHaveBeenCalled();
     expect(saida.segura).toBe(true);
+  });
+});
+
+describe("cada gesto é um Desfazer", () => {
+  const passo = "O que acontece neste passo";
+  beforeEach(async () => {
+    await abrirEditor();
+    await tocar("Passo 1");
+  });
+
+  it("escrever depois de desfazer, ou depois de ir a outro passo", async () => {
+    await escrever(passo, "Um");
+    await escrever(passo, "Um dois");
+    await tocar("Passo 2");
+    await tocar("Passo 1");
+    await escrever(passo, "Três");
+    await tocar("Desfazer");
+    expect(campo(passo)).toHaveDisplayValue("Um dois");
+    await escrever(passo, "Quatro");
+    await tocar("Desfazer");
+    expect(campo(passo)).toHaveDisplayValue("Um dois");
+    await tocar("Desfazer");
+    expect(campo(passo)).toHaveDisplayValue("E conduz.");
+  });
+
+  it("andar com as setas antes e depois de escolher a peça", async () => {
+    await teclar(botao(/^Ala direita/), "ArrowUp", "ArrowUp");
+    await teclar(botao(/^Ala direita/), "Enter", "ArrowUp");
+    conferirLugar("D", [16, 12.5]);
+    await tocar("Desfazer");
+    conferirLugar("D", [16, 13]);
+    await tocar("Desfazer");
+    conferirLugar("D", [16, 14]);
   });
 });
 
