@@ -9,14 +9,27 @@ As capturas abaixo são a referência de quem implementa. Mudou o canvas, atuali
 | Na quadra              | Quer dizer                                                  |
 | ---------------------- | ----------------------------------------------------------- |
 | Amarelo `#FFC928`      | Você: sua peça, sua corrida, seu toque. Nada mais é amarelo |
-| Azul-marinho `#0A1D42` | A sua equipe                                                |
+| Azul-marinho `#0A1D42` | A sua equipe; o goleiro é quadrado, com a letra G           |
 | Branco cheio           | A bola. Linhas brancas são movimento                        |
 | Coral `#F0603F`, com X | Adversário: menor, sem letra; o goleiro é quadrado          |
 
 Forma também distingue, para não depender só de cor: corrida contínua, condução ondulada, passe
 tracejado, chute mais grosso, bloqueio em barra. Bola solta até 2 m do gol, à frente ou dos lados, é chute
 ("Você finaliza"); em outro lugar é passe no espaço ("Você toca no espaço"). A regra é uma só, em
-`src/dominio/jogada/bolaSolta.ts`, para o texto e para a seta.
+`src/dominio/jogada/bolaSolta.ts`, para o texto e para a seta. O passe do adversário é tracejado em coral
+claro: a bola só pode ser dele na defesa e na quadra inteira.
+
+## Partes da quadra
+
+Cada tática é desenhada numa parte só, escolhida ao criar: Ataque, Defesa ou Inteira. O nosso gol fica sempre
+embaixo. O recorte e a escala de cada uma moram em `RECORTES`, em `src/dominio/quadra/medidas.ts`.
+
+- **Na inteira, peças, setas e marcas ficam 1,5 vez maiores** em relação ao campo, para a letra continuar
+  legível. As distâncias seguem em metros: "Certo, a 1,2 m" quer dizer o mesmo nas três partes.
+- O toque vale num raio de 22 px em volta da peça, seja qual for o tamanho dela na tela.
+- As partidas mudam com a parte: na defesa a bola começa com o adversário; na inteira o nosso goleiro entra.
+- Quem não tem a bola "aperta" quando chega mais perto de quem tem; as outras ações estão em
+  `src/dominio/jogada/acaoDaPosicao.ts`.
 
 ## Cores da interface
 
@@ -78,7 +91,7 @@ se redesenham quando ela é solta.
 
 | Tela               | Endereço                            | Desenho                                                                      |
 | ------------------ | ----------------------------------- | ---------------------------------------------------------------------------- |
-| Criar tática       | `/criar`                            | EditorNova, EditorEscolherTipo, EditorTipo                                   |
+| Criar tática       | `/criar`, em duas etapas            | QuadraEscolher, EditorNova, EditorEscolherTipo, EditorTipo                   |
 | Copiar tática      | `/criar/copiar`                     | EditorCopiar                                                                 |
 | Quadra de uma nova | `/criar/quadra`                     | EditorInicio, EditorSemPeca, Editor, EditorBola, EditorTeclado, EditorPasso  |
 | Editar e detalhes  | `/tatica/<id>/editar`, `…/detalhes` | EditorVariante, EditorVariantes, EditorSair, EditorNaoSalvou, EditorDetalhes |
@@ -131,7 +144,10 @@ O que já virou código, capturado da versão web, ao lado do desenho.
 ![Telas em 360 × 560](design/app/telas-pequenas.webp)
 ![Sem passos, avisos e Detalhes](design/app/estados.webp)
 ![Tática não encontrada: desenho e app](design/app/comparacao-avisos.webp)
-![Criar e escolher o tipo: desenho e app](design/app/comparacao-editor-criar.webp)
+![Quadra inteira: desenho e app](design/app/comparacao-quadra-inteira.webp)
+![Defesa e escolha da parte: desenho e app](design/app/comparacao-quadra-defesa.webp)
+![Partes da quadra em telas ainda sem desenho próprio](design/app/partes-sem-desenho.webp)
+![Escolher o tipo; a tela de criar é a de antes das partes: desenho e app](design/app/comparacao-editor-criar.webp)
 ![Novo tipo e copiar: desenho e app](design/app/comparacao-editor-tipo-e-copia.webp)
 ![Editor na quadra: desenho e app](design/app/comparacao-editor-quadra.webp)
 ![Folhas do editor: desenho e app](design/app/comparacao-editor-folhas.webp)
