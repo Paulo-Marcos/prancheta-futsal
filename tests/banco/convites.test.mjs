@@ -4,10 +4,10 @@ import { exigirErro, exigirRecusa, prepararBanco } from "./apoio/banco.mjs";
 
 const { testar, testarPorAtor } = prepararBanco();
 
-async function convidar(c, quem, papel = "atleta", { validade = "7 days", usos = 10 } = {}) {
+async function convidar(c, quem, papel = "atleta", validade = "7 days") {
   const { linhas } = await quem.pedir(
-    "select prancheta.criar_convite($1, $2, now() + $3::interval, $4) as token",
-    [c.azul.id, papel, validade, usos],
+    "select prancheta.criar_convite($1, $2, now() + $3::interval) as token",
+    [c.azul.id, papel, validade],
   );
   return linhas[0].token;
 }
@@ -23,11 +23,28 @@ const papelDe = async (c, pessoa) =>
     ])
   )[0]?.papel;
 
-const usosDoConvite = async (c) => (await c.admin("select usos from prancheta.convite"))[0].usos;
+const contar = async (c) =>
+  (
+    await c.admin("select count(*)::int as n from prancheta.membro where equipe_id = $1", [
+      c.azul.id,
+    ])
+  )[0].n;
+
+/** Põe gente na equipe até ela ter esse total. */
+async function encher(c, total) {
+  await c.admin(
+    `with novas as (
+       insert into auth.users (email)
+       select 'cheia' || i || '@exemplo.test' from generate_series(1, $2::int) i returning id
+     )
+     insert into prancheta.membro (equipe_id, pessoa_id, papel) select $1, id, 'atleta' from novas`,
+    [c.azul.id, total - (await contar(c))],
+  );
+}
 
 // --- quem convida ----------------------------------------------------------
 
-const CRIAR = "select prancheta.criar_convite($1, $2, now() + interval '1 day', 5)";
+const CRIAR = "select prancheta.criar_convite($1, $2, now() + interval '1 day')";
 
 testarPorAtor("convidar atleta", ["dono", "editor"], (c) => [CRIAR, [c.azul.id, "atleta"]]);
 testarPorAtor("convidar editor", ["dono"], (c) => [CRIAR, [c.azul.id, "editor"]]);
@@ -35,7 +52,7 @@ testarPorAtor("convidar dono", [], (c) => [CRIAR, [c.azul.id, "dono"]]);
 
 testarPorAtor("ver os convites", ["dono", "editor"], async (c) => {
   await convidar(c, c.dono);
-  return ["select id, papel, usos from prancheta.convite where equipe_id = $1", [c.azul.id]];
+  return ["select id, papel, criado_por from prancheta.convite where equipe_id = $1", [c.azul.id]];
 });
 
 const REVOGAR = "update prancheta.convite set revogado_em = now() where equipe_id = $1";
@@ -53,11 +70,10 @@ testarPorAtor("revogar convite de editor", ["dono"], async (c) => {
 testar("convite não se cria nem se afrouxa por fora da função", async (c) => {
   await convidar(c, c.dono);
   for (const sql of [
-    `insert into prancheta.convite (equipe_id, token_hash, papel, expira_em, maximo_de_usos)
-       values ($1, '\\x00', 'editor', now() + interval '1 day', 5)`,
+    `insert into prancheta.convite (equipe_id, token_hash, papel, expira_em)
+       values ($1, '\\x00', 'editor', now() + interval '1 day')`,
     "update prancheta.convite set papel = 'editor' where equipe_id = $1",
-    "update prancheta.convite set usos = 0 where equipe_id = $1",
-    "update prancheta.convite set maximo_de_usos = 999 where equipe_id = $1",
+    "update prancheta.convite set criado_por = null where equipe_id = $1",
     "update prancheta.convite set expira_em = 'infinity' where equipe_id = $1",
     "delete from prancheta.convite where equipe_id = $1",
   ]) {
@@ -65,14 +81,13 @@ testar("convite não se cria nem se afrouxa por fora da função", async (c) => 
   }
 });
 
-testar("convite nasce com validade futura e pelo menos um uso", async (c) => {
-  await exigirErro(convidar(c, c.dono, "atleta", { validade: "-1 minute" }), "convite_vencido");
-  await exigirErro(convidar(c, c.dono, "atleta", { usos: 0 }), "maximo_de_usos");
+testar("convite nasce com validade futura", async (c) => {
+  await exigirErro(convidar(c, c.dono, "atleta", "-1 minute"), "convite_vencido");
 });
 
-testar("convite vale no máximo 30 dias e 50 usos", async (c) => {
-  await convidar(c, c.dono, "atleta", { validade: "30 days", usos: 50 });
-  for (const demais of [{ validade: "30 days 1 minute" }, { validade: "infinity" }, { usos: 51 }]) {
+testar("convite vale no máximo 30 dias", async (c) => {
+  await convidar(c, c.dono, "atleta", "30 days");
+  for (const demais of ["30 days 1 minute", "infinity"]) {
     await exigirErro(convidar(c, c.dono, "atleta", demais), "convite_acima_do_limite");
   }
 });
@@ -94,6 +109,41 @@ testar("o banco guarda só o resumo do token, e nem o dono o lê", async (c) => 
 
 testar("cada convite tem o seu token", async (c) => {
   assert.notEqual(await convidar(c, c.dono), await convidar(c, c.dono));
+});
+
+// --- ver antes de entrar ---------------------------------------------------
+
+const ver = (quem, token) => quem.pedir("select * from prancheta.ver_convite($1)", [token]);
+
+testar("quem abre o link vê quem chamou e a equipe, e nada mais, sem entrar no app", async (c) => {
+  const token = await convidar(c, c.editor);
+  for (const quem of [c.anonimo, c.estranho, c.atleta]) {
+    const { linhas } = await ver(quem, token);
+    assert.deepEqual(linhas, [{ convidou: "Editor Azul", equipe: "Azul" }]);
+  }
+  assert.equal(await papelDe(c, c.estranho), undefined, "ver não é aceitar");
+});
+
+testar("link que não entra também não mostra nomes", async (c) => {
+  const token = await convidar(c, c.dono);
+  for (const palpite of ["", token.slice(1), token.toUpperCase(), null]) {
+    await exigirErro(ver(c.anonimo, palpite), "convite_invalido");
+  }
+  const vencido = await convidar(c, c.dono);
+  await c.admin(
+    `update prancheta.convite set expira_em = now() - interval '1 second'
+     where token_hash = sha256(convert_to($1, 'UTF8'))`,
+    [vencido],
+  );
+  await exigirErro(ver(c.anonimo, vencido), "convite_vencido");
+  await c.dono.pedir(REVOGAR, [c.azul.id]);
+  await exigirErro(ver(c.anonimo, token), "convite_revogado");
+});
+
+testar("o convite de quem excluiu a conta continua, sem o nome", async (c) => {
+  const token = await convidar(c, c.editor);
+  await c.editor.pedir("select prancheta.excluir_conta()");
+  assert.deepEqual((await ver(c.anonimo, token)).linhas, [{ convidou: null, equipe: "Azul" }]);
 });
 
 // --- aceitar ---------------------------------------------------------------
@@ -140,23 +190,37 @@ testar("convite revogado não entra, e a revogação não se desfaz", async (c) 
   await exigirErro(aceitar(c.estranho, token), "convite_revogado");
 });
 
-testar("convite esgotado não entra", async (c) => {
-  const token = await convidar(c, c.dono, "atleta", { usos: 2 });
-  await aceitar(await cadastrar(c, "Primeira"), token);
-  await aceitar(await cadastrar(c, "Segunda"), token);
-  await exigirErro(aceitar(c.estranho, token), "convite_esgotado");
+testar("o mesmo link serve enquanto há vaga, até 50 pessoas com o dono", async (c) => {
+  const token = await convidar(c, c.dono);
+  await encher(c, 48);
+  await aceitar(await cadastrar(c, "Penúltima"), token);
+  await aceitar(await cadastrar(c, "Última"), token);
+  await exigirErro(aceitar(c.estranho, token), "equipe_cheia");
+  await exigirErro(aceitar(c.estranho, await convidar(c, c.dono, "editor")), "equipe_cheia");
   assert.equal(await papelDe(c, c.estranho), undefined);
-  assert.equal(await usosDoConvite(c), 2);
+  assert.equal(await contar(c), 50);
 });
 
-testar("quem já é membro reabre o link sem gastar uso nem mudar de papel", async (c) => {
-  const token = await convidar(c, c.dono, "editor", { usos: 1 });
+testar("quem sai abre vaga, e o limite é de cada equipe", async (c) => {
+  const token = await convidar(c, c.dono);
+  await encher(c, 50);
+  await sair(c, c.colega);
+  await aceitar(c.estranho, token);
+  await exigirErro(aceitar(c.colega, token), "equipe_cheia");
+
+  const { linhas } = await c.verde.dono.pedir(`${CRIAR} as token`, [c.verde.id, "atleta"]);
+  await aceitar(c.colega, linhas[0].token);
+});
+
+testar("quem já é membro reabre o link sem mudar de papel, com a equipe cheia", async (c) => {
+  const token = await convidar(c, c.dono, "editor");
+  await encher(c, 50);
   for (const membro of [c.dono, c.atleta]) {
     assert.equal((await aceitar(membro, token)).linhas[0].equipe, c.azul.id);
   }
   assert.equal(await papelDe(c, c.dono), "dono");
   assert.equal(await papelDe(c, c.atleta), "atleta", "link de editor não promove quem já é atleta");
-  assert.equal(await usosDoConvite(c), 0);
+  assert.equal(await contar(c), 50);
 });
 
 // --- perder o papel e tentar voltar pelo link ------------------------------
@@ -222,7 +286,7 @@ testar("remover alguém revoga todos os links da equipe, e nenhum da outra", asy
   await convidar(c, c.dono, "editor");
   const token = await convidar(c, c.dono, "atleta");
   await c.verde.dono.pedir(
-    "select prancheta.criar_convite($1, 'atleta', now() + interval '1 day', 5)",
+    "select prancheta.criar_convite($1, 'atleta', now() + interval '1 day')",
     [c.verde.id],
   );
   await remover(c, c.dono, c.atleta);

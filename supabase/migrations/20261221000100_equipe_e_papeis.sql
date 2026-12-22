@@ -3,13 +3,15 @@
 -- Convenções de todas as migrações deste schema:
 --   * RLS ligada em toda tabela, e concessão só do que o app usa, coluna a coluna.
 --     O que não foi concedido é negado antes de qualquer política.
---   * Quem não entrou (anon) não alcança nada aqui: a equipe de exemplo mora no app.
+--   * Quem não entrou (anon) só alcança uma função, ver_convite, e nenhuma tabela: a
+--     equipe de exemplo mora no app.
 --   * Função "security definer" tem search_path vazio e confere a permissão sozinha.
 --   * Erro que a tela precisa explicar tem código estável na mensagem
 --     (ex.: transfira_a_posse); a lista está em supabase/README.md.
 
 create schema prancheta;
-grant usage on schema prancheta to authenticated;
+-- Enxergar o schema não dá acesso a nada dentro dele; sem isto, ver_convite não responde.
+grant usage on schema prancheta to authenticated, anon;
 
 -- Do maior para o menor poder: a migração de convites compara nesta ordem.
 create type prancheta.papel as enum ('dono', 'editor', 'atleta');

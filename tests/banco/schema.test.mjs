@@ -18,11 +18,7 @@ testar("toda tabela tem RLS ligada e pelo menos uma política", async (c) => {
   );
 });
 
-testar("quem não entrou não tem nada, nem o uso do schema", async (c) => {
-  const [{ schema }] = await c.admin(
-    "select has_schema_privilege('anon', 'prancheta', 'usage') as schema",
-  );
-  assert.equal(schema, false);
+testar("quem não entrou só pode ver o convite que recebeu", async (c) => {
   const concedidas = await c.admin(
     `select relname from pg_class where relnamespace = 'prancheta'::regnamespace
        and relkind in ('r', 'v', 'm')
@@ -31,7 +27,11 @@ testar("quem não entrou não tem nada, nem o uso do schema", async (c) => {
      select proname from pg_proc where pronamespace = 'prancheta'::regnamespace
        and has_function_privilege('anon', oid, 'execute')`,
   );
-  assert.deepEqual(concedidas, []);
+  assert.deepEqual(concedidas, [{ relname: "ver_convite" }]);
+  const [{ criar }] = await c.admin(
+    "select has_schema_privilege('anon', 'prancheta', 'create') as criar",
+  );
+  assert.equal(criar, false);
 });
 
 testar("função interna não se chama pela API", async (c) => {
@@ -41,7 +41,13 @@ testar("função interna não se chama pela API", async (c) => {
   );
   assert.deepEqual(
     internas.map((f) => f.proname),
-    ["criar_perfil", "exigir_dono", "resumir_token", "revogar_convites"],
+    [
+      "criar_perfil",
+      "exigir_convite_aberto",
+      "exigir_dono",
+      "resumir_token",
+      "revogar_convites",
+    ],
   );
 });
 

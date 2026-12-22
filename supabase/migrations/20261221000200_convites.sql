@@ -1,4 +1,4 @@
--- Convite por link: papel, validade, limite de usos e revogação.
+-- Convite por link: papel, validade e revogação. O limite é de pessoas na equipe, não de usos.
 
 create table prancheta.convite (
   id uuid primary key default gen_random_uuid(),
@@ -8,9 +8,10 @@ create table prancheta.convite (
   token_hash bytea not null unique,
   papel prancheta.papel not null check (papel <> 'dono'),
   expira_em timestamptz not null,
-  maximo_de_usos integer not null check (maximo_de_usos > 0),
-  usos integer not null default 0 check (usos between 0 and maximo_de_usos),
-  revogado_em timestamptz
+  revogado_em timestamptz,
+  -- O nome dela aparece para quem abre o link. Some com a conta, e o convite continua.
+  criado_por uuid default prancheta.pessoa_atual()
+    references prancheta.perfil (id) on delete set null
 );
 create index convite_por_equipe on prancheta.convite (equipe_id);
 
@@ -31,14 +32,13 @@ $$;
 
 -- Devolve o token uma única vez; depois disso ninguém o recupera, só cria outro.
 create function prancheta.criar_convite(
-  p_equipe uuid, p_papel prancheta.papel, p_expira_em timestamptz, p_maximo_de_usos integer
+  p_equipe uuid, p_papel prancheta.papel, p_expira_em timestamptz
 ) returns text
 language plpgsql security definer set search_path = ''
 as $$
 declare
-  -- Teto do convite: único lugar a mudar. Só esta função cria convite.
+  -- Único lugar a mudar: só esta função cria convite.
   c_validade_maxima constant interval := '30 days';
-  c_usos_maximos constant integer := 50;
   -- Dois UUIDs v4: 244 bits do gerador seguro do Postgres, sem depender de extensão.
   v_token text := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
 begin
@@ -54,54 +54,84 @@ begin
   if p_expira_em <= now() then
     raise exception 'convite_vencido' using errcode = 'P0001';
   end if;
-  if p_expira_em > now() + c_validade_maxima or p_maximo_de_usos > c_usos_maximos then
+  if p_expira_em > now() + c_validade_maxima then
     raise exception 'convite_acima_do_limite' using errcode = 'P0001';
   end if;
 
-  insert into prancheta.convite (equipe_id, token_hash, papel, expira_em, maximo_de_usos)
-  values (p_equipe, prancheta.resumir_token(v_token), p_papel, p_expira_em, p_maximo_de_usos);
+  insert into prancheta.convite (equipe_id, token_hash, papel, expira_em)
+  values (p_equipe, prancheta.resumir_token(v_token), p_papel, p_expira_em);
   return v_token;
 end
 $$;
 
--- Entra na equipe e devolve qual é. O motivo da recusa só aparece para quem tem o
--- token; sem ele a resposta é sempre convite_invalido.
-create function prancheta.aceitar_convite(p_token text) returns uuid
-language plpgsql security definer set search_path = ''
+-- O motivo da recusa só aparece para quem tem o token; sem ele é sempre convite_invalido.
+create function prancheta.exigir_convite_aberto(p_convite prancheta.convite) returns void
+language plpgsql stable set search_path = ''
+as $$
+begin
+  if p_convite.id is null then
+    raise exception 'convite_invalido' using errcode = 'P0001';
+  elsif p_convite.revogado_em is not null then
+    raise exception 'convite_revogado' using errcode = 'P0001';
+  elsif p_convite.expira_em <= now() then
+    raise exception 'convite_vencido' using errcode = 'P0001';
+  end if;
+end
+$$;
+
+-- Para a tela de antes do login: quem chamou e para qual equipe, e nada mais. É a única
+-- função aberta a quem não entrou. "convidou" é nulo se a pessoa excluiu a conta.
+create function prancheta.ver_convite(p_token text) returns table (convidou text, equipe text)
+language plpgsql stable security definer set search_path = ''
 as $$
 declare
   v_convite prancheta.convite;
 begin
-  -- "for update" põe em fila quem aceita ao mesmo tempo: cada um confere o limite já
-  -- com o uso anterior contado, e uma revogação em curso é esperada.
   select * into v_convite from prancheta.convite
-  where token_hash = prancheta.resumir_token(p_token)
-  for update;
-  if not found then
-    raise exception 'convite_invalido' using errcode = 'P0001';
-  end if;
+  where token_hash = prancheta.resumir_token(p_token);
+  perform prancheta.exigir_convite_aberto(v_convite);
 
-  -- Abrir o link de novo leva à equipe, sem gastar uso nem mudar o papel.
+  return query
+  select p.nome, e.nome
+  from prancheta.equipe e left join prancheta.perfil p on p.id = v_convite.criado_por
+  where e.id = v_convite.equipe_id;
+end
+$$;
+
+-- Entra na equipe e devolve qual é.
+create function prancheta.aceitar_convite(p_token text) returns uuid
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  -- Contando o dono. Único lugar a mudar: só esta função põe gente em equipe que já existe.
+  c_pessoas_maximas constant integer := 50;
+  v_convite prancheta.convite;
+begin
+  select * into v_convite from prancheta.convite
+  where token_hash = prancheta.resumir_token(p_token);
+
+  -- A linha da equipe é a fila de quem entra, mesmo por links diferentes: cada um conta as
+  -- vagas já com o anterior dentro.
+  perform from prancheta.equipe where id = v_convite.equipe_id for no key update;
+
+  -- Abrir o link de novo leva à equipe, sem mudar o papel, ainda que ele tenha vencido.
   if prancheta.meu_papel(v_convite.equipe_id) is not null then
     return v_convite.equipe_id;
   end if;
 
-  if v_convite.revogado_em is not null then
-    raise exception 'convite_revogado' using errcode = 'P0001';
-  elsif v_convite.expira_em <= now() then
-    raise exception 'convite_vencido' using errcode = 'P0001';
-  elsif v_convite.usos >= v_convite.maximo_de_usos then
-    raise exception 'convite_esgotado' using errcode = 'P0001';
+  -- Lê de novo, agora que chegou a vez, e espera uma revogação em curso. Tem de ser depois
+  -- de olhar o papel: quem acaba de ser removido já encontra o link revogado.
+  select * into v_convite from prancheta.convite where id = v_convite.id for share;
+  perform prancheta.exigir_convite_aberto(v_convite);
+
+  if (select count(*) from prancheta.membro m where m.equipe_id = v_convite.equipe_id)
+     >= c_pessoas_maximas
+  then
+    raise exception 'equipe_cheia' using errcode = 'P0001';
   end if;
 
-  -- O conflito só acontece se a mesma pessoa aceitar dois convites da equipe ao mesmo
-  -- tempo: entra uma vez, e o segundo convite não gasta uso.
   insert into prancheta.membro (equipe_id, pessoa_id, papel)
-  values (v_convite.equipe_id, prancheta.pessoa_atual(), v_convite.papel)
-  on conflict (equipe_id, pessoa_id) do nothing;
-  if found then
-    update prancheta.convite set usos = usos + 1 where id = v_convite.id;
-  end if;
+  values (v_convite.equipe_id, prancheta.pessoa_atual(), v_convite.papel);
   return v_convite.equipe_id;
 end
 $$;
@@ -148,19 +178,22 @@ with check (prancheta.pode_convidar(equipe_id, papel) and revogado_em is not nul
 
 -- Sem token_hash: nem o dono lê o resumo.
 grant
-  select (id, equipe_id, papel, expira_em, maximo_de_usos, usos, revogado_em),
+  select (id, equipe_id, papel, expira_em, revogado_em, criado_por),
   update (revogado_em)
 on prancheta.convite to authenticated;
 
 revoke execute on function
   prancheta.resumir_token(text),
   prancheta.revogar_convites(),
+  prancheta.exigir_convite_aberto(prancheta.convite),
   prancheta.pode_convidar(uuid, prancheta.papel),
-  prancheta.criar_convite(uuid, prancheta.papel, timestamptz, integer),
+  prancheta.criar_convite(uuid, prancheta.papel, timestamptz),
+  prancheta.ver_convite(text),
   prancheta.aceitar_convite(text)
 from public;
 grant execute on function
   prancheta.pode_convidar(uuid, prancheta.papel),
-  prancheta.criar_convite(uuid, prancheta.papel, timestamptz, integer),
+  prancheta.criar_convite(uuid, prancheta.papel, timestamptz),
   prancheta.aceitar_convite(text)
 to authenticated;
+grant execute on function prancheta.ver_convite(text) to authenticated, anon;

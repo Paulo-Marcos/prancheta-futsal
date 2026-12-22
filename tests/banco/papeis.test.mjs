@@ -9,7 +9,7 @@ const { testar } = prepararBanco();
 
 const ESTUDAR =
   "insert into prancheta.estudo (tatica_id, equipe_id, pessoa_id) values ($1, $2, $3)";
-const CONVIDAR = "select prancheta.criar_convite($1, $2, now() + interval '1 day', 5)";
+const CONVIDAR = "select prancheta.criar_convite($1, $2, now() + interval '1 day')";
 
 const PEDIDO_DE = {
   verEquipe: (c) => ["select * from prancheta.equipe where id = $1", [c.azul.id]],
