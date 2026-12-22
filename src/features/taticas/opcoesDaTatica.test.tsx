@@ -8,7 +8,8 @@ import { TelaDeTaticas } from "./TelaDeTaticas";
 jest.mock("expo-router", () => ({
   Link: ({ href, children }: { href: string; children: React.ReactElement }) =>
     jest.requireActual<typeof import("react")>("react").cloneElement(children, { href } as object),
-  router: { push: jest.fn(), canGoBack: () => true },
+  router: { push: jest.fn() },
+  useCanGoBack: () => true,
   usePreventRemove: jest.fn(),
 }));
 jest.mock("react-native-safe-area-context", () => ({

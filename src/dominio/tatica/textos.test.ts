@@ -37,6 +37,14 @@ describe("limpar", () => {
     expect(limparTatica(comum)).toEqual(comum);
   });
 
+  it("a quebra sai do campo de uma linha, mesmo sem mais nada a tirar", () => {
+    const limpa = limparTextos(escreverEmTudo("Gira\ne sai"));
+    expect([limpa.nome, limpa.tipo, limpa.sistema]).toEqual(Array(3).fill("Gira e sai"));
+    const [{ nome, quandoUsar, desenho }] = limpa.variantes;
+    expect([nome, desenho.passos[0]!.texto]).toEqual(["Gira e sai", "Gira e sai"]);
+    expect([limpa.texto, quandoUsar]).toEqual(["Gira\ne sai", "Gira\ne sai"]);
+  });
+
   it.each([
     ["no começo", "\u200e Saída nossa"],
     ["no meio", "Saída \u2066 nossa"],

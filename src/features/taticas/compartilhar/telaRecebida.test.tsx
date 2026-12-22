@@ -7,7 +7,8 @@ import { TelaRecebida } from "./TelaRecebida";
 
 jest.mock("expo-router", () => ({
   Link: ({ children }: { children: unknown }) => children,
-  router: { push: jest.fn(), replace: jest.fn(), canGoBack: () => true },
+  router: { push: jest.fn(), replace: jest.fn() },
+  useCanGoBack: () => true,
   usePreventRemove: jest.fn(),
 }));
 jest.mock("react-native-safe-area-context", () => ({
