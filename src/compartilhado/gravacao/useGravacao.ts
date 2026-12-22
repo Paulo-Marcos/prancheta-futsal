@@ -1,9 +1,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { faltaEspaco } from "@/infraestrutura/aparelho/memoria";
+import { RegistroIlegivel } from "@/infraestrutura/aparelho/registros";
 import { useSaidaProtegida } from "./useSaidaProtegida";
 
 /** "falta" é quando a própria tela segurou, porque há algo a completar antes. */
 export type Resultado = "guardou" | "recusou" | "falta";
+
+type Falha = "sem espaço" | "ilegível" | "sem saber";
 
 type Pedido = {
   /** O que está na tela agora. Se mudar enquanto grava, grava de novo antes de sair. */
@@ -19,7 +22,7 @@ type Pedido = {
 /** Salvar, sair e falhar: o que é igual em toda tela que edita algo guardado. */
 export function useGravacao({ valor, mudou, gravar, aoConcluir, recuar }: Pedido) {
   const saida = useSaidaProtegida(mudou, recuar);
-  const [falhou, setFalhou] = useState<false | "sem espaço" | "sem saber">(false);
+  const [falhou, setFalhou] = useState<Falha | false>(false);
   const gravando = useRef(false);
   const ultimo = useRef({ valor, gravar });
   useLayoutEffect(() => {
@@ -32,7 +35,7 @@ export function useGravacao({ valor, mudou, gravar, aoConcluir, recuar }: Pedido
     setFalhou(false);
     let gravado: unknown;
     let resultado: Resultado;
-    let cheio = false;
+    let motivo: Falha = "sem saber";
     try {
       do {
         gravado = ultimo.current.valor;
@@ -40,10 +43,11 @@ export function useGravacao({ valor, mudou, gravar, aoConcluir, recuar }: Pedido
       } while (resultado === "guardou" && ultimo.current.valor !== gravado);
     } catch (falha) {
       resultado = "recusou";
-      cheio = faltaEspaco(falha);
+      if (faltaEspaco(falha)) motivo = "sem espaço";
+      if (falha instanceof RegistroIlegivel) motivo = "ilegível";
     }
     gravando.current = false;
-    setFalhou(resultado === "recusou" && (cheio ? "sem espaço" : "sem saber"));
+    setFalhou(resultado === "recusou" && motivo);
     return resultado;
   }
 

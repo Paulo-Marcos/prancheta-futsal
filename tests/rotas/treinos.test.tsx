@@ -225,6 +225,20 @@ describe("com outra aba aberta", () => {
     expect(await guardado()).toEqual({ ...cancelarTreino(TREINO), local: "Quadra 2" });
   });
 
+  it("não salva por cima de um registro que deixou de abrir, nem oferece tentar de novo", async () => {
+    await abrir("/treinos/t1/editar");
+    await fireEvent.changeText(await screen.findByLabelText("Local"), "Quadra 2");
+    await AsyncStorage.setItem("prancheta:treino:t1", "{");
+    await tocar("Salvar treino");
+    expect(await screen.findByText("Não foi possível salvar")).toBeOnTheScreen();
+    expect(screen.getByText(/não abre, e salvar/)).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
+    await tocar("Continuar editando");
+    expect(screen.queryByText("Não foi possível salvar")).toBeNull();
+    expect(screen.getByLabelText("Local")).toHaveDisplayValue("Quadra 2");
+    expect(await AsyncStorage.getItem("prancheta:treino:t1")).toBe("{");
+  });
+
   it("relê quando a página volta a ficar visível", async () => {
     await abrir("/treinos/t1");
     await screen.findByText("Bola parada");

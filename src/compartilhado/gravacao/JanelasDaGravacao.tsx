@@ -13,7 +13,7 @@ type Props = {
 
 /** O que aparece entre pedir para sair e estar salvo. A falha fala mais alto que a pergunta. */
 export function JanelasDaGravacao({ gravacao, perda }: Props) {
-  if (gravacao.falhou) return <NaoSalvou gravacao={gravacao} />;
+  if (gravacao.falhou) return <NaoSalvou gravacao={gravacao} falha={gravacao.falhou} />;
   if (gravacao.saindo) return <SairSemSalvar gravacao={gravacao} perda={perda()} />;
   return null;
 }
@@ -35,22 +35,30 @@ function SairSemSalvar({ gravacao, perda }: { gravacao: Gravacao; perda: string 
   );
 }
 
-function NaoSalvou({ gravacao: { falhou, tentarDeNovo, ficar } }: { gravacao: Gravacao }) {
+const CONSELHO = {
+  "sem espaço": "O aparelho está sem espaço. Libere espaço e tente de novo.",
+  ilegível: "O que está guardado no aparelho não abre, e salvar por cima o apagaria.",
+  "sem saber": "Tente de novo.",
+};
+
+type Falha = { gravacao: Gravacao; falha: keyof typeof CONSELHO };
+
+function NaoSalvou({ gravacao: { tentarDeNovo, ficar }, falha }: Falha) {
   // "Salvar tática" fica onde nasce "Continuar editando": o toque duplo fecharia sem ninguém ler.
   const { ehEco } = useEcoDoToque(true);
-  const conselho =
-    falhou === "sem espaço"
-      ? "O aparelho está sem espaço. Libere espaço e tente de novo."
-      : "Tente de novo.";
+  const adiantaTentar = falha !== "ilegível";
   return (
     <Gaveta
       titulo="Não foi possível salvar"
-      apoio={`${conselho} Se sair agora, você perde as mudanças.`}
+      apoio={`${CONSELHO[falha]} Se sair agora, você perde as mudanças.`}
       aoFechar={ficar}
     >
       <View style={estilos.pilha}>
-        <Botao aoTocar={() => !ehEco() && tentarDeNovo()}>Tentar de novo</Botao>
-        <Botao tipo="secundario" aoTocar={() => !ehEco() && ficar()}>
+        {adiantaTentar && <Botao aoTocar={() => !ehEco() && tentarDeNovo()}>Tentar de novo</Botao>}
+        <Botao
+          tipo={adiantaTentar ? "secundario" : "principal"}
+          aoTocar={() => !ehEco() && ficar()}
+        >
           Continuar editando
         </Botao>
       </View>
