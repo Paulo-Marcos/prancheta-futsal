@@ -1,5 +1,5 @@
 import { problemasDaCobranca, type Cobranca } from "@/dominio/jogada/bolaParada";
-import { ehAdversario, type Desenho, type Peca } from "@/dominio/jogada/jogada";
+import { ehAdversario, POSICOES, type Desenho, type Peca } from "@/dominio/jogada/jogada";
 import { pontoDaBola, quadroApos, quadroDurante } from "@/dominio/jogada/quadro";
 import { barraDoBloqueio, rastrosDoPasso } from "@/dominio/jogada/rastro";
 import { comprimento } from "@/dominio/jogada/trajetoria";
@@ -10,12 +10,9 @@ import { TATICAS_DE_EXEMPLO } from "./taticas";
 const ESPACO_MINIMO_EM_METROS = 1.6;
 /** Mais perto do que isto, o marcador corta a bola com o pé. */
 const ALCANCE_EM_METROS = 1;
-/**
- * Onde a barra pode estar, vista de quem bloqueia: ela se afasta quando ele é você. O raio das nossas
- * peças conta o anel de você.
- */
-const BARRA = { perto: 1.1, longe: 1.8, meiaLargura: 1.15 };
-const RAIO_DO_DESENHO = { adversario: 0.76, nossa: 1.43 };
+/** Medidas de quem desenha: a barra e o anel mudam quando a peça é você. */
+const BARRA = { nossa: 1.1, voce: 1.4, grossura: 0.4, meiaLargura: 1.15 };
+const RAIO_DO_DESENHO = { adversario: 0.78, nossa: 1, voce: 1.43 };
 const INSTANTES = Array.from({ length: 51 }, (_, i) => i / 50);
 
 const variantes = TATICAS_DE_EXEMPLO.flatMap((tatica) =>
@@ -151,26 +148,40 @@ function atropelos(desenho: Desenho): string[] {
   });
 }
 
+/** A barra já nasce no destino, com as peças ainda a caminho: vale o passo inteiro, para cada "Eu sou". */
 function barrasCobertas(desenho: Desenho): string[] {
   return cadaPasso(desenho, (numero) => {
     const barra = barraDoBloqueio(desenho, numero);
     if (!barra) return [];
-    const { pecas } = quadroApos(desenho, numero);
-    const radianos = (barra.angulo * Math.PI) / 180;
-    return (Object.entries(pecas) as [Peca, Ponto][])
-      .filter(([peca]) => peca !== barra.quem)
-      .filter(([peca, [x, y]]) => {
-        const [dx, dy] = [x - barra.centro[0], y - barra.centro[1]];
-        const aFrente = dx * Math.cos(radianos) + dy * Math.sin(radianos);
-        const aoLado = Math.abs(dy * Math.cos(radianos) - dx * Math.sin(radianos));
-        const vao = Math.hypot(
-          Math.max(BARRA.perto - aFrente, aFrente - BARRA.longe, 0),
-          Math.max(aoLado - BARRA.meiaLargura, 0),
-        );
-        return vao < RAIO_DO_DESENHO[ehAdversario(peca) ? "adversario" : "nossa"];
-      })
-      .map(([peca]) => `a barra de ${barra.quem} cobre ${peca}`);
+    const outras = (Object.keys(desenho.inicio.pecas) as Peca[]).filter((p) => p !== barra.quem);
+    return [null, ...POSICOES].flatMap((voce) =>
+      outras
+        .filter((peca) => {
+          const raio = ehAdversario(peca) ? "adversario" : peca === voce ? "voce" : "nossa";
+          return INSTANTES.some((t) => {
+            const ponto = quadroDurante(desenho, numero, t).pecas[peca]!;
+            return distanciaDaBarra(barra, barra.quem === voce, ponto) < RAIO_DO_DESENHO[raio];
+          });
+        })
+        .map((peca) => `a barra de ${barra.quem} cobre ${peca} quando você é ${voce}`),
+    );
   });
+}
+
+function distanciaDaBarra(
+  { centro, angulo }: NonNullable<ReturnType<typeof barraDoBloqueio>>,
+  ehVoce: boolean,
+  [x, y]: Ponto,
+): number {
+  const radianos = (angulo * Math.PI) / 180;
+  const [dx, dy] = [x - centro[0], y - centro[1]];
+  const aFrente = dx * Math.cos(radianos) + dy * Math.sin(radianos);
+  const aoLado = Math.abs(dy * Math.cos(radianos) - dx * Math.sin(radianos));
+  const perto = ehVoce ? BARRA.voce : BARRA.nossa;
+  return Math.hypot(
+    Math.max(perto - aFrente, aFrente - perto - BARRA.grossura, 0),
+    Math.max(aoLado - BARRA.meiaLargura, 0),
+  );
 }
 
 function cortes(desenho: Desenho): string[] {

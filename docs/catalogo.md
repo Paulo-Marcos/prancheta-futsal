@@ -5,16 +5,16 @@ tempos e as reações da defesa são proposta nossa**, não vêm de fonte: o té
 
 ## Regras seguidas
 
-| Situação  | Como aparece no desenho                                                                     |
-| --------- | ------------------------------------------------------------------------------------------- |
-| Escanteio | Bola no arco de 25 cm do canto. Adversários a 5 m do arco (5,25 m do canto) até a bola sair |
-| Lateral   | Bola parada sobre a linha. Adversários a pelo menos 5 m dela até a bola sair                |
-| Cobrança  | Só quem cobra pode pisar fora da quadra                                                     |
-| Bloqueio  | Quem bloqueia corre até o lugar antes da cobrança e daí fica parado até a bola sair         |
+| Situação  | Como aparece no desenho                                                                            |
+| --------- | -------------------------------------------------------------------------------------------------- |
+| Escanteio | Bola parada no arco de 25 cm do canto. Adversários a 5 m do arco (5,25 m do canto) até a bola sair |
+| Lateral   | Bola parada sobre a linha lateral. Adversários a pelo menos 5 m dela até a bola sair               |
+| Cobrança  | Só quem cobra pode pisar fora da quadra                                                            |
+| Bloqueio  | Quem bloqueia corre até o lugar antes da cobrança e daí fica parado até a bola sair                |
 
 A conferência mora em `src/dominio/jogada/bolaParada.ts` e vale também para o meio das corridas. O teste
 dos exemplos, em `src/features/exemplo/`, ainda cobra que ninguém atravesse marcador, que passe e chute
-passem a 1 m ou mais de todo adversário e que o chute entre no gol.
+passem a 1 m ou mais de todo adversário, que o chute entre no gol e que a barra do bloqueio não cubra ninguém.
 
 ## Fontes
 

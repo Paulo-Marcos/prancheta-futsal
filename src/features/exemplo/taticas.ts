@@ -14,10 +14,10 @@ const GA: Ponto = [10, 0.8];
 const ESCANTEIO: Inicio = {
   D: [19.1, 0.8],
   P: [9, 7],
-  E: [5, 10],
+  E: [4.4, 10],
   F: [12, 13],
   X1: [15.2, 2.5],
-  X2: [6.2, 8],
+  X2: [6.4, 8.7],
   X3: [10, 5.4],
   X4: [12, 9],
   GA: [11, 0.6],
@@ -29,7 +29,7 @@ const LATERAL: Inicio = {
   E: [13.4, 16.2],
   F: [7.6, 14.6],
   X1: [15.8, 8.6],
-  X2: [13.2, 13.2],
+  X2: [13.2, 13.4],
   X3: [11, 7.4],
   X4: [8, 11],
   GA,
@@ -61,13 +61,13 @@ const DIAGONAL: Inicio = {
 
 const bloqueioNoEscanteio = passo(
   "P chega antes da cobrança e fica parado na frente do marcador de E.",
-  { P: [6, 6.1], X2: [6.3, 8.7] },
+  { P: [6.3, 6.1] },
   "D",
   "P",
 );
 
 const ARRANCADA_DE_E: Rota = [
-  [2.4, 5.4],
+  [2.2, 5.8],
   [6.4, 3.4],
 ];
 
@@ -84,7 +84,6 @@ const corridaPelaLinha = passo(
       [18.2, 15.4],
       [17.2, 8.6],
     ],
-    X2: [13.4, 13.6],
     X1: [15.2, 7.2],
   },
   "D",
@@ -115,15 +114,7 @@ const escanteio: Tatica = {
       quandoUsar: "Use quando o marcador fica preso no bloqueio.",
       desenho: desenho(ESCANTEIO, "D", [
         bloqueioNoEscanteio,
-        passo(
-          "E arranca rente ao bloqueio, rumo ao segundo pau.",
-          {
-            E: ARRANCADA_DE_E,
-            X2: [6.2, 8.7],
-          },
-          "D",
-          "P",
-        ),
+        passo("E arranca rente ao bloqueio, rumo ao segundo pau.", { E: ARRANCADA_DE_E }, "D", "P"),
         passo("D cobra rasteiro na altura do segundo pau.", { GA: [10, 0.8], X3: [8.7, 4.3] }, "E"),
         passo("E finaliza de primeira.", {}, [9.2, -0.6]),
       ]),
