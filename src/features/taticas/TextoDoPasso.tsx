@@ -57,7 +57,14 @@ const estilos = StyleSheet.create({
   texto: { lineHeight: 23 },
   // Não segura o toque: ele é das barras de passo, cujo alvo desce até aqui.
   dica: { flex: 1, height: LUGAR_DO_TEXTO, gap: 2, pointerEvents: "box-none" },
-  titulo: { flexDirection: "row", alignItems: "center", gap: 10, pointerEvents: "none" },
+  // "Você toca no espaço e corre" não cabe ao lado do passo em celular estreito: desce uma linha.
+  titulo: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 10,
+    pointerEvents: "none",
+  },
   acao: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 6 },
   ponto: {
     width: 10,

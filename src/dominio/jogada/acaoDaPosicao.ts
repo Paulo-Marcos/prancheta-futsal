@@ -1,4 +1,5 @@
-import { distancia, QUADRA } from "../quadra/medidas";
+import { distancia } from "../quadra/medidas";
+import { ehChute } from "./bolaSolta";
 import type { Bola, Desenho, Posicao } from "./jogada";
 import { quadroApos } from "./quadro";
 import { PARADO_EM_METROS } from "./treinarPosicao";
@@ -16,7 +17,7 @@ export function descreverAcao(desenho: Desenho, numero: number, posicao: Posicao
   const andou = distancia(origem, destino) >= PARADO_EM_METROS;
   const conduz = tinhaABola && temABola && andou;
   const verbos = [
-    tinhaABola && !temABola && (entraNoGol(depois.bola) ? "finaliza" : "passa"),
+    tinhaABola && !temABola && largarABola(depois.bola),
     conduz && "conduz",
     andou && !conduz && "corre",
     !tinhaABola && temABola && "recebe",
@@ -28,9 +29,7 @@ export function descreverAcao(desenho: Desenho, numero: number, posicao: Posicao
   return `Você ${curtos.join(" e ") || "fica parado"}`;
 }
 
-/** Bola solta dentro da quadra é passe no espaço, não chute. */
-function entraNoGol(bola: Bola): boolean {
-  if (typeof bola === "string") return false;
-  const [x, y] = bola;
-  return y <= 0 && x >= QUADRA.gol.esquerda && x <= QUADRA.gol.direita;
+function largarABola(destino: Bola): string {
+  if (ehChute(destino)) return "finaliza";
+  return typeof destino === "string" ? "passa" : "toca no espaço";
 }

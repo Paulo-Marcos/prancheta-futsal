@@ -14,7 +14,9 @@ As capturas abaixo são a referência de quem implementa. Mudou o canvas, atuali
 | Coral `#F0603F`, com X | Adversário: menor, sem letra; o goleiro é quadrado          |
 
 Forma também distingue, para não depender só de cor: corrida contínua, condução ondulada, passe
-tracejado, chute mais grosso, bloqueio em barra.
+tracejado, chute mais grosso, bloqueio em barra. Bola solta até 2 m do gol, à frente ou dos lados, é chute
+("Você finaliza"); em outro lugar é passe no espaço ("Você toca no espaço"). A regra é uma só, em
+`src/dominio/jogada/bolaSolta.ts`, para o texto e para a seta.
 
 ## Cores da interface
 

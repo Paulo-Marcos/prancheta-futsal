@@ -19,9 +19,14 @@ it.each<[string, Desenho, string]>([
   ["corre com a bola", comPasso({ movimentos: { E: corre } }), "Você conduz"],
   ["dá a bola", comPasso({ bola: "P" }), "Você passa"],
   ["dá a bola e sai", comPasso({ bola: "P", movimentos: { E: corre } }), "Você passa e corre"],
-  ["lança no espaço", comPasso({ bola: [12, 6] }), "Você passa"],
+  ["lança no espaço", comPasso({ bola: [12, 6] }), "Você toca no espaço"],
+  [
+    "lança no espaço e sai",
+    comPasso({ bola: [12, 6], movimentos: { E: corre } }),
+    "Você toca no espaço e corre",
+  ],
   ["chuta ao gol", comPasso({ bola: [10, -0.6] }), "Você finaliza"],
-  ["põe a bola na linha, fora do gol", comPasso({ bola: [2, 0] }), "Você passa"],
+  ["põe a bola na linha, fora do gol", comPasso({ bola: [2, 0] }), "Você toca no espaço"],
   ["ganha a bola parado", comPasso({ bola: "E" }, "D"), "Você recebe"],
   ["pega a bola solta", comPasso({ bola: "E" }, [6, 6]), "Você recebe"],
   [
