@@ -10,7 +10,7 @@ jest.mock("react-native-reanimated", () => ({
 }));
 
 /** Quem pede menos movimento no aparelho troca de passo na hora, sem animação nem espera. */
-it("respeita movimento reduzido ao avançar e ao reproduzir tudo", async () => {
+it("respeita movimento reduzido ao avançar, ao reproduzir tudo e ao voltar", async () => {
   const { result } = await renderHook(() => useReproducao(3));
 
   await act(() => result.current.avancar());
@@ -20,5 +20,8 @@ it("respeita movimento reduzido ao avançar e ao reproduzir tudo", async () => {
   await act(() => result.current.reproduzirTudo());
   expect(result.current.passo).toBe(3);
   expect(result.current.tempo.get()).toBe(3);
+  await act(() => result.current.deslizarAte(1));
+  expect(result.current.passo).toBe(1);
+  expect(result.current.tempo.get()).toBe(1);
   expect(withTiming).not.toHaveBeenCalled();
 });

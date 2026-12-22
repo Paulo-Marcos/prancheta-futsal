@@ -28,7 +28,10 @@ export function Aprender({ passoInicial, comFoco, aoTreinar, ...opcoes }: Props)
   const principal = useRef<ComponentRef<typeof View>>(null);
   const { desenho } = variante;
   const total = desenho.passos.length;
-  const { passo, tempo, irPara, avancar, reproduzirTudo } = useReproducao(total, passoInicial);
+  const { passo, tempo, irPara, deslizarAte, avancar, reproduzirTudo } = useReproducao(
+    total,
+    passoInicial,
+  );
   const { marcarMudanca, ehEco } = useEcoDoToque(passoInicial > 0);
   const { peloTeclado, ouvir } = usePeloTeclado(comFoco);
 
@@ -54,7 +57,7 @@ export function Aprender({ passoInicial, comFoco, aoTreinar, ...opcoes }: Props)
   }
 
   function voltar() {
-    irPara(passo - 1);
+    deslizarAte(passo - 1);
     // No início este botão se apaga, e o foco cairia na página.
     if (passo === 1) principal.current?.focus();
   }
@@ -69,7 +72,7 @@ export function Aprender({ passoInicial, comFoco, aoTreinar, ...opcoes }: Props)
         rotulo={`${tatica.nome}, ${titulo.toLowerCase()}. ${dica.texto}`}
       />
       <Painel>
-        {total > 0 && <BarrasDePasso total={total} feitos={passo} aoIrPara={irPara} />}
+        {total > 0 && <BarrasDePasso total={total} feitos={passo} aoIrPara={deslizarAte} />}
         <View style={estilos.linha}>
           {total > 0 ? (
             <DicaDaEtapa {...dica} />

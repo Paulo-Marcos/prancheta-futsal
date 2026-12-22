@@ -15,7 +15,7 @@ import {
   teclar,
   tocar,
 } from "./telaDeTeste";
-import { DURACAO_DO_PASSO, PAUSA_ENTRE_PASSOS } from "./useReproducao";
+import { DURACAO_DO_DESLIZE, DURACAO_DO_PASSO, PAUSA_ENTRE_PASSOS } from "./useReproducao";
 
 jest.mock("expo-router", () => ({
   Link: ({ children }: { children: unknown }) => children,
@@ -120,8 +120,9 @@ describe("Aprender", () => {
     await abrir();
     await tocar("Ir para o passo 2");
     await tocar("Reproduzir tudo");
+    const volta = DURACAO_DO_DESLIZE * Math.SQRT2;
     expect(screen.getByText("Passo 1 de 2")).toBeOnTheScreen();
-    await act(() => jest.advanceTimersByTime(DURACAO_DO_PASSO + PAUSA_ENTRE_PASSOS));
+    await act(() => jest.advanceTimersByTime(volta + DURACAO_DO_PASSO + PAUSA_ENTRE_PASSOS));
     expect(screen.getByText("Passo 2 de 2")).toBeOnTheScreen();
   });
 

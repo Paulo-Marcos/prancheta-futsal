@@ -40,7 +40,7 @@ export function Treinar({ comFoco, aoRever, ...opcoes }: Props) {
   const [mirando, setMirando] = useState(false);
   // Quem responde pelo teclado leva o foco junto: da quadra para Continuar e de volta.
   const { peloTeclado, largarTeclado, ouvir } = usePeloTeclado(comFoco);
-  const { passo, tempo, irPara, mostrarPasso } = useReproducao(total);
+  const { passo, tempo, irPara, deslizarAte, mostrarPasso } = useReproducao(total);
   const { marcarMudanca, ehEco } = useEcoDoToque(true);
 
   const feitos = tentativa ? respostas.length - 1 : respostas.length;
@@ -54,34 +54,44 @@ export function Treinar({ comFoco, aoRever, ...opcoes }: Props) {
     setTentativa({ toque, semToque, resposta });
     setRespostas([...respostas, resposta.acertou]);
     setMirando(false);
+    // Ver o movimento é a resposta: quem precisasse pedir veria as peças pularem ao continuar.
+    mostrarPasso(feitos + 1);
     marcarMudanca();
   }
 
   function continuar() {
     if (ehEco()) return;
     setTentativa(null);
-    irPara(feitos + 1);
+    deslizarAte(feitos + 1);
     marcarMudanca();
   }
 
-  function voltarAoInicio() {
+  function esquecerRespostas() {
     setTentativa(null);
     setRespostas([]);
-    irPara(0);
   }
 
   function recomecar() {
     if (ehEco()) return;
-    voltarAoInicio();
+    esquecerRespostas();
+    deslizarAte(0);
     marcarMudanca();
   }
 
-  /** Outra posição ou outra variante é outro treino. */
-  function trocar(escolher: () => void) {
-    voltarAoInicio();
+  function trocarDePosicao(nova: Posicao) {
+    esquecerRespostas();
+    deslizarAte(0);
     // A quadra que nasce agora não pode tirar o foco de dentro do painel de opções.
     largarTeclado();
-    escolher();
+    opcoes.aoEscolherPosicao(nova);
+  }
+
+  function trocarDeVariante(id: string) {
+    esquecerRespostas();
+    // É outro desenho: não há caminho por onde as peças voltarem.
+    irPara(0);
+    largarTeclado();
+    opcoes.aoEscolherVariante(id);
   }
 
   const marca = tentativa && marcaDe(desenho, feitos + 1, posicao, tentativa);
@@ -137,8 +147,8 @@ export function Treinar({ comFoco, aoRever, ...opcoes }: Props) {
           {!tentativa && (
             <Opcoes
               {...opcoes}
-              aoEscolherPosicao={(nova) => trocar(() => opcoes.aoEscolherPosicao(nova))}
-              aoEscolherVariante={(id) => trocar(() => opcoes.aoEscolherVariante(id))}
+              aoEscolherPosicao={trocarDePosicao}
+              aoEscolherVariante={trocarDeVariante}
             />
           )}
         </View>
@@ -149,7 +159,7 @@ export function Treinar({ comFoco, aoRever, ...opcoes }: Props) {
               aoTocar={() => !ehEco() && mostrarPasso(feitos + 1)}
               style={estilos.botao}
             >
-              Ver o movimento
+              Ver de novo
             </Botao>
             <Botao aoTocar={continuar} comFoco={peloTeclado} style={estilos.botao}>
               {feitos + 1 === total ? "Ver resultado" : "Continuar"}
