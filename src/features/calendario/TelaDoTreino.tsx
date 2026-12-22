@@ -108,7 +108,7 @@ export function TelaDoTreino(props: Props) {
           <Aviso
             icone="linhas"
             titulo="Roteiro vazio"
-            texto="Junte as táticas do dia, e todos sabem o que estudar antes."
+            texto="Junte as táticas que vão para a quadra."
           />
         )}
         {roteiro.map((item) => {

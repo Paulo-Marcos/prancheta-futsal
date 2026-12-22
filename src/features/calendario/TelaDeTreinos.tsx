@@ -125,7 +125,7 @@ function Agenda({ guardados, agora, aoMarcar }: AgendaProps) {
 
 const SEM_NENHUM = {
   titulo: "Nenhum treino marcado",
-  texto: "Escolha um dia, junte as táticas e todos sabem o que estudar antes.",
+  texto: "Escolha um dia e junte as táticas que vão para a quadra.",
 };
 
 function Vazio({ texto, acao }: { texto: string; acao: ReactNode }) {

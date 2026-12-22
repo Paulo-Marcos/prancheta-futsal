@@ -109,6 +109,7 @@ describe("as opções", () => {
     await abrir(TREINO);
     await tocar("Opções do treino");
     await tocar(/^Copiar para outro dia/);
+    expect(screen.getByText("O roteiro, a hora e o local vão junto.")).toBeOnTheScreen();
     await tocar(/^Terça, 29 de dezembro/);
     expect(aoCopiar).not.toHaveBeenCalled();
     await tocar("Copiar para 29 de dezembro");

@@ -31,6 +31,11 @@ describe("sem nenhum treino", () => {
   it("não inventa treino nem equipe, e convida a marcar o primeiro", async () => {
     expect(screen.getByText("Nenhum treino marcado")).toBeOnTheScreen();
     expect(screen.queryByText(/exemplo/)).toBeNull();
+    // Os treinos ficam só neste aparelho: a tela não promete que a equipe os vê.
+    expect(screen.queryByText(/todos sabem/)).toBeNull();
+    expect(
+      screen.getByText("Escolha um dia e junte as táticas que vão para a quadra."),
+    ).toBeOnTheScreen();
     await tocar("Marcar o primeiro treino");
     expect(aoMarcar).toHaveBeenCalledWith();
   });

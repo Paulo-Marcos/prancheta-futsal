@@ -61,6 +61,7 @@ export function CopiaParaOutroDia({ dia, hoje, treinos, aoCopiar, aoFechar }: Co
         treinos={treinos}
         aoTocar={setEscolhido}
       />
+      <Texto cor={cores.suave}>O roteiro, a hora e o local vão junto.</Texto>
       {falhou && <NaoGuardou />}
       {escolhido ? (
         <Botao

@@ -4,6 +4,7 @@ import { Ficha } from "@/compartilhado/controles/Chips";
 import { Gaveta } from "@/compartilhado/controles/Gaveta";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { useOpcoesPorTeclado } from "@/compartilhado/controles/useOpcoesPorTeclado";
+import { cores } from "@/compartilhado/tema/tema";
 import { montarHora, partesDaHora, type Hora } from "@/dominio/treino/hora";
 
 const HORAS = Array.from({ length: 24 }, (_, hora) => hora);
@@ -22,7 +23,7 @@ type Props = {
 export function EscolhaDeHora({ titulo, apoio, hora, aoEscolher, aoFechar }: Props) {
   const { horas, minutos } = partesDaHora(hora);
   return (
-    <Gaveta titulo={titulo} apoio={apoio} aoFechar={aoFechar}>
+    <Gaveta titulo={titulo} apoio={apoio} comFechar aoFechar={aoFechar}>
       <Grade
         nome="Hora"
         valores={HORAS}
@@ -55,7 +56,7 @@ function Grade({ nome, valores, escolhido, nomear, aoEscolher }: GradeProps) {
   const linhas = Array.from({ length: Math.ceil(valores.length / POR_LINHA) }, (_, i) => i);
   return (
     <View role="radiogroup" aria-label={nome} style={estilos.grade}>
-      <Texto tamanho={14} peso={700}>
+      <Texto tamanho={14} peso={700} cor={cores.suave}>
         {nome}
       </Texto>
       {linhas.map((linha) => (

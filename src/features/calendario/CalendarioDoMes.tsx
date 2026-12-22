@@ -101,7 +101,7 @@ function CasaDoDia({ dia, ehHoje, marcado, treinos, aoTocar, ...noTeclado }: Cas
     >
       <Texto
         tamanho={16}
-        peso={valendo ? 800 : 400}
+        peso={valendo || marcado ? 800 : 400}
         cor={marcado ? cores.cartao : cores.tinta}
         style={estilos.numero}
       >
