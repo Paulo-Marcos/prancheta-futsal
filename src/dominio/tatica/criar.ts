@@ -1,4 +1,4 @@
-import { derivarAte, passoVazio, semPassosVazios } from "../jogada/edicao";
+import { derivarAte, passoEmBranco, passoVazio, semPassosVazios } from "../jogada/edicao";
 import { alternarMarcadores, desenharFormacao, type Formacao } from "../jogada/formacoes";
 import type { Desenho, Variante } from "../jogada/jogada";
 import { escolherCapa } from "./capa";
@@ -59,13 +59,29 @@ export function arrematar(tatica: Tatica): Tatica {
   return { ...limpa, capa: escolherCapa(limpa.variantes[0].desenho) };
 }
 
-/** O primeiro passo que se perderia ao gravar levando junto o texto que alguém escreveu. */
-export function acharPassoSoComTexto(tatica: Tatica): { varianteId: string; passo: number } | null {
+/** O que a pessoa fez até aqui, pronto para gravar ou não. Só o passo aberto em branco não conta. */
+export function semPassosEmBranco(tatica: Tatica): Tatica {
+  return comVariantes(tatica, ({ desenho, ...variante }) => ({
+    ...variante,
+    desenho: {
+      ...desenho,
+      passos: desenho.passos.filter((_, i) => !passoEmBranco(desenho, i + 1)),
+    },
+  }));
+}
+
+export type PassoPerdido = { varianteId: string; passo: number; so: "texto" | "bloqueio" };
+
+/** O primeiro passo que se perderia ao gravar levando junto o que alguém fez nele. */
+export function acharPassoPerdido(tatica: Tatica): PassoPerdido | null {
   for (const { id, desenho } of tatica.variantes) {
     const indice = desenho.passos.findIndex(
-      ({ texto }, i) => texto.trim() !== "" && passoVazio(desenho, i + 1),
+      (_, i) => passoVazio(desenho, i + 1) && !passoEmBranco(desenho, i + 1),
     );
-    if (indice >= 0) return { varianteId: id, passo: indice + 1 };
+    const perdido = desenho.passos[indice];
+    if (perdido) {
+      return { varianteId: id, passo: indice + 1, so: perdido.texto.trim() ? "texto" : "bloqueio" };
+    }
   }
   return null;
 }

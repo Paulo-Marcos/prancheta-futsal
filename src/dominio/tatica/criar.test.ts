@@ -1,12 +1,19 @@
-import { abrirPasso, escreverTexto, moverPeca, passarBola } from "../jogada/edicao";
+import {
+  alternarBloqueio,
+  abrirPasso,
+  escreverTexto,
+  moverPeca,
+  passarBola,
+} from "../jogada/edicao";
 import { temMarcadores } from "../jogada/formacoes";
 import type { Desenho } from "../jogada/jogada";
 import { escolherCapa, JANELA_DA_CAPA } from "./capa";
 import {
-  acharPassoSoComTexto,
+  acharPassoPerdido,
   arrematar,
   copiarTatica,
   criarTatica,
+  semPassosEmBranco,
   criarVariante,
   trocarDesenho,
 } from "./criar";
@@ -83,11 +90,20 @@ describe("arrematar para gravar", () => {
     expect(passos).toEqual([2, 2]);
   });
 
-  it("aponta o passo vazio que levaria um texto embora", () => {
+  it("aponta o passo vazio que levaria um texto ou um bloqueio embora", () => {
     const vazio = mudar(comPassos, abrirPasso);
-    expect(acharPassoSoComTexto(vazio)).toBeNull();
+    expect(acharPassoPerdido(vazio)).toBeNull();
     const escrito = mudar(vazio, (desenho) => escreverTexto(desenho, 3, "Finaliza."));
-    expect(acharPassoSoComTexto(escrito)).toEqual({ varianteId: "variante-1", passo: 3 });
+    expect(acharPassoPerdido(escrito)).toEqual({
+      varianteId: "variante-1",
+      passo: 3,
+      so: "texto",
+    });
+    const bloqueado = mudar(vazio, (desenho) => alternarBloqueio(desenho, 3, "D"));
+    expect(acharPassoPerdido(bloqueado)).toMatchObject({ passo: 3, so: "bloqueio" });
+    expect(semPassosEmBranco(vazio)).toEqual(comPassos);
+    expect(semPassosEmBranco(escrito)).toEqual(escrito);
+    expect(semPassosEmBranco(bloqueado)).toEqual(bloqueado);
   });
 });
 

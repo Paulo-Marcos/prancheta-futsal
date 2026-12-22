@@ -9,7 +9,7 @@ import { Texto } from "@/compartilhado/controles/Texto";
 import { Topo } from "@/compartilhado/controles/Topo";
 import { encaixarQuadra, type Area } from "@/compartilhado/quadra/enquadramento";
 import { alturas, cores } from "@/compartilhado/tema/tema";
-import { acharPassoSoComTexto, arrematar } from "@/dominio/tatica/criar";
+import { acharPassoPerdido, arrematar, semPassosEmBranco } from "@/dominio/tatica/criar";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { FilaDePassos } from "./FilaDePassos";
 import { fraseDaSaida } from "./fraseDaSaida";
@@ -50,16 +50,16 @@ export function TelaDoEditor({ tatica: original, nova, volta, aoSalvar, aoConclu
   const principal = useRef<ComponentRef<typeof View>>(null);
   const salvando = useRef(false);
 
-  const mudou = nova || gravavel(tatica) !== gravavel(original);
+  const mudou = nova || feito(tatica) !== feito(original);
   const saida = useSaidaProtegida(mudou);
   const { alturaMaxima, encolheu } = encaixarQuadra(area, PAINEL_DO_EDITOR);
 
   async function salvar(): Promise<boolean> {
     if (salvando.current) return false;
-    const perdido = acharPassoSoComTexto(tatica);
+    const perdido = acharPassoPerdido(tatica);
     if (perdido) {
       edicao.abrir(perdido.varianteId, perdido.passo);
-      gestos.recomecar(`O passo ${perdido.passo} só tem texto. Mova uma peça.`);
+      gestos.recomecar(`O passo ${perdido.passo} só tem ${perdido.so}. Mova uma peça.`);
       return false;
     }
     salvando.current = true;
@@ -186,7 +186,7 @@ export function TelaDoEditor({ tatica: original, nova, volta, aoSalvar, aoConclu
       )}
       {saida.pedindo && (
         <SairSemSalvar
-          perda={fraseDaSaida(original, arrematar(tatica), nova)}
+          perda={fraseDaSaida(original, semPassosEmBranco(tatica), nova)}
           aoSalvar={() => void salvarESair()}
           aoFicar={saida.ficar}
           aoDescartar={saida.sair}
@@ -197,9 +197,9 @@ export function TelaDoEditor({ tatica: original, nova, volta, aoSalvar, aoConclu
   );
 }
 
-/** Só o que vai para a gravação: abrir um passo em branco ou trocar a capa não é mudança. */
-function gravavel(tatica: Tatica): string {
-  return JSON.stringify(arrematar(tatica).variantes);
+/** Texto que ainda não pode ser salvo já é mudança; abrir um passo em branco, não. */
+function feito(tatica: Tatica): string {
+  return JSON.stringify(semPassosEmBranco(tatica).variantes);
 }
 
 const estilos = StyleSheet.create({

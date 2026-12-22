@@ -45,6 +45,14 @@ const comMarcadores = trocarDesenho(
   alternarMarcadores(TATICA.variantes[0].desenho),
 );
 const X1 = comMarcadores.variantes[0].desenho.inicio.pecas.X1!;
+const soInicio = trocarDesenho(comMarcadores, "variante-1", {
+  ...comMarcadores.variantes[0].desenho,
+  passos: [],
+});
+async function bloquearComD() {
+  await tocarNaPeca([16, 14]);
+  await apertar(chave("Bloquear"));
+}
 const aneis = (peca: string) =>
   camada(peca).queryAll((no) => no.props.r === "1.42" || no.props.r === 1.42).length;
 
@@ -469,6 +477,40 @@ describe("sair", () => {
     await act(async () => responder(true));
     expect(aoSalvar).toHaveBeenCalledTimes(1);
     expect(aoConcluir).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe.each([
+  ["texto", () => escrever("O que acontece neste passo", "Finaliza.")],
+  ["bloqueio", bloquearComD],
+])("passo novo só com %s, sem nenhuma outra mudança", (so, fazer) => {
+  const recado = `O passo 1 só tem ${so}. Mova uma peça.`;
+  beforeEach(async () => {
+    await abrirEditor(soInicio);
+    await tocar("Gravar o primeiro passo");
+    expect(saida.segura).toBe(false);
+    await fazer();
+  });
+
+  it("Concluir para e explica, em vez de fechar como se tivesse salvo", async () => {
+    await tocar("Concluir");
+    expect(screen.getByText(recado)).toBeOnTheScreen();
+    expect(botao("Passo 1, aberto")).toBeOnTheScreen();
+    expect(aoSalvar).not.toHaveBeenCalled();
+    expect(aoConcluir).not.toHaveBeenCalled();
+  });
+
+  // Seta, voltar do navegador e recarregar passam todos por esta guarda.
+  it("segura a saída, diz o que se perde e não sai sem salvar", async () => {
+    expect(saida.segura).toBe(true);
+    await tentarSair();
+    expect(screen.getByText("Você mudou 1 passo de Roda.")).toBeOnTheScreen();
+    await tocar("Salvar e sair");
+    expect(screen.queryByText("Sair sem salvar?")).toBeNull();
+    expect(screen.getByText(recado)).toBeOnTheScreen();
+    expect(aoSalvar).not.toHaveBeenCalled();
+    expect(saida.repetir).not.toHaveBeenCalled();
+    expect(saida.segura).toBe(true);
   });
 });
 

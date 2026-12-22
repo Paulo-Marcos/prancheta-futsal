@@ -157,6 +157,12 @@ export function passoVazio(desenho: Desenho, numero: number): boolean {
   return !alguemAndou && mesmaBola(antes.bola, depois.bola);
 }
 
+/** Passo vazio em que a pessoa também não deixou texto nem bloqueio. */
+export function passoEmBranco(desenho: Desenho, numero: number): boolean {
+  const passo = desenho.passos[numero - 1];
+  return passoVazio(desenho, numero) && passo!.texto.trim() === "" && !passo!.bloqueio;
+}
+
 /** O que vai para a gravação: passo vazio não conta história nenhuma. */
 export function semPassosVazios(desenho: Desenho): Desenho {
   const passos = desenho.passos.filter((_, i) => !passoVazio(desenho, i + 1));
