@@ -43,7 +43,10 @@ export function MolduraDaQuadra({ medida, coberto = 0, children }: PropsDaMoldur
     <View testID="entorno" style={[estilos.entorno, { paddingBottom: coberto }]} onLayout={medir}>
       <View
         testID="quadra"
-        style={[estilos.quadra, { width: largura, aspectRatio: proporcaoDe(parte) }]}
+        style={[
+          parte !== "inteira" && estilos.recortada,
+          { width: largura, aspectRatio: proporcaoDe(parte) },
+        ]}
       >
         <ParteDaMoldura value={parte}>
           {children(largura / ENQUADRAMENTOS[parte].largura)}
@@ -64,5 +67,6 @@ const estilos = StyleSheet.create({
     overflow: "hidden",
     backgroundColor: coresDaQuadra.entorno,
   },
-  quadra: { overflow: "hidden" },
+  // Na inteira há marinho dos dois lados, e o anel da peça na lateral aparece todo sobre ele.
+  recortada: { overflow: "hidden" },
 });

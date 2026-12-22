@@ -22,14 +22,27 @@ type Recorte = {
   linhas: readonly [number, number];
   /** De onde até onde se desenha: as linhas e um pouco do que há em volta. */
   vista: readonly [number, number];
+  /** O mesmo, de um lado ao outro. */
+  lados: readonly [number, number];
   /** Quanto a peça cresce em relação ao campo: na quadra inteira, cada metro ocupa menos tela. */
   escala: number;
 };
 
 export const RECORTES: Record<Parte, Recorte> = {
-  ataque: { linhas: [0, QUADRA.meioCampo], vista: [-2, 21.6], escala: 1 },
-  defesa: { linhas: [QUADRA.meioCampo, QUADRA.comprimento], vista: [18.4, 42], escala: 1 },
-  inteira: { linhas: [0, QUADRA.comprimento], vista: [-2, 42], escala: 1.5 },
+  ataque: { linhas: [0, QUADRA.meioCampo], vista: [-2, 21.6], lados: [-1.2, 21.2], escala: 1 },
+  defesa: {
+    linhas: [QUADRA.meioCampo, QUADRA.comprimento],
+    vista: [18.4, 42],
+    lados: [-1.2, 21.2],
+    escala: 1,
+  },
+  // A borda é maior porque a peça também é: em cima da linha, ela aparece inteira.
+  inteira: {
+    linhas: [0, QUADRA.comprimento],
+    vista: [-2.3, 42.3],
+    lados: [-1.7, 21.7],
+    escala: 1.5,
+  },
 };
 
 export function distancia(a: Ponto, b: Ponto): number {

@@ -17,6 +17,7 @@ import {
   tocar,
   tocarDeRelance,
   tocarNaPeca,
+  TODA,
 } from "./editorDeTeste";
 
 jest.mock("expo-router", () =>
@@ -37,7 +38,11 @@ const VAZIO = [18, 10] as const;
 const TEXTO = "O que acontece neste passo";
 
 const abrir = (parte: Parte = "inteira", formacao: "3-1" | "1-2-1" = "3-1") =>
-  abrirEditor(criarTatica({ id: "a", nome: "A", tipo: "Rotação", parte, formacao }), true, 440);
+  abrirEditor(
+    criarTatica({ id: "a", nome: "A", tipo: "Rotação", parte, formacao }),
+    true,
+    parte === "inteira" ? TODA : undefined,
+  );
 async function abrirNoPasso() {
   await abrir();
   await tocar("Gravar o primeiro passo");

@@ -5,8 +5,8 @@ import type { Tatica } from "./tatica";
 
 /** Tamanho do recorte que vira miniatura, em metros. */
 export const JANELA_DA_CAPA = { largura: 14, altura: 13.5 } as const;
-/** Até onde o recorte pode ir, para os lados, sem mostrar o que fica fora do desenho da quadra. */
-const LADOS = [-1.2, 21.2] as const;
+/** O link conta as medidas a partir de 2 m antes da linha de fundo: nenhum canto passa daí. */
+const ALCANCE = [-2, 42] as const;
 
 /** Com as peças maiores o recorte cresce junto, e elas têm o mesmo tamanho em todo cartão. */
 export function janelaDaCapa(parte: Parte): { largura: number; altura: number } {
@@ -17,8 +17,10 @@ export function janelaDaCapa(parte: Parte): { largura: number; altura: number } 
 /** O canto mais perto do pedido em que o recorte não sai do desenho da quadra. */
 function ajustarCanto([x, y]: Ponto, parte: Parte): Ponto {
   const { largura, altura } = janelaDaCapa(parte);
-  const [topo, base] = RECORTES[parte].vista;
-  return [entre(x, LADOS[0], LADOS[1] - largura), entre(y, topo, base - altura)];
+  const { vista, lados } = RECORTES[parte];
+  const topo = Math.max(vista[0], ALCANCE[0]);
+  const base = Math.min(vista[1], ALCANCE[1]);
+  return [entre(x, lados[0], lados[1] - largura), entre(y, topo, base - altura)];
 }
 
 /** Escolhe a capa sozinha: o primeiro passo, em volta da bola. */

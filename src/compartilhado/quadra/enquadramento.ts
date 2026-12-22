@@ -11,8 +11,15 @@ export const ENQUADRAMENTOS: Record<Parte, Enquadramento> = {
 };
 
 function enquadrar(parte: Parte): Enquadramento {
-  const [topo, base] = RECORTES[parte].vista;
-  return { x: -1.2, y: topo, largura: 22.4, altura: centimetros(base - topo) };
+  const { vista, lados } = RECORTES[parte];
+  const [topo, base] = vista;
+  const [esquerda, direita] = lados;
+  return {
+    x: esquerda,
+    y: topo,
+    largura: centimetros(direita - esquerda),
+    altura: centimetros(base - topo),
+  };
 }
 
 /** Largura sobre altura de meia quadra na tela. */

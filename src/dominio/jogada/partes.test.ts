@@ -1,9 +1,11 @@
 import { dentroDaQuadra, distancia, prenderBolaNaQuadra, RECORTES } from "../quadra/medidas";
+import { escreverLink, lerLink } from "../link/link";
 import { escolherCapa, janelaDaCapa, temCapaValida } from "../tatica/capa";
 import { criarTatica } from "../tatica/criar";
 import { lerTatica } from "../tatica/lerTatica";
+import type { Tatica } from "../tatica/tatica";
 import { descreverAcao } from "./acaoDaPosicao";
-import { abrirPasso, moverPeca, passarBola } from "./edicao";
+import { abrirPasso, alcaDaCurva, moverPeca, passarBola } from "./edicao";
 import {
   alternarGoleiro,
   alternarMarcadores,
@@ -152,6 +154,22 @@ describe("o que cada um faz na defesa", () => {
       "Você corre",
       comPassos({ bola: "X3", movimentos: { D: { ate: [12.6, 32] } } }),
     ],
+    [
+      // X3 recebe em [2, 27,4]: chegar a 4 m dele ainda não é apertar.
+      "se aproxima e para a 4 m",
+      "F",
+      "Você corre",
+      comPassos({ bola: "X3", movimentos: { F: { ate: [6, 27.4] } } }),
+    ],
+    [
+      "já estava perto e se afasta, ainda a menos de 3 m",
+      "E",
+      "Você corre",
+      comPassos(
+        { bola: "X3", movimentos: { E: { ate: [2.5, 28.9] } } },
+        { bola: "X3", movimentos: { E: { ate: [4.7, 28.3] } } },
+      ),
+    ],
     ["fica no lugar", "F", "Você fica parado", comPassos({ bola: "X3" })],
     ["toma a bola do adversário", "P", "Você rouba a bola", comPassos({ bola: "P" })],
     [
@@ -210,10 +228,36 @@ describe("quadra inteira", () => {
     });
   });
 
+  it("a alça da curva fica mais longe da corrida, na medida das peças", () => {
+    const folga = (parte: "defesa" | "inteira") => {
+      const desenho = desenharFormacao("3-1", parte);
+      const [x, y] = desenho.inicio.pecas.F!;
+      const corre = moverPeca(abrirPasso(desenho), 1, "F", [x, y - 6]);
+      return Math.abs(alcaDaCurva(corre, 1, "F")![0] - x);
+    };
+    expect(folga("inteira")).toBeCloseTo(folga("defesa") * 1.5);
+  });
+
   it("a capa cresce com as peças e não sai da quadra", () => {
     expect(janelaDaCapa("inteira")).toEqual({ largura: 21, altura: 20.25 });
     const { canto } = escolherCapa(inteira);
     expect(canto[1] + 20.25).toBeCloseTo(42);
+  });
+
+  it("a bola no canto da quadra dá uma capa que cabe no link", () => {
+    const tatica = criarTatica({
+      id: "a",
+      nome: "A",
+      tipo: "Rotação",
+      parte: "inteira",
+      formacao: "3-1",
+    });
+    const [variante] = tatica.variantes;
+    const desenho = passarBola(abrirPasso(variante.desenho), 1, [0, 0]);
+    const capa = escolherCapa(desenho);
+    expect(capa.canto).toEqual([-1.7, -2]);
+    const noCanto = { ...tatica, capa, variantes: [{ ...variante, desenho }] } as Tatica;
+    expect(lerLink(escreverLink(noCanto).split("#")[1]!)).toMatchObject({ tatica: { capa } });
   });
 });
 

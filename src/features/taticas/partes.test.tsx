@@ -34,7 +34,7 @@ afterEach(() => jest.useRealTimers());
 
 const VISTAS: Record<Exclude<Parte, "ataque">, string> = {
   defesa: "-1.2 18.4 22.4 23.6",
-  inteira: "-1.2 -2 22.4 44",
+  inteira: "-1.7 -2.3 23.4 44.6",
 };
 
 /** Um passo: a ala esquerda sobe 4 m. O outro, 1 m, que ainda é ficar parado. */
@@ -57,8 +57,6 @@ const vistas = () =>
 describe.each(["defesa", "inteira"] as const)("na parte %s", (parte) => {
   const tatica = comPassos(parte);
   const [x, y] = tatica.variantes[0].desenho.inicio.pecas.E!;
-  // A ajudante toca contando a partir do alto do ataque.
-  const desvio = parte === "defesa" ? 20.4 : 0;
 
   it("Aprender e a recebida mostram o mesmo recorte", async () => {
     await abrir(tatica);
@@ -73,7 +71,7 @@ describe.each(["defesa", "inteira"] as const)("na parte %s", (parte) => {
   it("Treinar mede o toque em metros da quadra", async () => {
     await abrir(tatica);
     await irParaTreinar();
-    await responder(x + 1.6, y - 4 - desvio);
+    await responder(x + 1.6, y - 4);
     expect(screen.getByText("Certo, a 1,6 m do combinado")).toBeOnTheScreen();
   });
 
@@ -91,7 +89,7 @@ describe.each(["defesa", "inteira"] as const)("na parte %s", (parte) => {
   it("o toque longe diz quantos metros faltaram", async () => {
     await abrir(tatica);
     await irParaTreinar();
-    await tocarNaQuadra(x + 5, y - 4 - desvio);
+    await tocarNaQuadra(x + 5, y - 4);
     expect(screen.getByText("A 5 m do combinado")).toBeOnTheScreen();
   });
 });

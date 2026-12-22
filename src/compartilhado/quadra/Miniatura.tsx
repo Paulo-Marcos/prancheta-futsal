@@ -14,7 +14,7 @@ type Props = {
   passo: number;
   /** Canto de cima do recorte. Sem ele, aparece a parte toda. */
   canto?: Ponto;
-  /** Da linha de cima à de baixo, na largura toda, no lugar do recorte da capa. */
+  /** Da linha de cima à de baixo, na largura de meia quadra, no lugar do recorte da capa. */
   trecho?: readonly [de: number, ate: number];
 };
 
@@ -30,9 +30,11 @@ export function Miniatura({ desenho, passo, canto, trecho }: Props) {
     </G>
   );
   function recortar() {
-    const toda = ENQUADRAMENTOS[parte];
-    if (trecho) return { ...toda, y: trecho[0], altura: trecho[1] - trecho[0] };
-    return canto ? { x: canto[0], y: canto[1], ...janelaDaCapa(parte) } : toda;
+    if (trecho) {
+      return { ...ENQUADRAMENTOS.ataque, y: trecho[0], altura: trecho[1] - trecho[0] };
+    }
+    if (canto) return { x: canto[0], y: canto[1], ...janelaDaCapa(parte) };
+    return ENQUADRAMENTOS[parte];
   }
   return (
     <Svg width="100%" height="100%" viewBox={viewBoxDe(recortar())} aria-hidden>
