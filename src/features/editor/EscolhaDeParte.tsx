@@ -30,7 +30,7 @@ export function EscolhaDeParte({ escolhida, aoEscolher }: Props) {
             style={[estilos.cartao, parte === escolhida && estilos.marcado]}
           >
             <View style={estilos.lugar}>
-              <QuadraVazia parte={parte} altura={parte === "inteira" ? LUGAR : 62} />
+              <QuadraVazia parte={parte} altura={parte === "inteira" ? LUGAR : 60} />
             </View>
             <Texto tamanho={16} peso={700}>
               {nome}
@@ -45,20 +45,20 @@ export function EscolhaDeParte({ escolhida, aoEscolher }: Props) {
   );
 }
 
-const LUGAR = 96;
+const LUGAR = 92;
 
 const estilos = StyleSheet.create({
   partes: { flexDirection: "row", gap: 8 },
   cartao: {
     flex: 1,
     alignItems: "center",
-    gap: 8,
+    gap: 6,
     borderRadius: 16,
     borderWidth: 1.5,
     borderColor: cores.linha,
     paddingHorizontal: 6,
-    paddingTop: 10,
-    paddingBottom: 12,
+    paddingTop: 8,
+    paddingBottom: 10,
     backgroundColor: cores.cartao,
   },
   // A borda cresce para dentro: o cartão não muda de tamanho ao ser marcado.
@@ -67,8 +67,8 @@ const estilos = StyleSheet.create({
     borderWidth: 2.5,
     backgroundColor: cores.azulClaro,
     paddingHorizontal: 5,
-    paddingTop: 9,
-    paddingBottom: 11,
+    paddingTop: 7,
+    paddingBottom: 9,
   },
   lugar: { height: LUGAR, justifyContent: "center" },
   uso: { textAlign: "center", lineHeight: 17 },

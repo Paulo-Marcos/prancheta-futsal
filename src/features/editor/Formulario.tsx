@@ -63,8 +63,9 @@ export function Grupo({ nome, cresce = false, children }: PropsDoGrupo) {
 const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.fundo },
   rolagem: { flex: 1 },
-  campos: { flexGrow: 1, paddingHorizontal: 20, paddingVertical: 12, gap: 12 },
+  // Embaixo, quem separa é o rodapé: em 360x560 os campos cabem também com o aviso do nome.
+  campos: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 4, gap: 12 },
   rodape: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 20 },
-  grupo: { gap: 8 },
+  grupo: { gap: 6 },
   cresce: { flexGrow: 1 },
 });
