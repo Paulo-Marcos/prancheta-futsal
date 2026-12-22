@@ -14,7 +14,7 @@ jest.mock("react-native-safe-area-context", () => ({
 }));
 
 const CODIGO = "0123456789abcdef".repeat(4);
-const VISTO = { convidou: "Rafa", equipe: "Leões", papel: null };
+const VISTO = { convidou: "Rafa", equipe: "Leões", papel: "atleta" };
 const GUARDADO = "prancheta:equipe:convite";
 const usuario = userEvent.setup();
 const tocar = (name: string) => usuario.press(screen.getByRole("button", { name }));
@@ -39,7 +39,7 @@ it("mostra quem chamou, guarda o código e o tira do endereço", async () => {
   expect(conta.entrarComGoogle).toHaveBeenCalledWith("/convite");
 });
 
-it("quem convidou e depois excluiu a conta não tem nome", async () => {
+it("sem o nome de quem chamou, a frase não depende dele", async () => {
   await abrir({ "#": CODIGO }, { visto: valor({ ...VISTO, convidou: null }) });
   expect(screen.getByText("Chamaram você para Leões")).toBeOnTheScreen();
 });
@@ -49,7 +49,9 @@ it("na volta do Google, o convite é o que ficou guardado", async () => {
   await abrir({ code: "do-google" }, { dentro: true });
   expect(conta.concluirEntrada).toHaveBeenCalledWith({ code: "do-google" });
   expect(banco.verConvite).toHaveBeenCalledWith(CODIGO);
-  expect(screen.getByText("Você entra com a conta dani@exemplo.test.")).toBeOnTheScreen();
+  expect(
+    screen.getByText("Você entra como atleta, com a conta dani@exemplo.test."),
+  ).toBeOnTheScreen();
 });
 
 it("desistir no Google mostra o convite de novo, sem erro", async () => {
@@ -59,12 +61,15 @@ it("desistir no Google mostra o convite de novo, sem erro", async () => {
   expect(screen.queryByText(/Não deu/)).toBeNull();
 });
 
-it.each(["atleta", "editor"])("quando o banco diz o papel, a tela diz %s", async (papel) => {
-  await abrir({ "#": CODIGO }, { dentro: true, visto: valor({ ...VISTO, papel }) });
-  expect(
-    screen.getByText(`Você entra como ${papel}, com a conta dani@exemplo.test.`),
-  ).toBeOnTheScreen();
-});
+it.each(["atleta", "editor"])(
+  "quem é chamado para %s lê esse papel antes de entrar",
+  async (papel) => {
+    await abrir({ "#": CODIGO }, { dentro: true, visto: valor({ ...VISTO, papel }) });
+    expect(
+      screen.getByText(`Você entra como ${papel}, com a conta dani@exemplo.test.`),
+    ).toBeOnTheScreen();
+  },
+);
 
 it("entrar na equipe esquece o código e abre a equipe nova", async () => {
   await abrir({ "#": CODIGO }, { dentro: true });

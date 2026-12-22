@@ -58,6 +58,15 @@ export function lerUmDe<T extends string>(opcoes: readonly T[]) {
 
 type Linha = Record<string, unknown>;
 
+/** De uma função do banco que devolve uma linha só, e que chega como lista. */
+export const lerUmaLinha =
+  <T>(lerLinha: (linha: Linha) => T) =>
+  (valor: unknown): T => {
+    const [linha] = lerLista(lerLinha)(valor);
+    if (linha === undefined) throw new Error("O banco não mandou nenhuma linha.");
+    return linha;
+  };
+
 export function lerLista<T>(lerLinha: (linha: Linha) => T) {
   return (valor: unknown): T[] => {
     if (!Array.isArray(valor)) throw new Error("O banco não mandou uma lista.");

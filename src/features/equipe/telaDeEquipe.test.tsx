@@ -207,7 +207,12 @@ describe("mudar alguém", () => {
 });
 
 describe("convidar", () => {
-  const CONVITE = { codigo: "ab".repeat(32), papel: "editor", expiraEm: "2099-12-29T12:00:00Z" };
+  const CONVITE = {
+    id: "este",
+    codigo: "ab".repeat(32),
+    papel: "editor",
+    expiraEm: "2099-12-29T12:00:00Z",
+  };
 
   it("cria com o papel e o prazo escolhidos, diz o papel certo e cancela", async () => {
     await abrir(montarEquipe("dono"));
@@ -223,7 +228,7 @@ describe("convidar", () => {
     // Inteiro, o código não aparece em lugar nenhum da tela.
     expect(JSON.stringify(screen.toJSON())).not.toContain(CONVITE.codigo);
     await tocar("Cancelar este link");
-    expect(banco.cancelarConvite).toHaveBeenCalledWith("leoes", CONVITE);
+    expect(banco.cancelarConvite).toHaveBeenCalledWith("este");
     expect(screen.getByText(/^Link cancelado/)).toBeOnTheScreen();
   });
 

@@ -190,10 +190,7 @@ function Pronto({ equipe, convite, aoCancelar }: PropsDoPronto) {
         tipo="perigo"
         style={estilos.baixo}
         aoTocar={() =>
-          void cancelamento.enviar(
-            () => equipesNoBanco.cancelarConvite(equipe.id, convite),
-            aoCancelar,
-          )
+          void cancelamento.enviar(() => equipesNoBanco.cancelarConvite(convite.id), aoCancelar)
         }
       >
         {cancelamento.enviando ? "Cancelando…" : "Cancelar este link"}

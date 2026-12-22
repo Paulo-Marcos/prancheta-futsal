@@ -12,7 +12,7 @@ import type { OQueTem } from "@/dominio/equipe/exclusao";
 import type { Resposta } from "@/dominio/equipe/falhas";
 import { PAPEIS } from "@/dominio/equipe/papeis";
 import { limparLinha } from "@/dominio/tatica/textos";
-import { contar, lerLista, lerTexto, lerUmDe, mudar, pedir } from "./respostas";
+import { contar, lerLista, lerTexto, lerUmaLinha, lerUmDe, mudar, pedir } from "./respostas";
 
 const PAPEIS_DO_CONVITE = ["editor", "atleta"] as const satisfies readonly PapelDoConvite[];
 
@@ -109,18 +109,18 @@ export function criarEquipes(banco: Banco) {
       const expiraEm = calcularVencimento(Date.now(), dias);
       return pedir(
         banco.rpc("criar_convite", { p_equipe: equipeId, p_papel: papel, p_expira_em: expiraEm }),
-        (codigo) => ({ codigo: lerTexto(codigo), papel, expiraEm }),
+        lerUmaLinha(({ id, token }) => ({
+          id: lerTexto(id),
+          codigo: lerTexto(token),
+          papel,
+          expiraEm,
+        })),
       );
     },
 
-    /** O banco não diz o id do convite que criou: quem o acha é a hora exata em que ele vence. */
-    cancelarConvite: (equipeId: string, { papel, expiraEm }: Convite) =>
+    cancelarConvite: (conviteId: string) =>
       mudar(
-        banco
-          .from("convite")
-          .update({ revogado_em: agora() })
-          .match({ equipe_id: equipeId, papel, expira_em: expiraEm })
-          .select("id"),
+        banco.from("convite").update({ revogado_em: agora() }).eq("id", conviteId).select("id"),
       ),
 
     /** Quantos links ainda valem, dos papéis que a pessoa pode cancelar. */
@@ -148,11 +148,7 @@ export function criarEquipes(banco: Banco) {
 
     /** Não pede que a pessoa tenha entrado. */
     verConvite: (codigo: string) =>
-      pedir(banco.rpc("ver_convite", { p_token: codigo }), (linhas): ConviteVisto => {
-        const [visto] = lerLista(lerConviteVisto)(linhas);
-        if (!visto) throw new Error("O banco não disse de quem é o convite.");
-        return visto;
-      }),
+      pedir(banco.rpc("ver_convite", { p_token: codigo }), lerUmaLinha(lerConviteVisto)),
 
     /** Devolve o id da equipe em que a pessoa entrou, ou em que já estava. */
     aceitarConvite: (codigo: string) =>
@@ -177,7 +173,7 @@ function lerConviteVisto({ convidou, equipe, papel }: Record<string, unknown>): 
   return {
     convidou: convidou === null ? null : lerNome(convidou),
     equipe: lerNome(equipe),
-    papel: PAPEIS_DO_CONVITE.find((este) => este === papel) ?? null,
+    papel: lerUmDe(PAPEIS_DO_CONVITE)(papel),
   };
 }
 

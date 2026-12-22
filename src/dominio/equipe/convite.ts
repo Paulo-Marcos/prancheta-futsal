@@ -9,19 +9,20 @@ export const VALIDADES = [1, 7, 30] as const;
 export type Validade = (typeof VALIDADES)[number];
 
 export type Convite = {
+  /** Para cancelar este, e só este. */
+  id: string;
   codigo: string;
   papel: PapelDoConvite;
-  /** Em ISO, como o banco recebeu: é por ele que o convite se cancela. */
+  /** Em ISO, como o banco recebeu. */
   expiraEm: string;
 };
 
 /** O que se vê antes de entrar. */
 export type ConviteVisto = {
-  /** Nulo quando quem chamou excluiu a conta. */
+  /** Só o primeiro nome. Nulo quando a conta de quem chamou não tem nome. */
   convidou: string | null;
   equipe: string;
-  /** Nulo enquanto o banco não o diz: a tela então não promete papel nenhum. */
-  papel: PapelDoConvite | null;
+  papel: PapelDoConvite;
 };
 
 /** O código que o banco sorteia: 64 algarismos hexadecimais, e nada mais. */

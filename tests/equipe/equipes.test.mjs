@@ -253,11 +253,24 @@ test("mudar o papel de quem já saiu diz que a pessoa não está mais lá", asyn
   });
 });
 
-test("quem não entrou vê quem chamou e a equipe", async () => {
+test("quem não entrou vê quem chamou, a equipe e o papel", async () => {
   const { codigo } = valorDe(await cena.editor.app.convidar(cena.equipe, "atleta", 1));
   const visto = valorDe(await cena.anonimo.app.verConvite(codigo));
-  assert.equal(visto.convidou, "Edi");
-  assert.equal(visto.equipe, "Azul");
+  assert.deepEqual(visto, { convidou: "Edi", equipe: "Azul", papel: "atleta" });
+  const deEditor = valorDe(await cena.dono.app.convidar(cena.equipe, "editor", 1));
+  assert.equal(valorDe(await cena.anonimo.app.verConvite(deEditor.codigo)).papel, "editor");
+});
+
+test("do nome só vem o primeiro, e de conta sem nome não vem nenhum", async () => {
+  for (const [nome, esperado] of [
+    ["Bia Prado", "Bia"],
+    ["Sem nome", null],
+  ]) {
+    const { app } = await entrar(nome);
+    const equipe = valorDe(await app.criar("Roxa"));
+    const { codigo } = valorDe(await app.convidar(equipe, "atleta", 1));
+    assert.equal(valorDe(await cena.anonimo.app.verConvite(codigo)).convidou, esperado);
+  }
 });
 
 test("abrir de novo um convite não muda o papel de quem já está na equipe", async () => {
@@ -266,15 +279,52 @@ test("abrir de novo um convite não muda o papel de quem já está na equipe", a
   assert.equal(await papelDe(cena.editor), "editor");
 });
 
-test("cancelar um link cancela só ele", async () => {
+test("cancelar um link cancela só ele, mesmo com outro igual criado na mesma hora", async (t) => {
+  const agora = Date.now();
+  t.mock.method(Date, "now", () => agora);
   const cancelado = valorDe(await cena.dono.app.convidar(cena.equipe, "atleta", 7));
-  await new Promise((pronto) => setTimeout(pronto, 5));
   const outro = valorDe(await cena.dono.app.convidar(cena.equipe, "atleta", 7));
-  valorDe(await cena.dono.app.cancelarConvite(cena.equipe, cancelado));
+  valorDe(await cena.dono.app.cancelarConvite(cancelado.id));
   assert.deepEqual(await cena.estranho.app.aceitarConvite(cancelado.codigo), {
     falha: "convite_revogado",
   });
   assert.equal(valorDe(await cena.estranho.app.aceitarConvite(outro.codigo)), cena.equipe);
+});
+
+test("cada um só cancela o link que poderia ter criado", async () => {
+  const deEditor = valorDe(await cena.dono.app.convidar(cena.equipe, "editor", 7));
+  const deAtleta = valorDe(await cena.dono.app.convidar(cena.equipe, "atleta", 7));
+  const naoMudou = { falha: "nada_mudou" };
+  assert.deepEqual(await cena.editor.app.cancelarConvite(deEditor.id), naoMudou);
+  for (const quem of ["atleta", "estranho"]) {
+    assert.deepEqual(await cena[quem].app.cancelarConvite(deAtleta.id), naoMudou);
+  }
+  valorDe(await cena.editor.app.cancelarConvite(deAtleta.id));
+});
+
+const DEIXAR_DE_CONVIDAR = {
+  "vira atleta": () => cena.dono.app.mudarPapel(cena.equipe, cena.editor.id, "atleta"),
+  sai: () => cena.editor.app.remover(cena.equipe, cena.editor.id),
+  "exclui a conta": () => cena.editor.app.excluirConta(),
+};
+for (const [oQueFaz, fazer] of Object.entries(DEIXAR_DE_CONVIDAR)) {
+  test(`quem criou o link ${oQueFaz}: o link dele cai, e o de atleta do dono fica`, async () => {
+    const dele = valorDe(await cena.editor.app.convidar(cena.equipe, "atleta", 7));
+    const doDono = valorDe(await cena.dono.app.convidar(cena.equipe, "atleta", 7));
+    valorDe(await fazer());
+    const revogado = { falha: "convite_revogado" };
+    assert.deepEqual(await cena.anonimo.app.verConvite(dele.codigo), revogado);
+    assert.deepEqual(await cena.estranho.app.aceitarConvite(dele.codigo), revogado);
+    valorDe(await cena.anonimo.app.verConvite(doDono.codigo));
+  });
+}
+
+test("com 10 equipes não se cria outra nem se recebe a posse de mais uma", async () => {
+  for (let n = 1; n <= 10; n++) valorDe(await cena.colega.app.criar(`Equipe ${n}`));
+  const noLimite = { falha: "limite_atingido" };
+  assert.deepEqual(await cena.colega.app.criar("Equipe 11"), noLimite);
+  assert.deepEqual(await cena.dono.app.passarPosse(cena.equipe, cena.colega.id), noLimite);
+  assert.equal(await papelDe(cena.dono), "dono");
 });
 
 test("contar e cancelar todos os links alcança os que a pessoa pode cancelar", async () => {
@@ -351,6 +401,11 @@ test("resposta em formato que o app não conhece é defeito, e não quebra a tel
     assert.deepEqual(await responder(corpo).ler("alguém"), { falha: "defeito" }, corpo);
   }
   assert.deepEqual(await responder("[]").verConvite("a"), { falha: "defeito" });
+  const semPapel = '[{"convidou":null,"equipe":"Azul","papel":"dono"}]';
+  assert.deepEqual(await responder(semPapel).verConvite("a"), { falha: "defeito" });
+  for (const corpo of ["[]", '"so-o-token"', '[{"token":"a"}]']) {
+    assert.deepEqual(await responder(corpo).convidar("a", "atleta", 7), { falha: "defeito" });
+  }
   assert.deepEqual(await responder('{"message":"convite_novo"}', 400).criar("a"), {
     falha: "defeito",
   });

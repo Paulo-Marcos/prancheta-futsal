@@ -268,7 +268,7 @@ for (const tamanho of TAMANHOS) {
     await pagina.goto(`${site}/`);
     await pagina.evaluate((dados) => Object.assign(localStorage, dados), DA_PESSOA);
     await pagina.goto(link);
-    await atleta.ver(/^Dani.* chamou você para Leões da Vila$/);
+    await atleta.ver(/^Dani chamou você para Leões da Vila$/);
     await conferirTela(atleta, "EqConvite");
     naRota(atleta, "/convite");
     await entrarComo(atleta, "Cancelar");
@@ -276,7 +276,7 @@ for (const tamanho of TAMANHOS) {
     naRota(atleta, "/convite");
     await conferirSemErro(atleta);
     await entrarComo(atleta, nomeDele);
-    await atleta.ver(rafa.email);
+    await atleta.ver(`Você entra como atleta, com a conta ${rafa.email}.`);
     naRota(atleta, "/convite");
     await conferirTela(atleta, "EqConviteDentro");
     await atleta.tocar("Entrar na equipe");
@@ -450,10 +450,20 @@ for (const tamanho of TAMANHOS) {
     await entrarComo(tecnico, cria);
     const link = await criarEConvidar(tecnico, "Associação Atlética do Bairro São João", /^Editor/);
     await tecnico.tocar("Fechar");
+    const outroLink = await convidar(tecnico, /^Editor/);
+    await tecnico.tocar("Cancelar este link");
+    await tecnico.ver("Link cancelado. Quem abrir não entra mais.");
+    await conferirTela(tecnico, "estado-link-cancelado");
+    await tecnico.tocar("Fechar");
 
     const outro = await novoAparelho(tamanho);
+    await outro.pagina.goto(outroLink);
+    await outro.ver("Este convite não vale mais");
+    await outro.pagina.goto(`${site}/`);
     await outro.pagina.goto(link);
+    await outro.ver("chamou você para");
     await entrarComo(outro, chega);
+    await outro.ver("Você entra como editor, com a conta");
     await outro.botao("Entrar na equipe").waitFor();
     await conferirTela(outro, "EqConviteDentro-nome-longo");
     await encher();

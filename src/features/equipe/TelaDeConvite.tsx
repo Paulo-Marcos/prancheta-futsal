@@ -104,7 +104,7 @@ function JaDentro({ capa, visto, conta, codigo, reler }: PropsDeDentro) {
   if (falha === "equipe_cheia") return <Cheia equipe={visto.equipe} />;
   if (falha && NAO_VALE.includes(falha)) return <NaoVale falha={falha} />;
 
-  const como = visto.papel ? `como ${NOME_DO_PAPEL[visto.papel].toLowerCase()}, ` : "";
+  const papel = NOME_DO_PAPEL[visto.papel].toLowerCase();
   const aceitar = () =>
     enviar(
       () => equipesNoBanco.aceitarConvite(codigo),
@@ -114,7 +114,11 @@ function JaDentro({ capa, visto, conta, codigo, reler }: PropsDeDentro) {
       },
     );
   return (
-    <Chamado capa={capa} visto={visto} texto={`Você entra ${como}com a conta ${conta.email}.`}>
+    <Chamado
+      capa={capa}
+      visto={visto}
+      texto={`Você entra como ${papel}, com a conta ${conta.email}.`}
+    >
       {falha && <Alerta {...FRASES[falha]} />}
       <Botao aoTocar={() => void aceitar()}>{enviando ? "Entrando…" : "Entrar na equipe"}</Botao>
       <Botao tipo="secundario" aoTocar={irParaTaticas}>
