@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, render, screen, userEvent } from "@testing-library/react-native";
 import { Redirect } from "expo-router";
-import { StyleSheet, Text } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { temMarcadores } from "@/dominio/jogada/formacoes";
 import { agruparTipos } from "@/dominio/tatica/tipos";
 import { taticasNoAparelho } from "@/infraestrutura/aparelho/taticas";
@@ -10,7 +10,7 @@ import { comecarTatica } from "./comeco";
 import { EditorDeNova } from "./EditorDeNova";
 import { EscolhaDeTipo } from "./EscolhaDeTipo";
 import { passarOEco, TATICA, tentarSair } from "./editorDeTeste";
-import { saida } from "./rotasDeTeste";
+import { saida, tela } from "./rotasDeTeste";
 import { TaticaPropria } from "./TaticaPropria";
 import type { Leitura } from "./useTaticasGuardadas";
 import { TelaDeCopiar } from "./TelaDeCopiar";
@@ -51,16 +51,18 @@ beforeEach(async () => {
 describe("Criar tática", () => {
   const aoAbrirQuadra = jest.fn();
   const aoCopiar = jest.fn();
-  beforeEach(() =>
-    render(
-      <TelaDeCriar
-        grupos={agruparTipos([])}
-        aoCriarTipo={guardou}
-        aoAbrirQuadra={aoAbrirQuadra}
-        aoCopiar={aoCopiar}
-      />,
-    ),
+  const criar = () => (
+    <TelaDeCriar
+      grupos={agruparTipos([])}
+      aoCriarTipo={guardou}
+      aoAbrirQuadra={aoAbrirQuadra}
+      aoCopiar={aoCopiar}
+    />
   );
+  beforeEach(async () => {
+    tela.emFoco = true;
+    await render(criar());
+  });
 
   it("exige nome para abrir a quadra", async () => {
     await escrever(/^Nome/, "   ");
@@ -136,6 +138,29 @@ describe("Criar tática", () => {
     await act(() => saida.tentar({ repeat: saida.repetir }));
     expect(botao("Continuar")).toBeOnTheScreen();
     expect(saida.segura).toBe(false);
+  });
+
+  it("só segura a saída enquanto está na frente: copiar deixa a tela atrás", async () => {
+    await escrever(/^Nome/, "Saída");
+    await continuar();
+    expect(saida.segura).toBe(true);
+    tela.emFoco = false;
+    await screen.rerender(criar());
+    expect(saida.segura).toBe(false);
+    // De volta da cópia, voltar é de novo uma etapa.
+    tela.emFoco = true;
+    await screen.rerender(criar());
+    expect(saida.segura).toBe(true);
+  });
+
+  it("na inteira, o cartão mostra a metade em que a bola começa", async () => {
+    await escrever(/^Nome/, "Saída");
+    await pessoa.press(opcao("Inteira. Saída, contra-ataque"));
+    await continuar();
+    const topo = (nome: string) =>
+      opcao(nome).queryAll(({ type }) => type === "RNSVGSvgView")[0]!.props.minY;
+    expect(topo("3-1")).toBe(17.6);
+    expect(topo("Pressão alta")).toBe(-2);
   });
 
   it("trocar de parte troca a partida, que podia não existir na outra", async () => {

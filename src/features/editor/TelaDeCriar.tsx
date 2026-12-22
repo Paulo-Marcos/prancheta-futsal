@@ -1,3 +1,4 @@
+import { useIsFocused } from "expo-router";
 import { useRef, useState, type ComponentRef } from "react";
 import type { TextInput } from "react-native";
 import { CampoDeTexto } from "@/compartilhado/controles/CampoDeTexto";
@@ -37,8 +38,9 @@ export function TelaDeCriar({ grupos, aoCriarTipo, aoAbrirQuadra, aoCopiar }: Pr
   const { marcarMudanca, ehEco } = useEcoDoToque();
   const semNome = nome === "";
 
-  // Voltar, no navegador e no Android, volta uma etapa. Quem segue adiante solta a tela antes.
-  const soltar = useVoltarFecha(etapa === "comeco", voltarAosDados);
+  // Voltar, no navegador e no Android, volta uma etapa. Quem segue adiante solta a tela antes, e
+  // quem foi copiar a deixa atrás: ali ela não pode segurar a saída de outra.
+  const soltar = useVoltarFecha(useIsFocused() && etapa === "comeco", voltarAosDados);
 
   function voltarAosDados() {
     setEtapa("dados");
