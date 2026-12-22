@@ -1,15 +1,20 @@
 import { Redirect } from "expo-router";
 import { useState, useSyncExternalStore } from "react";
 import type { Tatica } from "@/dominio/tatica/tatica";
-import { sortearId, taticasNoAparelho } from "@/infraestrutura/aparelho/taticas";
+import { podeEditar } from "@/compartilhado/lugar/lugar";
+import { sortearId } from "@/infraestrutura/aparelho/registros";
+import { EQUIPE_LIGADA } from "@/infraestrutura/equipe/configuracao";
 import { comecarTatica, primeiro, type Pedido } from "./comeco";
 import { TelaDoEditor } from "./TelaDoEditor";
+import { useTaticasGuardadas } from "./useTaticasGuardadas";
 
 type Props = {
   pedido: Pedido;
   prontas: readonly Tatica[];
   aoConcluir: (id: string) => void;
 };
+
+const EM_EDICAO = { emEdicao: true };
 
 /** A página exportada não conhece o endereço: a tática só nasce no aparelho da pessoa. */
 export function EditorDeNova(props: Props) {
@@ -23,13 +28,18 @@ export function EditorDeNova(props: Props) {
 
 function Rascunho({ pedido, prontas, aoConcluir }: Props) {
   const [rascunho] = useState(() => comecarTatica(sortearId(), pedido, prontas));
+  const { leitura, lugar, guardar, rascunhoDe } = useTaticasGuardadas(EM_EDICAO);
   if (!rascunho) return <Redirect href="/criar" />;
+  // Sem saber onde a pessoa está, a tática nova iria parar no lugar errado.
+  if (EQUIPE_LIGADA && leitura === "lendo") return null;
+  if (!podeEditar(lugar)) return <Redirect href="/" />;
   return (
     <TelaDoEditor
       tatica={rascunho}
       nova
       varianteInicial={primeiro(pedido.variante)}
-      aoSalvar={taticasNoAparelho.guardar}
+      guarda={rascunhoDe(rascunho.id)}
+      aoSalvar={guardar}
       aoConcluir={() => aoConcluir(rascunho.id)}
     />
   );

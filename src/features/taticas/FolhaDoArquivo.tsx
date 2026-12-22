@@ -24,6 +24,8 @@ export type Arquivo = {
   aoConferirUso: () => Promise<Uso>;
   /** Confere o uso de novo antes: outra aba pode tê-la posto num treino. */
   aoApagar: () => Promise<"apagou" | "recusou" | Exclude<Uso, "nenhum">>;
+  /** Presente quando ela é da equipe: o que se faz aqui vale para todo mundo. */
+  equipe?: string;
   /** Leva para onde a pessoa estava antes da tática. */
   aoConcluir: () => void;
 };
@@ -76,7 +78,16 @@ export function FolhaDoArquivo({ nome, minha, arquivo, folha, aoMudarFolha }: Pr
   }
 
   async function apagar() {
-    const fim = await arquivo.aoApagar();
+    let fim: Awaited<ReturnType<Arquivo["aoApagar"]>> = "recusou";
+    const recusa = await tentarGuardar(async () => {
+      fim = await arquivo.aoApagar();
+      return true;
+    });
+    if (recusa !== null) return { falha: recusa };
+    return responder(fim);
+  }
+
+  function responder(fim: Awaited<ReturnType<Arquivo["aoApagar"]>>) {
     if (fim === "apagou") return null;
     if (fim === "recusou") return { falha: "O aparelho não apagou. Tente de novo." };
     return { pergunta: "arquivar", uso: fim, falha: NAO_APAGA_MAIS[fim] } as const;
@@ -91,7 +102,7 @@ export function FolhaDoArquivo({ nome, minha, arquivo, folha, aoMudarFolha }: Pr
     return (
       <Gaveta titulo="Apagar para sempre?" comFechar aoFechar={fechar}>
         <Texto tamanho={16} style={estilos.explicacao}>
-          {`“${nome}” e suas variantes somem deste celular. Não dá para desfazer.`}
+          {`“${nome}” e suas variantes somem ${arquivo.equipe ? `para todo mundo em ${arquivo.equipe}` : "deste celular"}. Não dá para desfazer.`}
         </Texto>
         <NaoGuardou falha={folha.falha} />
         <View style={estilos.botoes}>
@@ -114,7 +125,7 @@ export function FolhaDoArquivo({ nome, minha, arquivo, folha, aoMudarFolha }: Pr
   return (
     <Gaveta titulo="Arquivar tática?" comFechar aoFechar={fechar}>
       <Texto tamanho={16} style={estilos.explicacao}>
-        {`Ela sai da lista${continua}. Para trazer de volta, abra o filtro e toque em Arquivadas.`}
+        {`Ela sai da lista${arquivo.equipe ? " de toda a equipe" : ""}${continua}. Para trazer de volta, abra o filtro e toque em Arquivadas.`}
       </Texto>
       <NaoGuardou falha={folha.falha} />
       <View style={estilos.botoes}>

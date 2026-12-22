@@ -18,6 +18,7 @@ import type { Tatica } from "@/dominio/tatica/tatica";
 import { FolhaDeCompartilhar } from "./compartilhar/FolhaDeCompartilhar";
 import { enderecarTatica, type Origem } from "./enderecarTatica";
 import { FolhaDoArquivo, type Arquivo } from "./FolhaDoArquivo";
+import { BotaoDeQuemEstudou, FolhaDeQuemEstudou, type Turma } from "./QuemEstudou";
 import type { usePainelDeOpcoes } from "./usePainelDeOpcoes";
 
 export type PropsDasOpcoes = {
@@ -30,6 +31,10 @@ export type PropsDasOpcoes = {
   aoEscolherPosicao: (posicao: Posicao) => void;
   /** A pessoa criou esta tática e pode mudá-la. As de exemplo só se copiam. */
   editavel: boolean;
+  /** Falso para quem só vê: sem onde pôr a cópia, não há o que copiar. */
+  podeCopiar?: boolean;
+  /** Presente na que é só deste celular, para quem pode pôr táticas numa equipe. */
+  aoLevar?: () => void;
   origem?: Origem;
   /** Ausente na que chegou por link: só se marca a que está na lista. */
   estudo?: Estudo;
@@ -44,6 +49,8 @@ export type Estudo = {
   marcado: boolean;
   /** Diz se guardou. */
   aoMarcar: (marcado: boolean) => Promise<boolean>;
+  /** Presente para quem cuida da equipe. */
+  turma?: Turma;
 };
 
 type Props = PropsDasOpcoes & {
@@ -60,8 +67,9 @@ export const ESPACO_DA_ABA = LARGURA_DA_ABA - RESPIRO.painel + RESPIRO.texto;
 /** A aba na borda e o painel que ela abre. O que se escolhe vale na hora, com o painel aberto. */
 export function Opcoes({ aoSair, ...props }: Props) {
   const { painel, tatica, variante, aoEscolherVariante, posicao, aoEscolherPosicao } = props;
-  const { editavel, arquivo } = props;
+  const { editavel, arquivo, estudo } = props;
   const [compartilhando, setCompartilhando] = useState(false);
+  const [vendoQuem, setVendoQuem] = useState(false);
 
   function sair() {
     painel.sumir();
@@ -124,10 +132,18 @@ export function Opcoes({ aoSair, ...props }: Props) {
             />
           </Secao>
         )}
-        <Acoes {...props} aoSair={sair} aoCompartilhar={() => setCompartilhando(true)} />
+        <Acoes
+          {...props}
+          aoSair={sair}
+          aoCompartilhar={() => setCompartilhando(true)}
+          aoVerQuemEstudou={() => setVendoQuem(true)}
+        />
       </PainelLateral>
       {compartilhando && (
         <FolhaDeCompartilhar tatica={tatica} aoFechar={() => setCompartilhando(false)} />
+      )}
+      {vendoQuem && estudo?.turma && (
+        <FolhaDeQuemEstudou turma={estudo.turma} aoFechar={() => setVendoQuem(false)} />
       )}
     </>
   );
@@ -135,16 +151,25 @@ export function Opcoes({ aoSair, ...props }: Props) {
 
 type AcoesProps = Pick<
   PropsDasOpcoes,
-  "painel" | "tatica" | "editavel" | "origem" | "estudo" | "arquivo" | "guardar"
+  | "painel"
+  | "tatica"
+  | "editavel"
+  | "podeCopiar"
+  | "aoLevar"
+  | "origem"
+  | "estudo"
+  | "arquivo"
+  | "guardar"
 > & {
   /** Fecha o painel, porque a ação leva a outro lugar. */
   aoSair: () => void;
   aoCompartilhar: () => void;
+  aoVerQuemEstudou: () => void;
 };
 
 function Acoes(props: AcoesProps) {
-  const { painel, tatica, editavel, origem, estudo, arquivo, guardar } = props;
-  const { aoSair, aoCompartilhar } = props;
+  const { painel, tatica, editavel, podeCopiar = true, aoLevar, origem } = props;
+  const { estudo, arquivo, guardar, aoSair, aoCompartilhar, aoVerQuemEstudou } = props;
   const [falha, setFalha] = useState<string | null>(null);
   // "Arquivar" e "Desarquivar" nascem um no lugar do outro.
   const { marcarMudanca, ehEco } = useEcoDoToque();
@@ -180,7 +205,7 @@ function Acoes(props: AcoesProps) {
   }
   return (
     <View style={estilos.acoes}>
-      {estudo && <ChaveDoEstudo {...estudo} />}
+      {estudo && <ChaveDoEstudo {...estudo} aoVerQuem={sairPara(aoVerQuemEstudou)} />}
       <NaoGuardou falha={falha} />
       <View testID="acoes-da-tatica" style={estilos.grade}>
         <Acao icone="compartilhar" nome="Compartilhar" aoTocar={sairPara(aoCompartilhar)} />
@@ -198,14 +223,16 @@ function Acoes(props: AcoesProps) {
             />
           </>
         ) : (
-          <Acao
-            icone="lapis"
-            nome="Editar cópia"
-            aoTocar={irPara({
-              pathname: "/criar/quadra",
-              params: { copiar: tatica.id, variante: origem?.variante },
-            })}
-          />
+          podeCopiar && (
+            <Acao
+              icone="lapis"
+              nome="Editar cópia"
+              aoTocar={irPara({
+                pathname: "/criar/quadra",
+                params: { copiar: tatica.id, variante: origem?.variante },
+              })}
+            />
+          )
         )}
         {arquivo &&
           (arquivo.arquivada ? (
@@ -217,30 +244,50 @@ function Acoes(props: AcoesProps) {
           ) : (
             <Acao icone="arquivar" nome="Arquivar" aoTocar={() => void perguntar(arquivo)} />
           ))}
+        {aoLevar && (
+          <Acao icone="gente" nome="Levar para a equipe" larga aoTocar={sairPara(aoLevar)} />
+        )}
       </View>
     </View>
   );
 }
 
-function ChaveDoEstudo({ marcado, aoMarcar }: Estudo) {
+type ChaveProps = Estudo & { aoVerQuem: () => void };
+
+function ChaveDoEstudo({ marcado, aoMarcar, turma, aoVerQuem }: ChaveProps) {
   const [falha, setFalha] = useState<string | null>(null);
   const trocar = async () => setFalha(await tentarGuardar(() => aoMarcar(!marcado)));
   return (
     <View>
-      <Interruptor nome="Já estudei" ligado={marcado} aoTocar={() => void trocar()} />
+      <View style={estilos.estudo}>
+        <View style={!turma && estilos.chave}>
+          <Interruptor nome="Já estudei" ligado={marcado} aoTocar={() => void trocar()} />
+        </View>
+        {turma && <BotaoDeQuemEstudou turma={turma} aoTocar={aoVerQuem} />}
+      </View>
       <NaoGuardou falha={falha} />
     </View>
   );
 }
 
-type AcaoProps = { icone: NomeDeIcone; nome: string; aoTocar: () => void };
+type AcaoProps = {
+  icone: NomeDeIcone;
+  nome: string;
+  aoTocar: () => void;
+  /** Ocupa a linha: o nome não cabe na metade. */
+  larga?: boolean;
+};
 
-function Acao({ icone, nome, aoTocar }: AcaoProps) {
+function Acao({ icone, nome, aoTocar, larga = false }: AcaoProps) {
   return (
     <Pressable
       role="button"
       onPress={aoTocar}
-      style={({ pressed }) => [estilos.acao, pressed && estilos.pressionada]}
+      style={({ pressed }) => [
+        estilos.acao,
+        larga && estilos.larga,
+        pressed && estilos.pressionada,
+      ]}
     >
       <Icone nome={icone} cor={cores.azul} tamanho={20} />
       <Texto tamanho={14} peso={700} cor={cores.azul} numberOfLines={1}>
@@ -347,5 +394,8 @@ const estilos = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
+  larga: { width: "100%", justifyContent: "center" },
   pressionada: { opacity: 0.6 },
+  estudo: { flexDirection: "row", alignItems: "center", gap: 12 },
+  chave: { flexGrow: 1 },
 });

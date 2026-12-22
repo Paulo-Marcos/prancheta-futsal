@@ -2,6 +2,8 @@ import { ScrollViewStyleReset, useServerDocumentContext } from "expo-router/html
 import type { PropsWithChildren } from "react";
 import { cores } from "@/compartilhado/tema/tema";
 import { ESCONDER_ARQUIVADAS } from "@/infraestrutura/aparelho/arquivadasNaAbertura";
+import { EQUIPE_LIGADA } from "@/infraestrutura/equipe/configuracao";
+import { esconderOQueNaoEDaEquipe } from "@/infraestrutura/equipe/naAbertura";
 
 /** Pasta em que o site mora. O Expo preenche com o `baseUrl` do app.json ao exportar. */
 const BASE = process.env.EXPO_BASE_URL ?? "";
@@ -25,6 +27,9 @@ export default function Casca({ children }: PropsWithChildren) {
         <ScrollViewStyleReset />
         <style dangerouslySetInnerHTML={{ __html: ESTILO }} />
         <script dangerouslySetInnerHTML={{ __html: ESCONDER_ARQUIVADAS }} />
+        {EQUIPE_LIGADA && (
+          <script dangerouslySetInnerHTML={{ __html: esconderOQueNaoEDaEquipe(BASE) }} />
+        )}
         {headNodes}
       </head>
       <body {...bodyAttributes}>

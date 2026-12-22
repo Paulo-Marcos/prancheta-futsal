@@ -1,7 +1,10 @@
+import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { Gaveta } from "@/compartilhado/controles/Gaveta";
 import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
+import { NaoSubiu } from "@/infraestrutura/equipe/recusa";
+import { enderecarFim, JanelaDaRecusa } from "../lugar/JanelaDaRecusa";
 import type { useGravacao } from "./useGravacao";
 
 type Gravacao = ReturnType<typeof useGravacao>;
@@ -13,9 +16,25 @@ type Props = {
 
 /** O que aparece entre pedir para sair e estar salvo. A falha fala mais alto que a pergunta. */
 export function JanelasDaGravacao({ gravacao, perda }: Props) {
-  if (gravacao.falhou) return <NaoSalvou gravacao={gravacao} falha={gravacao.falhou} />;
+  const { falhou } = gravacao;
+  if (falhou instanceof NaoSubiu) return <NaoFoiParaAEquipe gravacao={gravacao} falha={falhou} />;
+  if (falhou) return <NaoSalvou gravacao={gravacao} falha={falhou} />;
   if (gravacao.saindo) return <SairSemSalvar gravacao={gravacao} perda={perda()} />;
   return null;
+}
+
+function NaoFoiParaAEquipe({ gravacao, falha }: { gravacao: Gravacao; falha: NaoSubiu }) {
+  return (
+    <JanelaDaRecusa
+      falha={falha}
+      aoTentar={gravacao.tentarDeNovo}
+      aoContinuar={gravacao.ficar}
+      aoTerminar={(fim) => {
+        gravacao.liberar();
+        router.dismissTo(enderecarFim(fim));
+      }}
+    />
+  );
 }
 
 function SairSemSalvar({ gravacao, perda }: { gravacao: Gravacao; perda: string }) {

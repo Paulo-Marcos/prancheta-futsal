@@ -38,13 +38,15 @@ type Props = {
   folha: Folha;
   aoMudarFolha: (folha: Folha) => void;
   aoMudar: (treino: Treino) => void;
+  /** O servidor ainda não respondeu. */
+  salvando: boolean;
   aoSalvar: () => void;
   aoSeguir: () => void;
 };
 
 export function EtapaDosDados(props: Props) {
   const { treino, novo, hoje, treinos, faltas, campoDoFoco, campoDoLocal, volta, comFoco } = props;
-  const { folha, aoMudarFolha: setFolha, aoMudar, aoSalvar, aoSeguir } = props;
+  const { folha, aoMudarFolha: setFolha, aoMudar, salvando, aoSalvar, aoSeguir } = props;
   const fechar = () => setFolha(null);
   const viraODia = terminaNoDiaSeguinte(treino);
 
@@ -52,7 +54,11 @@ export function EtapaDosDados(props: Props) {
     <Quadro
       titulo={novo ? "Marcar treino" : "Editar treino"}
       volta={volta}
-      acao={!novo && <BotaoDoTopo aoTocar={aoSalvar}>Salvar treino</BotaoDoTopo>}
+      acao={
+        !novo && (
+          <BotaoDoTopo aoTocar={aoSalvar}>{salvando ? "Salvando…" : "Salvar treino"}</BotaoDoTopo>
+        )
+      }
       rodape={
         <Botao aoTocar={aoSeguir} comFoco={comFoco}>
           Montar o roteiro

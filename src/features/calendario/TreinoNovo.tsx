@@ -1,11 +1,13 @@
+import { Redirect } from "expo-router";
 import { useState } from "react";
 import { Carregando } from "@/compartilhado/controles/Carregando";
+import { podeEditar } from "@/compartilhado/lugar/lugar";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import type { Agora } from "@/dominio/treino/agenda";
 import { ehDia } from "@/dominio/treino/dia";
 import { criarTreino } from "@/dominio/treino/treino";
 import { sortearId } from "@/infraestrutura/aparelho/registros";
-import { treinosNoAparelho } from "@/infraestrutura/aparelho/treinos";
+import { EQUIPE_LIGADA } from "@/infraestrutura/equipe/configuracao";
 import { EditorDeTreino } from "./EditorDeTreino";
 import { Quadro } from "./Quadro";
 import { VOLTA_AOS_TREINOS } from "./TreinoGuardado";
@@ -20,6 +22,8 @@ type Props = {
   arquivadas?: ReadonlySet<string>;
   aoConcluir: (id: string) => void;
 };
+
+const EM_EDICAO = { emEdicao: true };
 
 /** O rascunho só nasce no aparelho da pessoa: antes não há relógio para dizer que dia é hoje. */
 export function TreinoNovo({ taticas, ...resto }: Props) {
@@ -37,10 +41,13 @@ export function TreinoNovo({ taticas, ...resto }: Props) {
 type RascunhoProps = Props & { taticas: readonly Tatica[]; agora: Agora };
 
 function Rascunho({ dia, taticas, arquivadas, agora, aoConcluir }: RascunhoProps) {
-  const { leitura } = useTreinosGuardados();
+  const { leitura, lugar, guardar, rascunhoDe } = useTreinosGuardados(EM_EDICAO);
   const [rascunho] = useState(() =>
     criarTreino({ id: sortearId(), dia: ehDia(dia) ? dia : agora.dia }),
   );
+  // Sem saber onde a pessoa está, o treino novo iria parar no lugar errado.
+  if (EQUIPE_LIGADA && leitura === "lendo") return null;
+  if (!podeEditar(lugar)) return <Redirect href="/treinos" />;
   return (
     <EditorDeTreino
       treino={rascunho}
@@ -50,7 +57,8 @@ function Rascunho({ dia, taticas, arquivadas, agora, aoConcluir }: RascunhoProps
       taticas={taticas}
       arquivadas={arquivadas}
       volta={VOLTA_AOS_TREINOS}
-      aoSalvar={treinosNoAparelho.guardar}
+      guarda={rascunhoDe(rascunho.id)}
+      aoSalvar={guardar}
       aoConcluir={() => aoConcluir(rascunho.id)}
     />
   );

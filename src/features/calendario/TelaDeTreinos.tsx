@@ -24,9 +24,23 @@ type Props = {
   aoTentar: () => void;
   /** Com o dia, quando a pessoa já escolheu um. */
   aoMarcar: (dia?: Dia) => void;
+  /** A pessoa pode marcar treinos neste lugar. */
+  podeMarcar?: boolean;
+  /** Troca de equipe, para quem tem uma. */
+  lugar?: ReactNode;
+  /** Embaixo do título, sem rolar com a lista. */
+  faixa?: ReactNode;
+  /** No começo da lista. */
+  pendentes?: ReactNode;
+  /** No lugar do calendário, quando a equipe nunca abriu aqui. */
+  semCopia?: ReactNode;
+  /** De que equipe eles são. Sem ela, do aparelho. */
+  equipeId?: string;
 };
 
-export function TelaDeTreinos({ leitura, agora, aoTentar, aoMarcar }: Props) {
+export function TelaDeTreinos(props: Props) {
+  const { leitura, agora, aoTentar, aoMarcar, podeMarcar = true } = props;
+  const { lugar, faixa, pendentes, semCopia, equipeId } = props;
   const margens = useSafeAreaInsets();
   return (
     <View style={estilos.tela}>
@@ -36,12 +50,16 @@ export function TelaDeTreinos({ leitura, agora, aoTentar, aoMarcar }: Props) {
           <Texto role="heading" aria-level={1} tamanho={26} peso={800} style={estilos.titulo}>
             Treinos
           </Texto>
-          <Link href="/treinos/novo" asChild>
-            <Pressable aria-label="Marcar treino" style={estilos.marcar}>
-              <Icone nome="mais" cor={cores.cartao} espessura={2.4} />
-            </Pressable>
-          </Link>
+          {lugar}
+          {podeMarcar && (
+            <Link href="/treinos/novo" asChild>
+              <Pressable aria-label="Marcar treino" style={estilos.marcar}>
+                <Icone nome="mais" cor={cores.cartao} espessura={2.4} />
+              </Pressable>
+            </Link>
+          )}
         </View>
+        {faixa && <View style={estilos.faixa}>{faixa}</View>}
         {leitura === "falhou" ? (
           <View style={estilos.recado}>
             <NadaAbriu aoTentar={aoTentar} />
@@ -50,18 +68,34 @@ export function TelaDeTreinos({ leitura, agora, aoTentar, aoMarcar }: Props) {
           <View style={estilos.recado}>
             <Carregando texto="Abrindo os treinos…" />
           </View>
+        ) : semCopia ? (
+          <View style={estilos.recado}>{semCopia}</View>
         ) : (
-          <Agenda guardados={leitura} agora={agora} aoMarcar={aoMarcar} />
+          <Agenda
+            // Em outro lugar, o mês e o dia tocado recomeçam.
+            key={equipeId}
+            guardados={leitura}
+            agora={agora}
+            aoMarcar={podeMarcar ? aoMarcar : null}
+            pendentes={pendentes}
+            naEquipe={equipeId !== undefined}
+          />
         )}
       </Coluna>
     </View>
   );
 }
 
-type AgendaProps = Pick<Props, "aoMarcar"> & { guardados: TreinosGuardados; agora: Agora };
+type AgendaProps = Pick<Props, "pendentes"> & {
+  guardados: TreinosGuardados;
+  agora: Agora;
+  naEquipe: boolean;
+  /** Nulo para quem só vê. */
+  aoMarcar: Props["aoMarcar"] | null;
+};
 
 /** O mês em cima e, embaixo, os próximos treinos ou os do dia tocado. */
-function Agenda({ guardados, agora, aoMarcar }: AgendaProps) {
+function Agenda({ guardados, agora, naEquipe, aoMarcar, pendentes }: AgendaProps) {
   const treinos = guardados.bons;
   const [mes, setMes] = useState(mesDe(agora.dia));
   const [tocado, setTocado] = useState<Dia | null>(null);
@@ -89,7 +123,7 @@ function Agenda({ guardados, agora, aoMarcar }: AgendaProps) {
         />
       </View>
       <View style={estilos.titulos} aria-live="polite">
-        <Texto role="heading" aria-level={2} tamanho={17} peso={800} style={estilos.titulo}>
+        <Texto role="heading" aria-level={2} tamanho={17} peso={800} style={estilos.subtitulo}>
           {tocado
             ? nomearDia(tocado, agora.dia)
             : proximos.length > 0 || haFechados
@@ -105,23 +139,30 @@ function Agenda({ guardados, agora, aoMarcar }: AgendaProps) {
         )}
       </View>
       <ScrollView testID="lista-de-treinos" contentContainerStyle={estilos.lista}>
-        <AvisoDeLeitura {...guardados} />
+        {pendentes}
+        <AvisoDeLeitura {...guardados} naEquipe={naEquipe} />
         {listados.map((treino) => (
           <CartaoDeTreino key={treino.id} treino={treino} agora={agora} />
         ))}
         {tocado && listados.length === 0 && (
           <Vazio
             texto="Nenhum treino neste dia."
-            acao={<Botao aoTocar={() => aoMarcar(tocado)}>Marcar treino neste dia</Botao>}
+            acao={
+              aoMarcar && <Botao aoTocar={() => aoMarcar(tocado)}>Marcar treino neste dia</Botao>
+            }
           />
         )}
         {!tocado && proximos.length === 0 && (
           <Vazio
-            texto={SEM_NENHUM.texto}
+            texto={aoMarcar ? SEM_NENHUM.texto : SEM_NENHUM.paraQuemVe}
             acao={
-              <Botao aoTocar={() => aoMarcar()}>
-                {treinos.length === 0 && !haFechados ? "Marcar o primeiro treino" : "Marcar treino"}
-              </Botao>
+              aoMarcar && (
+                <Botao aoTocar={() => aoMarcar()}>
+                  {treinos.length === 0 && !haFechados
+                    ? "Marcar o primeiro treino"
+                    : "Marcar treino"}
+                </Botao>
+              )
             }
           />
         )}
@@ -133,6 +174,7 @@ function Agenda({ guardados, agora, aoMarcar }: AgendaProps) {
 const SEM_NENHUM = {
   titulo: "Nenhum treino marcado",
   texto: "Escolha um dia e junte as táticas que vão para a quadra.",
+  paraQuemVe: "Quando o técnico marcar, ele aparece aqui.",
 };
 
 function Vazio({ texto, acao }: { texto: string; acao: ReactNode }) {
@@ -147,13 +189,17 @@ function Vazio({ texto, acao }: { texto: string; acao: ReactNode }) {
 const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.fundo },
   topo: {
+    // A do botão de marcar, que só alguns têm.
+    minHeight: 64,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     paddingHorizontal: 20,
     paddingVertical: 8,
   },
-  titulo: { flex: 1, letterSpacing: -0.5 },
+  // Quem encolhe é o nome da equipe, ao lado.
+  titulo: { flexGrow: 1, flexShrink: 0, letterSpacing: -0.5 },
+  subtitulo: { flex: 1, letterSpacing: -0.5 },
   marcar: {
     width: 48,
     height: 48,
@@ -163,6 +209,7 @@ const estilos = StyleSheet.create({
     justifyContent: "center",
   },
   recado: { paddingHorizontal: 20 },
+  faixa: { paddingHorizontal: 20, paddingBottom: 8 },
   // A folga lateral é pouca para cada dia ter 44 px de largura já no celular de 360.
   calendario: {
     marginHorizontal: 20,

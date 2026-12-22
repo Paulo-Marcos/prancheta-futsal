@@ -3,10 +3,11 @@ import { useRef, useState, type ComponentRef } from "react";
 import type { TextInput } from "react-native";
 import { CampoDeTexto } from "@/compartilhado/controles/CampoDeTexto";
 import { Chips } from "@/compartilhado/controles/Chips";
-import { LIMITES, NOME_ESCRITO } from "@/dominio/tatica/limites";
+import type { GuardaDoRascunho } from "@/compartilhado/lugar/useGuarda";
 import { SISTEMAS, type Tatica } from "@/dominio/tatica/tatica";
 import { limparLinha } from "@/dominio/tatica/textos";
 import type { GrupoDeTipos } from "@/dominio/tatica/tipos";
+import { LIMITES, NOME_ESCRITO } from "@/dominio/tatica/limites";
 import { EscolhaDeTipo } from "./EscolhaDeTipo";
 import { Formulario, Grupo } from "./Formulario";
 import { JanelasDaGravacao } from "@/compartilhado/gravacao/JanelasDaGravacao";
@@ -14,10 +15,14 @@ import { useGravacao, type Resultado } from "@/compartilhado/gravacao/useGravaca
 
 type Props = {
   tatica: Tatica;
+  /** O que a pessoa já tinha mudado nela e não chegou à equipe: a edição continua daqui. */
+  rascunho?: Tatica;
+  /** Presente na equipe: cada mudança já fica no aparelho. */
+  guarda?: GuardaDoRascunho<Tatica>;
   grupos: readonly GrupoDeTipos[];
   /** Diz se guardou. */
   aoCriarTipo: (tipo: string) => Promise<boolean>;
-  volta: { para: Href; nome: string };
+  volta?: { para: Href; nome: string };
   /** Diz se guardou. */
   aoSalvar: (tatica: Tatica) => Promise<boolean>;
   aoConcluir: () => void;
@@ -26,12 +31,13 @@ type Props = {
 const OPCOES_DE_SISTEMA = SISTEMAS.map((sistema) => ({ valor: sistema as string, nome: sistema }));
 
 export function TelaDeDetalhes(props: Props) {
-  const { tatica: original, grupos, aoCriarTipo, volta, aoSalvar, aoConcluir } = props;
+  const { tatica: original, rascunho, guarda, grupos, aoCriarTipo, volta } = props;
+  const { aoSalvar, aoConcluir } = props;
   const campo = useRef<ComponentRef<typeof TextInput>>(null);
-  const [tatica, setTatica] = useState(original);
+  const [tatica, setTatica] = useState(rascunho ?? original);
   const nome = limparLinha(tatica.nome);
-  const mudou = JSON.stringify(tatica) !== JSON.stringify(original);
-  const gravacao = useGravacao({ valor: tatica, mudou, gravar, aoConcluir });
+  const mudou = rascunho !== undefined || JSON.stringify(tatica) !== JSON.stringify(original);
+  const gravacao = useGravacao({ valor: tatica, mudou, gravar, aoConcluir, rascunho: guarda });
 
   async function gravar(): Promise<Resultado> {
     if (!nome) {
@@ -47,7 +53,10 @@ export function TelaDeDetalhes(props: Props) {
       <Formulario
         titulo="Detalhes"
         volta={volta}
-        acao={{ nome: "Salvar tática", aoTocar: gravacao.concluir }}
+        acao={{
+          nome: gravacao.salvando ? "Salvando…" : "Salvar tática",
+          aoTocar: gravacao.concluir,
+        }}
       >
         <CampoDeTexto
           ref={campo}

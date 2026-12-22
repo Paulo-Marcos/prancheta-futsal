@@ -25,6 +25,8 @@ type Props = {
   tatica: Tatica;
   /** A pessoa criou esta tática e pode mudá-la. */
   editavel?: boolean;
+  podeCopiar?: PropsDasOpcoes["podeCopiar"];
+  aoLevar?: PropsDasOpcoes["aoLevar"];
   /** A que abre primeiro. Sem ela, ou se ela não existe mais, a principal. */
   varianteInicial?: string;
   /** Para onde a seta leva, quando não é a lista. */
@@ -49,6 +51,8 @@ export function TelaDaTatica(props: Props) {
   const {
     tatica,
     editavel = false,
+    podeCopiar,
+    aoLevar,
     varianteInicial,
     volta,
     origem,
@@ -91,6 +95,8 @@ export function TelaDaTatica(props: Props) {
     aoEscolherVariante: setVarianteId,
     aoEscolherPosicao: escolherPosicao,
     editavel,
+    podeCopiar,
+    aoLevar,
     origem: ida,
     estudo,
     arquivo,

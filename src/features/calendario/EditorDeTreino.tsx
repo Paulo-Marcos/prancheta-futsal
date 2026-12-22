@@ -3,6 +3,7 @@ import type { TextInput } from "react-native";
 import { JanelasDaGravacao } from "@/compartilhado/gravacao/JanelasDaGravacao";
 import { useGravacao, type Resultado } from "@/compartilhado/gravacao/useGravacao";
 import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
+import type { GuardaDoRascunho } from "@/compartilhado/lugar/useGuarda";
 import { tirarArquivadas } from "@/dominio/tatica/lista";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import type { Dia } from "@/dominio/treino/dia";
@@ -23,6 +24,10 @@ import type { Volta } from "@/compartilhado/controles/Topo";
 type Props = {
   treino: Treino;
   novo: boolean;
+  /** O que a pessoa já tinha mudado nele e não chegou à equipe: a edição continua daqui. */
+  rascunho?: Treino;
+  /** Presente na equipe: cada mudança já fica no aparelho. */
+  guarda?: GuardaDoRascunho<Treino>;
   /** Por onde começar. Voltar dela sai do editor. */
   etapaInicial?: Etapa;
   hoje: Dia;
@@ -45,8 +50,8 @@ const NENHUMA: ReadonlySet<string> = new Set();
  */
 export function EditorDeTreino(props: Props) {
   const { treino: original, novo, etapaInicial = "dados", hoje, treinos, taticas } = props;
-  const { arquivadas = NENHUMA, volta, aoSalvar, aoConcluir } = props;
-  const [treino, setTreino] = useState(original);
+  const { rascunho, guarda, arquivadas = NENHUMA, volta, aoSalvar, aoConcluir } = props;
+  const [treino, setTreino] = useState(rascunho ?? original);
   const [etapa, setEtapa] = useState<Etapa | "taticas">(etapaInicial);
   const [folha, setFolha] = useState<Folha>(null);
   const [conferido, setConferido] = useState(false);
@@ -57,9 +62,16 @@ export function EditorDeTreino(props: Props) {
   const campoDoFoco = useRef<ComponentRef<typeof TextInput>>(null);
   const campoDoLocal = useRef<ComponentRef<typeof TextInput>>(null);
 
-  const mudou = mudouTreino(original, treino) || marcadas.length > 0;
+  const mudou = rascunho !== undefined || mudouTreino(original, treino) || marcadas.length > 0;
   const recuar = recuo();
-  const gravacao = useGravacao({ valor: treino, mudou, gravar, aoConcluir, recuar });
+  const gravacao = useGravacao({
+    valor: treino,
+    mudou,
+    gravar,
+    aoConcluir,
+    recuar,
+    rascunho: guarda,
+  });
 
   /** O que o voltar do aparelho e a seta das etapas de dentro fecham antes de sair do editor. */
   function recuo(): (() => void) | undefined {
@@ -129,6 +141,7 @@ export function EditorDeTreino(props: Props) {
           folha={folha}
           aoMudarFolha={mudarFolha}
           aoMudar={setTreino}
+          salvando={gravacao.salvando}
           aoSalvar={gravacao.concluir}
           aoSeguir={() => !ehEco() && conferir() && setEtapa("roteiro")}
         />
@@ -142,6 +155,7 @@ export function EditorDeTreino(props: Props) {
           aoMudarFolha={mudarFolha}
           aoMudar={setTreino}
           aoEscolherTaticas={() => !ehEco() && setEtapa("taticas")}
+          salvando={gravacao.salvando}
           aoSalvar={gravacao.concluir}
         />
       )}
