@@ -6,7 +6,7 @@ const { testar, testarPorAtor } = prepararBanco();
 
 async function convidar(c, quem, papel = "atleta", validade = "7 days") {
   const { linhas } = await quem.pedir(
-    "select prancheta.criar_convite($1, $2, now() + $3::interval) as token",
+    "select token from prancheta.criar_convite($1, $2, now() + $3::interval)",
     [c.azul.id, papel, validade],
   );
   return linhas[0].token;
@@ -44,7 +44,7 @@ async function encher(c, total) {
 
 // --- quem convida ----------------------------------------------------------
 
-const CRIAR = "select prancheta.criar_convite($1, $2, now() + interval '1 day')";
+const CRIAR = "select * from prancheta.criar_convite($1, $2, now() + interval '1 day')";
 
 testarPorAtor("convidar atleta", ["dono", "editor"], (c) => [CRIAR, [c.azul.id, "atleta"]]);
 testarPorAtor("convidar editor", ["dono"], (c) => [CRIAR, [c.azul.id, "editor"]]);
@@ -119,7 +119,7 @@ testar("quem abre o link vê quem chamou e a equipe, e nada mais, sem entrar no 
   const token = await convidar(c, c.editor);
   for (const quem of [c.anonimo, c.estranho, c.atleta]) {
     const { linhas } = await ver(quem, token);
-    assert.deepEqual(linhas, [{ convidou: "Editor Azul", equipe: "Azul" }]);
+    assert.deepEqual(linhas, [{ convidou: "Editor", equipe: "Azul", papel: "atleta" }]);
   }
   assert.equal(await papelDe(c, c.estranho), undefined, "ver não é aceitar");
 });
@@ -140,10 +140,63 @@ testar("link que não entra também não mostra nomes", async (c) => {
   await exigirErro(ver(c.anonimo, token), "convite_revogado");
 });
 
-testar("o convite de quem excluiu a conta continua, sem o nome", async (c) => {
+testar("só o primeiro nome aparece no link; na equipe ele é inteiro", async (c) => {
   const token = await convidar(c, c.editor);
-  await c.editor.pedir("select prancheta.excluir_conta()");
-  assert.deepEqual((await ver(c.anonimo, token)).linhas, [{ convidou: null, equipe: "Azul" }]);
+  const nomes = [
+    ["  Maria\tda  Silva ", "Maria"],
+    ["Zé", "Zé"],
+    // O perfil sem nome do provedor: "Sem" não é nome de ninguém.
+    ["Sem nome", null],
+  ];
+  for (const [nome, convidou] of nomes) {
+    await c.admin("update prancheta.perfil set nome = $2 where id = $1", [c.editor.id, nome]);
+    assert.deepEqual((await ver(c.anonimo, token)).linhas, [
+      { convidou, equipe: "Azul", papel: "atleta" },
+    ]);
+    const { linhas } = await c.atleta.pedir("select nome from prancheta.perfil where id = $1", [
+      c.editor.id,
+    ]);
+    assert.deepEqual(linhas, [{ nome }]);
+  }
+});
+
+testar("o link diz com que papel se entra, e é com ele que se entra", async (c) => {
+  for (const [papel, pessoa] of [
+    ["atleta", c.estranho],
+    ["editor", c.verde.atleta],
+  ]) {
+    const token = await convidar(c, c.dono, papel);
+    assert.equal((await ver(c.anonimo, token)).linhas[0].papel, papel);
+    await aceitar(pessoa, token);
+    const [membro] = await c.admin(
+      "select papel from prancheta.membro where equipe_id = $1 and pessoa_id = $2",
+      [c.azul.id, pessoa.id],
+    );
+    assert.deepEqual(membro, { papel });
+  }
+});
+
+testar("criar devolve o id, que cancela aquele link e nenhum outro", async (c) => {
+  const criar = async () => (await c.dono.pedir(CRIAR, [c.azul.id, "atleta"])).linhas;
+  const [cancelado, ...resto] = await criar();
+  assert.deepEqual(resto, []);
+  assert.deepEqual(Object.keys(cancelado), ["id", "token"]);
+  const [outro] = await criar();
+  const { afetadas } = await c.dono.pedir(
+    "update prancheta.convite set revogado_em = now() where id = $1",
+    [cancelado.id],
+  );
+  assert.equal(afetadas, 1);
+  await exigirErro(aceitar(c.estranho, cancelado.token), "convite_revogado");
+  await aceitar(c.estranho, outro.token);
+});
+
+testar("convite sem autor ainda diz a equipe", async (c) => {
+  const token = await convidar(c, c.dono);
+  await c.admin("update prancheta.convite set criado_por = null");
+  assert.deepEqual((await ver(c.anonimo, token)).linhas, [
+    { convidou: null, equipe: "Azul", papel: "atleta" },
+  ]);
 });
 
 // --- aceitar ---------------------------------------------------------------
@@ -208,7 +261,7 @@ testar("quem sai abre vaga, e o limite é de cada equipe", async (c) => {
   await aceitar(c.estranho, token);
   await exigirErro(aceitar(c.colega, token), "equipe_cheia");
 
-  const { linhas } = await c.verde.dono.pedir(`${CRIAR} as token`, [c.verde.id, "atleta"]);
+  const { linhas } = await c.verde.dono.pedir(CRIAR, [c.verde.id, "atleta"]);
   await aceitar(c.colega, linhas[0].token);
 });
 
@@ -267,20 +320,23 @@ testar("ex-dono removido não volta pelos links que criou", async (c) => {
   assert.equal(await papelDe(c, c.dono), undefined);
 });
 
-testar("rebaixar e transferir revogam os links de editor, e só eles", async (c) => {
-  const perdas = {
-    rebaixar: ["select prancheta.mudar_papel($1, $2, 'atleta')", c.editor],
-    transferir: ["select prancheta.transferir_posse($1, $2)", c.colega],
-  };
-  for (const [caso, [sql, alvo]] of Object.entries(perdas)) {
-    await c.admin("savepoint caso");
-    await convidar(c, c.dono, "editor");
-    await convidar(c, c.dono, "atleta");
-    await c.dono.pedir(sql, [c.azul.id, alvo.id]);
-    assert.deepEqual(await vivos(c), ["atleta"], caso);
-    await c.admin("rollback to caso");
-  }
-});
+testar(
+  "rebaixar e transferir revogam os links de editor, e não os de atleta do dono",
+  async (c) => {
+    const perdas = {
+      rebaixar: ["select prancheta.mudar_papel($1, $2, 'atleta')", c.editor],
+      transferir: ["select prancheta.transferir_posse($1, $2)", c.colega],
+    };
+    for (const [caso, [sql, alvo]] of Object.entries(perdas)) {
+      await c.admin("savepoint caso");
+      await convidar(c, c.dono, "editor");
+      await convidar(c, c.dono, "atleta");
+      await c.dono.pedir(sql, [c.azul.id, alvo.id]);
+      assert.deepEqual(await vivos(c), ["atleta"], caso);
+      await c.admin("rollback to caso");
+    }
+  },
+);
 
 testar("remover alguém revoga todos os links da equipe, e nenhum da outra", async (c) => {
   await convidar(c, c.dono, "editor");
@@ -295,7 +351,40 @@ testar("remover alguém revoga todos os links da equipe, e nenhum da outra", asy
   await exigirErro(aceitar(c.atleta, token), "convite_revogado");
 });
 
-testar("sair por vontade própria ou promover alguém não revoga nada", async (c) => {
+testar("quem deixa de poder convidar não deixa link vivo, e os dos outros ficam", async (c) => {
+  const perdas = {
+    rebaixado: () =>
+      c.dono.pedir("select prancheta.mudar_papel($1, $2, 'atleta')", [c.azul.id, c.editor.id]),
+    "saiu por conta própria": () => sair(c, c.editor),
+    "excluiu a conta": () => c.editor.pedir("select prancheta.excluir_conta()"),
+  };
+  for (const [caso, perder] of Object.entries(perdas)) {
+    await c.admin("savepoint caso");
+    const dele = await convidar(c, c.editor);
+    const doDono = await convidar(c, c.dono);
+    await c.admin(
+      "insert into prancheta.membro (equipe_id, pessoa_id, papel) values ($1, $2, 'editor')",
+      [c.verde.id, c.editor.id],
+    );
+    const { linhas } = await c.editor.pedir(CRIAR, [c.verde.id, "atleta"]);
+    await perder();
+    await exigirErro(aceitar(c.estranho, dele), "convite_revogado");
+    await aceitar(c.estranho, doDono);
+    // Na outra equipe ele continua editor, a não ser que tenha excluído a conta.
+    const naVerde = aceitar(c.atleta, linhas[0].token);
+    if (caso === "excluiu a conta") await exigirErro(naVerde, "convite_revogado");
+    else await naVerde;
+    await c.admin("rollback to caso");
+  }
+});
+
+testar("quem transfere a posse vira editor, e os links de atleta dele continuam", async (c) => {
+  const token = await convidar(c, c.dono);
+  await c.dono.pedir("select prancheta.transferir_posse($1, $2)", [c.azul.id, c.colega.id]);
+  await aceitar(c.estranho, token);
+});
+
+testar("sair por vontade própria ou promover alguém não revoga os links dos outros", async (c) => {
   const token = await convidar(c, c.dono, "editor");
   await convidar(c, c.dono, "atleta");
   await sair(c, c.editor);

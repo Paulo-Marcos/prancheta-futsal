@@ -53,7 +53,7 @@ async function montarEquipe(total = 3) {
 }
 
 const CONVIDAR = ({ id }, papel = "atleta") =>
-  `select prancheta.criar_convite('${id}', '${papel}', now() + interval '1 day')`;
+  `select token from prancheta.criar_convite('${id}', '${papel}', now() + interval '1 day')`;
 const ACEITAR = (token) => `select prancheta.aceitar_convite('${token}')`;
 const TRANSFERIR = ({ id }, para) => `select prancheta.transferir_posse('${id}', '${para}')`;
 const REMOVER = ({ id }, pessoa) =>
@@ -237,6 +237,88 @@ testar("pôr no treino e apagar ao mesmo tempo: a tática fica", async () => {
   );
   await exigirErro(segundo, "tatica_usada_em_treino");
   assert.equal(await contar("tatica", equipe), "1");
+});
+
+testar("transferir a posse a quem está excluindo a conta: um dos dois é avisado", async () => {
+  const EXCLUIR = "select prancheta.excluir_conta()";
+  const primeira = await montarEquipe();
+  const saiu = await cruzar(
+    [primeira.atleta, EXCLUIR],
+    [primeira.dono, TRANSFERIR(primeira, primeira.atleta)],
+  );
+  await exigirErro(saiu.segundo, "pessoa_fora_da_equipe");
+
+  const segunda = await montarEquipe();
+  const recebeu = await cruzar(
+    [segunda.dono, TRANSFERIR(segunda, segunda.atleta)],
+    [segunda.atleta, EXCLUIR],
+  );
+  await exigirErro(recebeu.segundo, "transfira_a_posse");
+});
+
+testar("excluir a conta no meio de uma transferência não acaba em impasse", async () => {
+  const equipe = await montarEquipe();
+  const outra = await montarEquipe();
+  await banco.admin.rodar(
+    `insert into prancheta.membro (equipe_id, pessoa_id, papel)
+     values ('${outra.id}', '${equipe.atleta}', 'atleta')`,
+  );
+  // Segura a exclusão no meio: já saiu da primeira equipe, espera para sair da segunda.
+  const terceira = banco.conectar();
+  await terceira.rodar(`begin; select from prancheta.membro
+    where equipe_id = '${outra.id}' and pessoa_id = '${equipe.atleta}' for update`);
+  await b.comecar(equipe.atleta);
+  const exclusao = b.rodar("select prancheta.excluir_conta()");
+  exclusao.catch(() => {});
+  await banco.esperarTrava(b);
+  await a.comecar(equipe.dono);
+  const transferencia = a.rodar(TRANSFERIR(equipe, equipe.atleta));
+  transferencia.catch(() => {});
+  await banco.esperarTrava(a);
+
+  await terceira.rodar("commit");
+  await exclusao;
+  await b.confirmar();
+  await exigirErro(transferencia, "pessoa_fora_da_equipe");
+  await a.confirmar();
+});
+
+testar("a 10ª equipe, criando e recebendo ao mesmo tempo, é uma só", async () => {
+  const equipe = await montarEquipe();
+  const CRIAR = "select prancheta.criar_equipe('Mais uma')";
+  for (let i = 0; i < 9; i++) await pedir(equipe.atleta, CRIAR);
+  const { segundo } = await cruzar(
+    [equipe.atleta, CRIAR],
+    [equipe.dono, TRANSFERIR(equipe, equipe.atleta)],
+  );
+  await exigirErro(segundo, "limite_atingido");
+});
+
+testar("o último lugar de tática, treino e vídeo é de um só", async () => {
+  const equipe = await montarEquipe();
+  const tatica = novaTatica();
+  await pedir(equipe.dono, GRAVAR("tatica", equipe, tatica));
+  const VIDEO = `insert into prancheta.video (equipe_id, tatica_id, url)
+    values ('${equipe.id}', '${tatica.id}', 'https://exemplo.test/v')`;
+  await banco.admin.rodar(`
+    insert into prancheta.tatica (equipe_id, id, nome, tipo, capa)
+      select '${equipe.id}', 'a' || i, 'X', 'X', '{"passo":0,"canto":[0,0]}'
+      from generate_series(1, 498) i;
+    insert into prancheta.treino (equipe_id, id, foco, dia, comeca, termina, local, cancelado)
+      select '${equipe.id}', 'a' || i, 'X', '2020-01-01', '20:00', '21:00', 'X', true
+      from generate_series(1, 1999) i;
+    insert into prancheta.video (equipe_id, tatica_id, url)
+      select '${equipe.id}', '${tatica.id}', 'https://exemplo.test/v' from generate_series(1, 19)`);
+  const casos = {
+    tatica: [500, () => GRAVAR("tatica", equipe, novaTatica())],
+    treino: [2000, () => GRAVAR("treino", equipe, novoTreino())],
+    video: [20, () => VIDEO],
+  };
+  for (const [tabela, [teto, criar]] of Object.entries(casos)) {
+    const { segundo } = await cruzar([equipe.dono, criar()], [equipe.editor, criar()]);
+    await exigirErro(segundo, "limite_atingido");
+    assert.equal(await contar(tabela, equipe), String(teto), tabela);
+  }
 });
 
 testar("entrar na equipe de quem está excluindo a conta: um dos dois é avisado", async () => {

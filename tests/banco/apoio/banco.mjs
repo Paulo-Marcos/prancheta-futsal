@@ -56,6 +56,13 @@ function criarSessoes(pg) {
     anonimo: { pedir: (sql, parametros) => pedir(pg, "anon", null, sql, parametros) },
     /** Fora das permissões: monta o cenário e confere o que ficou gravado. */
     admin: async (sql, parametros) => (await pg.query(sql, parametros)).rows,
+    /** O que o dono do projeto cola no painel: vários comandos, como quem criou o schema. */
+    noPainel: async (sql) => {
+      await pg.exec("set local role migrador");
+      const resultados = await pg.exec(sql);
+      await pg.exec("set local role none");
+      return resultados.at(-1).rows;
+    },
   };
 }
 

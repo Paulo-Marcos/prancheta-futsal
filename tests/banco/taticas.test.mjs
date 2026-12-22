@@ -49,6 +49,11 @@ testarPorAtor("ler as táticas da equipe", MEMBROS, async (c) => {
   return ["select * from prancheta.ler_taticas($1)", [c.azul.id]];
 });
 
+testarPorAtor("montar uma tática", MEMBROS, async (c) => [
+  "select from prancheta.montar_tatica($1, $2) m where m is not null",
+  [c.azul.id, await porTatica(c.azul)],
+]);
+
 testarPorAtor("criar tática", TECNICOS, (c) => pedidoDeTatica(c.azul, novaTatica()));
 
 testarPorAtor("editar tática", TECNICOS, async (c) => {
@@ -213,6 +218,24 @@ testar("mandar de novo o que já está gravado é sucesso, e não mexe em nada",
   assert.equal(await gravarTatica(c.editor, c.azul, editada, revisao), nova);
 });
 
+testar("mudar só a ordem das peças é uma mudança, e fica guardada", async (c) => {
+  const revisao = await gravarTatica(c.editor, c.azul, COMPLETA);
+  const outra = structuredClone(COMPLETA);
+  const { inicio } = outra.variantes[0].desenho;
+  inicio.pecas = Object.fromEntries(Object.entries(inicio.pecas).reverse());
+  const nova = await gravarTatica(c.editor, c.azul, outra, revisao);
+  assert.notEqual(nova, revisao);
+  const [{ tatica }] = await lerTaticas(c.atleta, c.azul);
+  assert.equal(JSON.stringify(tatica.variantes), JSON.stringify(outra.variantes));
+
+  // Fora do desenho, a ordem das chaves não diz nada, nem na capa: é a mesma tática.
+  const { capa, ...resto } = outra;
+  const mesma = { capa: { canto: capa.canto, passo: capa.passo }, ...resto };
+  assert.equal(await gravarTatica(c.editor, c.azul, mesma, nova), nova);
+  const cantoTrocado = { ...outra, capa: { ...capa, canto: [...capa.canto].reverse() } };
+  assert.notEqual(await gravarTatica(c.editor, c.azul, cantoTrocado, nova), nova);
+});
+
 testar("criar com um id que já existe, mas diferente, é recusado", async (c) => {
   await gravarTatica(c.editor, c.azul, COMPLETA);
   await exigirErro(
@@ -284,6 +307,22 @@ testar("treino de outra equipe não segura a tática desta", async (c) => {
   assert.ok(await linhaDe(c, tatica.id, c.verde));
 });
 
+testar("uma equipe tem no máximo 500 táticas, e editar no limite ainda passa", async (c) => {
+  const revisao = await gravarTatica(c.editor, c.azul, COMPLETA);
+  await c.admin(
+    `insert into prancheta.tatica (equipe_id, id, nome, tipo, capa, arquivada_em)
+     select $1, 'a' || i, 'X', 'X', '{"passo":0,"canto":[0,0]}', now()
+     from generate_series(1, 498) i`,
+    [c.azul.id],
+  );
+  await gravarTatica(c.editor, c.azul, novaTatica());
+  await exigirErro(gravarTatica(c.editor, c.azul, novaTatica()), "limite_atingido");
+  await gravarTatica(c.verde.editor, c.verde, novaTatica());
+  const editada = { ...COMPLETA, nome: "Outra" };
+  const nova = await gravarTatica(c.editor, c.azul, editada, revisao);
+  assert.equal(await gravarTatica(c.editor, c.azul, editada), nova, "reenviar também");
+});
+
 // --- vídeo e áudio ---------------------------------------------------------
 
 const FILHAS = {
@@ -329,6 +368,45 @@ testar("vídeo e áudio só entram em tática da própria equipe", async (c) => 
   const deFora = await porTatica(c.verde);
   await exigirErro(c.editor.pedir(...FILHAS.video.inserir(deFora, c)), "video_equipe_id_tatica_id");
   await exigirErro(c.editor.pedir(...FILHAS.audio.inserir(deFora, c)), "audio_equipe_id_tatica_id");
+});
+
+for (const [tabela, { inserir }] of Object.entries(FILHAS)) {
+  testar(`cada tática tem no máximo 20 em ${tabela}`, async (c) => {
+    const [cheia, outra] = [await porTatica(c.azul), await porTatica(c.azul)];
+    const por = (quem, tatica, i) => {
+      const [sql, parametros] = inserir(tatica, c);
+      const caminho = tabela === "audio" ? [`${c.azul.id}/${tatica}-${i}.m4a`] : [];
+      return quem.pedir(sql, [...parametros.slice(0, 2), ...caminho]);
+    };
+    for (let i = 0; i < 20; i++) await por(c.editor, cheia, i);
+    await exigirErro(por(c.dono, cheia, 20), "limite_atingido");
+    await por(c.editor, outra, 0);
+    // Quem é de fora recebe a mesma recusa de sempre: não descobre que está cheia.
+    await exigirRecusa(por(c.estranho, cheia, 21));
+  });
+}
+
+testar("o endereço do vídeo tem no máximo 2048 letras", async (c) => {
+  const [sql, [equipe, tatica]] = FILHAS.video.inserir(await porTatica(c.azul), c);
+  const por = (tamanho) =>
+    c.editor.pedir(sql.replace("'https://exemplo.test/v'", "$3"), [
+      equipe,
+      tatica,
+      "https://exemplo.test/".padEnd(tamanho, "a"),
+    ]);
+  await por(2048);
+  await exigirErro(por(2049), "video_url_check");
+});
+
+testar("áudio: duração de verdade, caminho de até 200 letras e nunca repetido", async (c) => {
+  const [sql, [equipe, tatica]] = FILHAS.audio.inserir(await porTatica(c.azul), c);
+  const por = (caminho, segundos = 30) =>
+    c.editor.pedir(sql.replace("30", "$4"), [equipe, tatica, caminho, segundos]);
+  const comTamanho = (tamanho) => `${c.azul.id}/`.padEnd(tamanho, "a");
+  await por(comTamanho(200), 1);
+  await exigirErro(por(comTamanho(201)), "audio_caminho_check");
+  await exigirErro(por(`${c.azul.id}/b.m4a`, 0), "audio_duracao_segundos_check");
+  await exigirErro(por(comTamanho(200)), "audio_caminho_key");
 });
 
 testar("vídeo só por https", async (c) => {
@@ -489,9 +567,70 @@ testar("o banco recusa toda tática que o app não saberia ler", async (c) => {
     assert.throws(() => lerTatica(JSON.parse(JSON.stringify(tatica))), undefined, caso);
     await assert.rejects(gravarTatica(c.editor, c.azul, tatica), undefined, caso);
   }
-  await exigirErro(gravarTatica(c.editor, c.azul, null), "null value");
+  await exigirErro(gravarTatica(c.editor, c.azul, null), "documento_invalido");
   assert.deepEqual(await lerTaticas(c.editor, c.azul), []);
 });
+
+testar("a capa vai até o último passo e pouco além da quadra", async (c) => {
+  const com = (passo, canto) => ({ ...COMPLETA, id: novoId(), capa: { passo, canto } });
+  for (const [passo, canto] of [
+    [MAXIMO_DE_PASSOS, [-10, -10]],
+    [0, [50, 50]],
+  ]) {
+    await gravarTatica(c.editor, c.azul, com(passo, canto));
+  }
+  for (const [passo, canto] of [
+    [MAXIMO_DE_PASSOS + 1, [0, 0]],
+    [-1, [0, 0]],
+    [0, [-10.01, 0]],
+    [0, [50.01, 0]],
+    [0, [0, -10.01]],
+    [0, [0, 50.01]],
+  ]) {
+    await exigirErro(gravarTatica(c.editor, c.azul, com(passo, canto)), "tatica_capa_check");
+  }
+});
+
+testar("dentro do desenho e da capa também não entra o que o app não conhece", async (c) => {
+  const lixo = { sobra: "a".repeat(100) };
+  const desenhos = {
+    desenho: { ...DESENHO, ...lixo },
+    início: comInicio(lixo),
+    passo: comPasso(lixo),
+    movimento: comPasso({ movimentos: { F: { ate: [1, 1], ...lixo } } }),
+  };
+  for (const [caso, desenho] of Object.entries(desenhos)) {
+    await assert.rejects(
+      gravarTatica(c.editor, c.azul, comDesenho(desenho)),
+      /variante_desenho_check/,
+      caso,
+    );
+  }
+  const capa = { ...COMPLETA.capa, ...lixo };
+  await exigirErro(gravarTatica(c.editor, c.azul, { ...COMPLETA, capa }), "tatica_capa_check");
+});
+
+testar(
+  "nem enchimento que o JSON.parse não mostra: espaço, chave repetida, casas demais",
+  async (c) => {
+    const gravarTexto = (corpo) =>
+      c.editor.pedir("select prancheta.gravar_tatica($1, $2::json)", [c.azul.id, corpo]);
+    const corpo = JSON.stringify(COMPLETA);
+    const trocar = (de, por) => {
+      assert.ok(corpo.includes(de), de);
+      return gravarTexto(corpo.replace(de, por));
+    };
+    const muito = " ".repeat(2000);
+    await exigirErro(trocar('"inicio":{', `"inicio":${muito}{`), "variante_desenho_check");
+    await exigirErro(
+      trocar('"passos":[', `"passos":"${"a".repeat(2000)}","passos":[`),
+      "variante_desenho_check",
+    );
+    await exigirErro(trocar("17.53", `17.53${"0".repeat(2000)}`), "variante_desenho_check");
+    await exigirErro(trocar('"capa":{', `"capa":{${muito}`), "tatica_capa_check");
+    await gravarTexto(corpo);
+  },
+);
 
 testar("campo que o banco não conhece é recusado, e não perdido em silêncio", async (c) => {
   for (const nova of [
@@ -529,7 +668,7 @@ testar("os limites de tamanho são os do app", async (c) => {
   await gravarTatica(c.editor, c.azul, comVariantes(LIMITES.variantes));
   await exigirErro(
     gravarTatica(c.editor, c.azul, comVariantes(LIMITES.variantes + 1)),
-    "variante_ordem_check",
+    "documento_invalido",
   );
 });
 
@@ -545,9 +684,17 @@ testar("a maior jogada que o editor permite cabe no limite, e o excesso não", a
     }),
   };
   await gravarTatica(c.editor, c.azul, comDesenho(maior));
-  // O que o app não conhece dentro do desenho passa, mas não enche o banco.
-  const cheio = { ...comDesenho({ ...DESENHO, sobra: "a".repeat(70_000) }), id: novoId() };
-  await exigirErro(gravarTatica(c.editor, c.azul, cheio), "variante_desenho_check");
+
+  // A mesma jogada com cada número esticado até onde o ponto deixa e textos que ocupam 6 vezes mais.
+  for (const passo of maior.passos) passo.texto = "\u0001".repeat(LIMITES.textoDoPasso);
+  const esticada = JSON.stringify({ ...comDesenho(maior), id: novoId() }).replace(
+    /(\d+\.\d+)(?=[,\]])/g,
+    (numero) => numero.padEnd(45, "0"),
+  );
+  await exigirErro(
+    c.editor.pedir("select prancheta.gravar_tatica($1, $2::json)", [c.azul.id, esticada]),
+    "variante_desenho_check",
+  );
 });
 
 // --- estudo ----------------------------------------------------------------

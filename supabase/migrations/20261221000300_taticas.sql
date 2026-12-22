@@ -26,15 +26,18 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- O desenho: as mesmas recusas de problemasDoDesenho, no app. O que um editor grava, a
--- equipe inteira abre. Nenhuma destas devolve nulo: um CHECK nulo deixaria passar.
+-- equipe inteira abre. E, por dentro, nada que o app não conheça: ninguém veria, e encheria
+-- o banco. Nenhuma destas devolve nulo: um CHECK nulo deixaria passar.
 -- ---------------------------------------------------------------------------
 
--- Em metros, com a folga de 1,5 m em volta. p_topo é onde a parte da quadra começa.
+-- Em metros, com a folga de 1,5 m em volta. p_topo é onde a parte da quadra começa. O
+-- tamanho é o de dois números com casas de sobra: sem ele, caberiam milhares.
 create function prancheta.ponto_valido(p_ponto jsonb, p_topo numeric) returns boolean
 language sql immutable set search_path = ''
 as $$
   select case
     when jsonb_typeof(p_ponto) is distinct from 'array' or jsonb_array_length(p_ponto) <> 2
+      or char_length(p_ponto::text) > 100
       or jsonb_typeof(p_ponto -> 0) <> 'number' or jsonb_typeof(p_ponto -> 1) <> 'number'
     then false
     else (p_ponto ->> 0)::numeric between -1.5 and 21.5
@@ -60,6 +63,7 @@ as $$
   select case
     when jsonb_typeof(p_passo -> 'texto') is distinct from 'string'
       or jsonb_typeof(p_passo -> 'movimentos') is distinct from 'object'
+      or p_passo - array['texto', 'movimentos', 'bola', 'bloqueio'] <> '{}'
     then false
     else char_length(p_passo ->> 'texto') <= 200
       and prancheta.bola_valida(p_passo -> 'bola', p_pecas, p_topo)
@@ -74,6 +78,7 @@ as $$
         where not p_pecas ? m.key
           or not prancheta.ponto_valido(m.value -> 'ate', p_topo)
           or (m.value ? 'via' and not prancheta.ponto_valido(m.value -> 'via', p_topo))
+          or m.value - array['ate', 'via'] <> '{}'
       )
   end
 $$;
@@ -89,9 +94,14 @@ declare
 begin
   -- Uma jogada de 30 passos com as 10 peças em curva fica abaixo de 64 kB.
   if octet_length(p_desenho::text) > 65536
+    -- O jsonb tem um espaço depois de cada sinal e nenhuma chave repetida. O que o app manda
+    -- não tem espaço nenhum: maior do que ele, só com enchimento.
+    or octet_length(p_desenho::text) > octet_length(v_desenho::text)
     or v_desenho -> 'versao' is distinct from '1'::jsonb
     or jsonb_typeof(v_pecas) is distinct from 'object'
     or jsonb_typeof(v_passos) is distinct from 'array'
+    or v_desenho - array['versao', 'parte', 'inicio', 'passos'] <> '{}'
+    or (v_desenho -> 'inicio') - array['pecas', 'bola'] <> '{}'
   then
     return false;
   end if;
@@ -123,11 +133,13 @@ create function prancheta.capa_valida(p_capa json) returns boolean
 language sql immutable set search_path = ''
 as $$
   select case
-    when json_typeof(p_capa -> 'passo') is distinct from 'number'
+    when char_length(p_capa::text) > 200
+      or json_typeof(p_capa -> 'passo') is distinct from 'number'
       or json_typeof(p_capa -> 'canto') is distinct from 'array'
       or json_array_length(p_capa -> 'canto') <> 2
       or json_typeof(p_capa #> '{canto,0}') <> 'number'
       or json_typeof(p_capa #> '{canto,1}') <> 'number'
+      or p_capa::jsonb - array['passo', 'canto'] <> '{}'
     then false
     else p_capa ->> 'passo' ~ '^\d+$'
       and (p_capa ->> 'passo')::numeric <= 30
@@ -215,6 +227,40 @@ create table prancheta.audio (
 );
 create index audio_por_tatica on prancheta.audio (equipe_id, tatica_id);
 
+-- Vinte por tática. Depois de inserir, e não antes: a política já recusou quem não pode, e
+-- quem é de fora não descobre nada pelo erro. Trava a tática para dois ao mesmo tempo não
+-- passarem juntos na última vaga.
+create function prancheta.limitar_anexos() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_quantos integer;
+begin
+  perform from prancheta.tatica
+  where equipe_id = new.equipe_id and id = new.tatica_id
+  for no key update;
+  execute format(
+    'select count(*) from prancheta.%I where equipe_id = $1 and tatica_id = $2', tg_table_name
+  ) into v_quantos using new.equipe_id, new.tatica_id;
+  if v_quantos > 20 then
+    raise exception 'limite_atingido' using errcode = 'P0001';
+  end if;
+  return null;
+end
+$$;
+
+create trigger limitar_videos after insert on prancheta.video
+for each row execute function prancheta.limitar_anexos();
+
+create trigger limitar_audios after insert on prancheta.audio
+for each row execute function prancheta.limitar_anexos();
+
+create trigger so_muda_arquivada_em before update on prancheta.tatica
+for each row execute function prancheta.so_muda('arquivada_em');
+
+create trigger so_muda_url before update on prancheta.video
+for each row execute function prancheta.so_muda('url');
+
 -- "Já estudei": a linha existir é a marca. As duas chaves garantem que só membro estuda, e
 -- só tática da própria equipe; quem sai leva a marca junto.
 create table prancheta.estudo (
@@ -286,6 +332,16 @@ begin
 end
 $$;
 
+create function prancheta.lista_cabe(p_lista json, p_minimo integer, p_maximo integer)
+returns boolean
+language sql immutable set search_path = ''
+as $$
+  select case json_typeof(p_lista)
+    when 'array' then json_array_length(p_lista) between p_minimo and p_maximo
+    else false
+  end
+$$;
+
 -- Recebe a tática inteira e a revisão de onde a edição partiu, nula se ela é nova. Devolve a
 -- revisão que passou a valer.
 create function prancheta.gravar_tatica(p_equipe uuid, p_tatica json, p_revisao uuid default null)
@@ -299,12 +355,30 @@ begin
   perform prancheta.abrir_edicao(p_equipe);
 
   select revisao into v_revisao from prancheta.tatica where equipe_id = p_equipe and id = v_id;
-  -- Já está gravado assim: a resposta se perdeu na rede e o app mandou de novo.
-  if prancheta.montar_tatica(p_equipe, v_id)::jsonb = p_tatica::jsonb then
+  -- Já está gravado assim: a resposta se perdeu na rede e o app mandou de novo. Os desenhos se
+  -- comparam pelo texto, porque o jsonb não vê a ordem das peças, e ela é parte do desenho.
+  if prancheta.montar_tatica(p_equipe, v_id)::jsonb = p_tatica::jsonb
+    and (
+      select string_agg(v.desenho::text, ' ' order by v.ordem)
+      from prancheta.variante v where v.equipe_id = p_equipe and v.tatica_id = v_id
+    ) = (
+      select string_agg((v.value -> 'desenho')::text, ' ' order by v.ordinality)
+      from json_array_elements(p_tatica -> 'variantes') with ordinality v
+    )
+  then
     return v_revisao;
   end if;
   if v_revisao is distinct from p_revisao then
     raise exception 'mudou_no_servidor' using errcode = 'P0001';
+  end if;
+  if not prancheta.lista_cabe(p_tatica -> 'variantes', 1, 20) then
+    raise exception 'documento_invalido' using errcode = '22023';
+  end if;
+  -- As arquivadas contam.
+  if v_revisao is null
+    and (select count(*) from prancheta.tatica where equipe_id = p_equipe) >= 500
+  then
+    raise exception 'limite_atingido' using errcode = 'P0001';
   end if;
 
   insert into prancheta.tatica (equipe_id, id, origem, nome, tipo, sistema, texto, capa)
@@ -444,14 +518,17 @@ revoke execute on function
   prancheta.desenho_valido(json),
   prancheta.capa_valida(json),
   prancheta.equipe_do_audio(text),
+  prancheta.limitar_anexos(),
   prancheta.montar_tatica(uuid, text),
   prancheta.ler_taticas(uuid),
   prancheta.abrir_edicao(uuid),
+  prancheta.lista_cabe(json, integer, integer),
   prancheta.gravar_tatica(uuid, json, uuid),
   prancheta.apagar_tatica(uuid, text, uuid)
 from public;
--- montar_tatica roda com a permissão de quem lê. As conferências, com a de quem grava direto:
--- arquivar confere a linha da tática inteira, e áudio confere o caminho.
+-- montar_tatica roda com a permissão de quem lê, e por isso quem lê precisa poder chamá-la. As
+-- conferências, com a de quem grava direto: arquivar confere a linha da tática inteira, e áudio
+-- confere o caminho.
 grant execute on function
   prancheta.tem_texto(text),
   prancheta.tipo_valido(text),
