@@ -8,6 +8,7 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 import { cores } from "@/compartilhado/tema/tema";
+import { adiantarFontes } from "@/infraestrutura/aparelho/fontes";
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -21,6 +22,8 @@ export default function Raiz() {
   });
   // Sem a fonte o app ainda serve: segue com a do sistema em vez de travar na abertura.
   const pronto = carregadas || erro !== null;
+
+  useEffect(adiantarFontes, []);
 
   useEffect(() => {
     if (pronto) void SplashScreen.hideAsync();
