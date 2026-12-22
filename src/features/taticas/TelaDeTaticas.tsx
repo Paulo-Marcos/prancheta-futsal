@@ -1,7 +1,6 @@
-import { Link } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Aviso } from "@/compartilhado/controles/Aviso";
 import { Coluna } from "@/compartilhado/controles/Coluna";
@@ -12,6 +11,7 @@ import { filtrarTaticas, type Filtro, type Tatica } from "@/dominio/tatica/tatic
 import { ordenarTipos } from "@/dominio/tatica/tipos";
 import { explicarBuscaVazia } from "./buscaVazia";
 import { CartaoDeTatica } from "./CartaoDeTatica";
+import { NovaTatica } from "./compartilhar/NovaTatica";
 import { FiltroDeTipo } from "./FiltroDeTipo";
 
 const SEM_FILTRO: Filtro = { busca: "", tipo: null };
@@ -43,11 +43,7 @@ export function TelaDeTaticas({ taticas, convite }: Props) {
             <Texto role="heading" aria-level={1} tamanho={26} peso={800} style={estilos.titulo}>
               Táticas
             </Texto>
-            <Link href="/criar" asChild>
-              <Pressable aria-label="Criar tática" style={estilos.criar}>
-                <Icone nome="mais" cor={cores.cartao} espessura={2.4} />
-              </Pressable>
-            </Link>
+            <NovaTatica />
           </View>
           <View style={estilos.linha}>
             <View style={estilos.busca}>
@@ -105,14 +101,6 @@ const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.fundo },
   topo: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 10, gap: 10 },
   linha: { flexDirection: "row", alignItems: "center", gap: 10 },
-  criar: {
-    width: 48,
-    height: 48,
-    borderRadius: raios.botao,
-    backgroundColor: cores.azul,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   titulo: { flex: 1, letterSpacing: -0.5 },
   busca: { flex: 1 },
   lupa: { position: "absolute", left: 14, top: 13, zIndex: 1, pointerEvents: "none" },
