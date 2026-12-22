@@ -39,3 +39,14 @@ test("o lint aceita feature usando o domínio", async () => {
     0,
   );
 });
+
+test("o lint reprova onPress em Link com asChild, que na web recarrega a página", async () => {
+  const contar = async (codigo) => {
+    const [{ messages }] = await eslint.lintText(codigo, {
+      filePath: "src/features/taticas/x.tsx",
+    });
+    return messages.filter((m) => m.ruleId === "no-restricted-syntax").length;
+  };
+  assert.equal(await contar('<Link href="/" onPress={ir} asChild><Botao /></Link>;'), 1);
+  assert.equal(await contar('<Link href="/" asChild><Botao onPress={ir} /></Link>;'), 0);
+});

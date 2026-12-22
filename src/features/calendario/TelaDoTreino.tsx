@@ -328,8 +328,10 @@ function LinhaDoRoteiro({ item: descrito, para, ehEco }: LinhaProps) {
   );
   if (para === null) return <View style={estilos.item}>{conteudo}</View>;
   return (
-    <Link href={para} onPress={(evento) => ehEco() && evento.preventDefault()} asChild>
-      <Pressable style={estilos.item}>{conteudo}</Pressable>
+    <Link href={para} asChild>
+      <Pressable onPress={(evento) => ehEco() && evento.preventDefault()} style={estilos.item}>
+        {conteudo}
+      </Pressable>
     </Link>
   );
 }

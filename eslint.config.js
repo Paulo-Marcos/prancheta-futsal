@@ -11,6 +11,20 @@ module.exports = defineConfig([
   { ignores: ["dist/*", ".expo/*", "docs/*"] },
   { files: ["**/*.{ts,tsx}"], rules: { "@typescript-eslint/no-explicit-any": "error" } },
   {
+    files: ["app/**", "src/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "JSXOpeningElement[name.name='Link']:has(> JSXAttribute[name.name='asChild']):has(> JSXAttribute[name.name='onPress'])",
+          message:
+            "Na web, o onPress do Link com asChild toma o lugar da navegação e a página recarrega. Ponha no filho.",
+        },
+      ],
+    },
+  },
+  {
     files: ["src/dominio/**"],
     rules: proibir(
       [
