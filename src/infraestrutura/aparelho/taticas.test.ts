@@ -236,8 +236,32 @@ describe("apagar", () => {
     expect(await chaves()).toEqual(antes);
   });
 
-  it("diz quando o aparelho recusou", async () => {
-    jest.mocked(AsyncStorage.multiRemove).mockRejectedValueOnce(new Error("bloqueado"));
+  /** O aparelho recusa tirar só esta chave. */
+  function travar(travada: string) {
+    const tirar = jest.mocked(AsyncStorage.multiRemove).getMockImplementation()!;
+    jest
+      .mocked(AsyncStorage.multiRemove)
+      .mockImplementation(async (pedidas) =>
+        pedidas.includes(travada) ? Promise.reject(new Error("bloqueado")) : tirar(pedidas),
+      );
+    return () => jest.mocked(AsyncStorage.multiRemove).mockImplementation(tirar);
+  }
+
+  it("se a tática não sai, diz que o aparelho recusou, e as marcas dela ficam", async () => {
+    const antes = await chaves();
+    const soltar = travar("prancheta:tatica:m1");
     expect(await taticasNoAparelho.apagar("m1")).toBe("recusou");
+    soltar();
+    expect(await chaves()).toEqual(antes);
   });
+
+  it.each(["estudo", "arquivada"])(
+    "se só a marca %s não sai, a tática foi apagada, e a outra marca também",
+    async (marca) => {
+      const soltar = travar(`prancheta:${marca}:m1`);
+      expect(await taticasNoAparelho.apagar("m1")).toBe("apagou");
+      soltar();
+      expect(await chaves()).toEqual([...Object.keys(foraDela), `prancheta:${marca}:m1`].sort());
+    },
+  );
 });

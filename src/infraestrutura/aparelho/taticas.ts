@@ -71,10 +71,13 @@ export const taticasNoAparelho: RepositorioDeTaticas = {
     const uso = await conferirUso(id);
     if (uso !== "nenhum") return uso;
     try {
-      await AsyncStorage.multiRemove([PREFIXO + id, ...chavesDasMarcas(id)]);
-      return "apagou";
+      await AsyncStorage.removeItem(PREFIXO + id);
     } catch {
       return "recusou";
     }
+    // Só depois dela: se a tática não sai, as marcas ficam. A que sobrar sozinha não aparece em lugar
+    // nenhum, e não faz a tela dizer que não apagou.
+    await Promise.allSettled(chavesDasMarcas(id).map((chave) => AsyncStorage.removeItem(chave)));
+    return "apagou";
   },
 };
