@@ -10,12 +10,18 @@ beforeEach(() => AsyncStorage.clear());
 afterEach(() => jest.restoreAllMocks());
 
 it("devolve as guardadas, da mais nova para a mais antiga", async () => {
-  expect(await taticasNoAparelho.ler()).toEqual({ taticas: [], danificadas: [], tipos: [] });
+  expect(await taticasNoAparelho.ler()).toEqual({
+    taticas: [],
+    danificadas: [],
+    futuras: [],
+    tipos: [],
+  });
   expect(await taticasNoAparelho.guardar(tatica("m1"))).toBe(true);
   expect(await taticasNoAparelho.guardar(tatica("m2"))).toBe(true);
   expect(await taticasNoAparelho.ler()).toEqual({
     taticas: [tatica("m2"), tatica("m1")],
     danificadas: [],
+    futuras: [],
     tipos: [],
   });
 });
@@ -38,6 +44,18 @@ it.each([
   const { taticas, danificadas } = await taticasNoAparelho.ler();
   expect(taticas.map(({ id }) => id)).toEqual(["m1"]);
   expect(danificadas).toEqual(["m2"]);
+  expect(await AsyncStorage.getItem("prancheta:tatica:m2")).toBe(valor);
+});
+
+it("não chama de danificada a que veio de um app mais novo", async () => {
+  const [variante] = tatica("m2").variantes;
+  const desenho = { ...variante.desenho, versao: 2 };
+  const valor = JSON.stringify({ ...tatica("m2"), variantes: [{ ...variante, desenho }] });
+  await AsyncStorage.setItem("prancheta:tatica:m2", valor);
+  await AsyncStorage.setItem("prancheta:tatica:m3", valor.replace('"versao":2', '"versao":0'));
+  const { danificadas, futuras } = await taticasNoAparelho.ler();
+  expect(futuras).toEqual(["m2"]);
+  expect(danificadas).toEqual(["m3"]);
   expect(await AsyncStorage.getItem("prancheta:tatica:m2")).toBe(valor);
 });
 

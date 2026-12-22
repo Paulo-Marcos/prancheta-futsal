@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { ehTipo, lerTatica } from "@/dominio/tatica/lerTatica";
+import { ehDeVersaoFutura, ehTipo, lerTatica } from "@/dominio/tatica/lerTatica";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { chaveDoTipo } from "@/dominio/tatica/tipos";
 import { guardar } from "./memoria";
@@ -14,6 +14,8 @@ export type Guardadas = {
   taticas: Tatica[];
   /** As que estão no aparelho mas não passam na conferência. Ficam lá, sem ser apagadas. */
   danificadas: string[];
+  /** As que um app mais novo gravou. Também ficam lá. */
+  futuras: string[];
   /** Os tipos que a pessoa criou, usados ou não. */
   tipos: string[];
 };
@@ -36,22 +38,25 @@ export const taticasNoAparelho: RepositorioDeTaticas = {
     const guardadas = await AsyncStorage.multiGet([...chaves].sort().reverse());
     const taticas: Tatica[] = [];
     const danificadas: string[] = [];
+    const futuras: string[] = [];
     for (const [chave, valor] of guardadas) {
       const id = chave.slice(PREFIXO.length);
-      const tatica = conferir(valor, id);
+      const lida = lerJson(valor);
+      const tatica = conferir(lida, id);
       if (tatica) taticas.push(tatica);
+      else if (ehDeVersaoFutura(lida)) futuras.push(id);
       else danificadas.push(id);
     }
     const tipos = (
       await AsyncStorage.multiGet(todas.filter((chave) => chave.startsWith(PREFIXO_DO_TIPO)))
     ).flatMap(([, tipo]) => (ehTipo(tipo) ? [tipo] : []));
-    return { taticas, danificadas, tipos };
+    return { taticas, danificadas, futuras, tipos };
   },
 
   async guardar(tatica) {
     const valor = JSON.stringify(tatica);
     // O que não se consegue ler de volta não conta como guardado.
-    if (conferir(valor, tatica.id) === null) return false;
+    if (conferir(lerJson(valor), tatica.id) === null) return false;
     const guardou = await guardar(PREFIXO + tatica.id, valor);
     if (guardou) pedirPermanencia();
     return guardou;
@@ -74,9 +79,17 @@ export function sortearId(): string {
   return `${Date.now().toString(36)}-${acaso.toString(36).padStart(6, "0")}`;
 }
 
-function conferir(valor: string | null, id: string): Tatica | null {
+function lerJson(valor: string | null): unknown {
   try {
-    const tatica = lerTatica(JSON.parse(valor ?? ""));
+    return JSON.parse(valor ?? "");
+  } catch {
+    return null;
+  }
+}
+
+function conferir(valor: unknown, id: string): Tatica | null {
+  try {
+    const tatica = lerTatica(valor);
     return tatica.id === id ? tatica : null;
   } catch {
     return null;

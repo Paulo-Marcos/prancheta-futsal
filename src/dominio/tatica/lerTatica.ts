@@ -1,3 +1,4 @@
+import { VERSAO_DO_DESENHO } from "../jogada/jogada";
 import { lerDesenho } from "../jogada/validarDesenho";
 import type { Tatica } from "./tatica";
 import { limparTipo, TAMANHO_DO_TIPO } from "./tipos";
@@ -22,6 +23,17 @@ export function lerTatica(valor: unknown): Tatica {
     throw new Error("Duas variantes têm o mesmo id.");
   }
   return valor as Tatica;
+}
+
+/** Feita por um app mais novo: este não sabe ler, mas ela não está estragada. */
+export function ehDeVersaoFutura(valor: unknown): boolean {
+  if (!ehObjeto(valor) || !Array.isArray(valor.variantes)) return false;
+  return valor.variantes.some(
+    (variante) =>
+      ehObjeto(variante) &&
+      ehObjeto(variante.desenho) &&
+      Number(variante.desenho.versao) > VERSAO_DO_DESENHO,
+  );
 }
 
 function conferirVariante(valor: unknown): void {

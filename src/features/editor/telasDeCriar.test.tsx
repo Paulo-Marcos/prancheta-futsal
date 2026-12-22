@@ -11,6 +11,7 @@ import { EditorDeNova } from "./EditorDeNova";
 import { passarOEco, TATICA, tentarSair } from "./editorDeTeste";
 import { saida } from "./rotasDeTeste";
 import { TaticaPropria } from "./TaticaPropria";
+import type { Leitura } from "./useTaticasGuardadas";
 import { TelaDeCopiar } from "./TelaDeCopiar";
 import { TelaDeCriar } from "./TelaDeCriar";
 import { TelaDeDetalhes } from "./TelaDeDetalhes";
@@ -210,7 +211,25 @@ describe("abrir uma tática da pessoa", () => {
   it("diz que está danificada", async () => {
     await AsyncStorage.setItem("prancheta:tatica:ruim", "{");
     await abrir("ruim");
-    expect(await screen.findByText("Uma tática não abriu")).toBeOnTheScreen();
+    expect(await screen.findByText("Esta tática não abriu")).toBeOnTheScreen();
+    expect(screen.getByText("Ela continua guardada no aparelho.")).toBeOnTheScreen();
+  });
+
+  it("diz que veio de um app mais novo, sem chamá-la de quebrada", async () => {
+    const [variante] = TATICA.variantes;
+    const futura = { ...variante, desenho: { ...variante.desenho, versao: 2 } };
+    const valor = JSON.stringify({ ...TATICA, variantes: [futura] });
+    await AsyncStorage.setItem("prancheta:tatica:roda", valor);
+    await abrir("roda");
+    expect(await screen.findByText("Esta tática não abriu")).toBeOnTheScreen();
+    expect(screen.getByText(/^Foi feita numa versão mais nova do app/)).toBeOnTheScreen();
+  });
+
+  it("diz que está abrindo só quando demora", async () => {
+    jest.mocked(AsyncStorage.getAllKeys).mockReturnValueOnce(new Promise(() => {}));
+    await abrir("roda");
+    expect(screen.queryByText("Abrindo a tática…")).toBeNull();
+    expect(await screen.findByText("Abrindo a tática…")).toBeOnTheScreen();
   });
 
   it("tenta de novo quando o aparelho não deixou ler", async () => {
@@ -222,10 +241,31 @@ describe("abrir uma tática da pessoa", () => {
     expect(await screen.findByText("Roda")).toBeOnTheScreen();
   });
 
-  it("não avisa nada quando está tudo bem", async () => {
-    const tudo = { taticas: [TATICA], danificadas: [], tipos: [] };
-    await render(<AvisoDeLeitura leitura={tudo} aoTentar={jest.fn()} />);
-    expect(screen.toJSON()).toBeNull();
+  describe("na lista", () => {
+    const tudo = { taticas: [TATICA], danificadas: [], futuras: [], tipos: [] };
+    const avisar = (leitura: Leitura) =>
+      render(<AvisoDeLeitura leitura={leitura} aoTentar={jest.fn()} />);
+
+    it("não avisa nada quando está tudo bem", async () => {
+      await avisar(tudo);
+      expect(screen.toJSON()).toBeNull();
+    });
+
+    it("conta as que não abriram e separa as de um app mais novo", async () => {
+      await avisar({ ...tudo, danificadas: ["a"], futuras: ["b", "c"] });
+      expect(screen.getByText("1 tática não abriu")).toBeOnTheScreen();
+      expect(
+        screen.getByText("Ela continua guardada no aparelho. As outras estão abaixo."),
+      ).toBeOnTheScreen();
+      expect(screen.getByText("2 táticas não abriram")).toBeOnTheScreen();
+      expect(screen.getByText(/^Foram feitas numa versão mais nova do app/)).toBeOnTheScreen();
+    });
+
+    it("diz que está abrindo só quando demora", async () => {
+      await avisar("lendo");
+      expect(screen.toJSON()).toBeNull();
+      expect(await screen.findByText("Abrindo suas táticas…")).toBeOnTheScreen();
+    });
   });
 });
 
