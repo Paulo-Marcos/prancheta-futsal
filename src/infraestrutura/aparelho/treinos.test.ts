@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { criarTreino, type Treino } from "@/dominio/treino/treino";
-import { treinosNoAparelho } from "./treinos";
+import { cancelarTreino, criarTreino, type Treino } from "@/dominio/treino/treino";
+import { mudarTreino, treinosNoAparelho } from "./treinos";
 
 const treino = (id: string): Treino => ({
   ...criarTreino({ id, dia: "2026-12-22" }),
@@ -56,4 +56,35 @@ it("não guarda o que não conseguiria ler depois", async () => {
 it("falha, em vez de dizer que não há treinos, quando o aparelho não deixa ler", async () => {
   jest.mocked(AsyncStorage.getAllKeys).mockRejectedValueOnce(new Error("bloqueado"));
   await expect(treinosNoAparelho.ler()).rejects.toThrow("bloqueado");
+});
+
+describe("mudar um que já está guardado", () => {
+  const CHAVE = "prancheta:treino:m1";
+  const lido = treino("m1");
+
+  it("mexe no que está no aparelho agora, não no que a tela leu", async () => {
+    await treinosNoAparelho.guardar({ ...lido, local: "Mudado em outra aba" });
+    expect(await mudarTreino(lido, cancelarTreino)).toBe(true);
+    const { bons } = await treinosNoAparelho.ler();
+    expect(bons).toEqual([{ ...lido, local: "Mudado em outra aba", cancelado: true }]);
+  });
+
+  it("sumiu do aparelho: guarda o que a tela tinha", async () => {
+    expect(await mudarTreino(lido, cancelarTreino)).toBe(true);
+    expect((await treinosNoAparelho.ler()).bons).toEqual([cancelarTreino(lido)]);
+  });
+
+  it.each([
+    ["danificado", "{quebrado"],
+    ["de versão futura", JSON.stringify({ ...lido, versao: 2 })],
+  ])("não passa por cima de um %s", async (_, valor) => {
+    await AsyncStorage.setItem(CHAVE, valor);
+    expect(await mudarTreino(lido, cancelarTreino)).toBe(false);
+    expect(await AsyncStorage.getItem(CHAVE)).toBe(valor);
+  });
+
+  it("diz que não guardou quando o aparelho não deixa ler", async () => {
+    jest.mocked(AsyncStorage.getAllKeys).mockRejectedValueOnce(new Error("bloqueado"));
+    expect(await mudarTreino(lido, cancelarTreino)).toBe(false);
+  });
 });

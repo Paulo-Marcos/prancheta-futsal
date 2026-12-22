@@ -7,6 +7,7 @@ import {
   criarTreino,
   duracaoDe,
   estaCompleto,
+  manterCancelamento,
   mudarComeco,
   mudouTreino,
   reativarTreino,
@@ -66,6 +67,12 @@ it("cancela sem perder nada e reativa igual ao que era", () => {
   const cancelado = cancelarTreino(TREINO);
   expect(cancelado).toEqual({ ...TREINO, cancelado: true });
   expect(reativarTreino(cancelado)).toEqual(TREINO);
+});
+
+it("editar não cancela nem reativa: vale o que está guardado", () => {
+  const editado = { ...TREINO, foco: "Outro" };
+  expect(manterCancelamento(editado, cancelarTreino(TREINO))).toEqual(cancelarTreino(editado));
+  expect(manterCancelamento(cancelarTreino(editado), TREINO)).toEqual(editado);
 });
 
 it("tira espaço sobrando e o objetivo em branco", () => {

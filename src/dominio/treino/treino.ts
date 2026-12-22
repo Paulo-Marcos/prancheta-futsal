@@ -71,6 +71,10 @@ export function reativarTreino({ cancelado: _, ...treino }: Treino): Treino {
   return treino;
 }
 
+/** Editar não cancela nem reativa: isso fica como está no guardado, que outra aba pode ter mudado. */
+export const manterCancelamento = (editado: Treino, guardado: Treino): Treino =>
+  guardado.cancelado ? cancelarTreino(editado) : reativarTreino(editado);
+
 /** Tira espaço das pontas e o objetivo em branco, que não é objetivo. */
 export function arrematarTreino(treino: Treino): Treino {
   return {

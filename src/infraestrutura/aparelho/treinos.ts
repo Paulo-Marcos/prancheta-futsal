@@ -17,3 +17,21 @@ export const treinosNoAparelho: RepositorioDeTreinos = criarDeposito(
   lerTreino,
   ehTreinoDeVersaoFutura,
 );
+
+/**
+ * Muda o que está guardado agora, e não o que a tela leu antes: outra aba pode ter mudado o resto.
+ * `lido` serve só se ele sumiu do aparelho. Diz se guardou.
+ */
+export async function mudarTreino(
+  lido: Treino,
+  mudar: (guardado: Treino) => Treino,
+): Promise<boolean> {
+  try {
+    const { bons, danificados, futuros } = await treinosNoAparelho.ler();
+    // Um registro que este app não lê não é dele para sobrescrever.
+    if ([...danificados, ...futuros].includes(lido.id)) return false;
+    return await treinosNoAparelho.guardar(mudar(bons.find(({ id }) => id === lido.id) ?? lido));
+  } catch {
+    return false;
+  }
+}
