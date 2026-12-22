@@ -30,6 +30,8 @@ type Props = {
   tatica: Tatica;
   /** Ainda não está guardada em lugar nenhum. */
   nova: boolean;
+  /** A que abre primeiro. Sem ela, ou se ela não existe mais, a principal. */
+  varianteInicial?: string;
   volta?: { para: Href; nome: string };
   /** Diz se guardou. */
   aoSalvar: (tatica: Tatica) => Promise<boolean>;
@@ -40,9 +42,10 @@ type Props = {
 /** Altura do painel mais alto do editor. A quadra fica com o resto e não pula. */
 const PAINEL_DO_EDITOR = 316;
 
-export function TelaDoEditor({ tatica: original, nova, volta, aoSalvar, aoConcluir }: Props) {
+export function TelaDoEditor(props: Props) {
+  const { tatica: original, nova, varianteInicial, volta, aoSalvar, aoConcluir } = props;
   const margens = useSafeAreaInsets();
-  const edicao = useEdicao(original);
+  const edicao = useEdicao(original, varianteInicial);
   const gestos = useGestos(edicao);
   const { modo, escolhida, agir } = gestos;
   const { tatica, variante, desenho, passo, total } = edicao;

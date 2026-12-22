@@ -132,7 +132,10 @@ function Acoes(props: AcoesProps) {
           icone="lapis"
           nome="Editar uma cópia"
           apoio="A original continua igual"
-          aoTocar={irPara({ pathname: "/criar/quadra", params: { copiar: tatica.id } })}
+          aoTocar={irPara({
+            pathname: "/criar/quadra",
+            params: { copiar: tatica.id, variante: origem?.variante },
+          })}
         />
       )}
     </View>
