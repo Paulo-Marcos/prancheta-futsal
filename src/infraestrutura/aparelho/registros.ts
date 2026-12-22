@@ -10,6 +10,9 @@ export type Registros<T> = {
   futuros: string[];
 };
 
+/** O que está guardado não abre, e gravar por cima o apagaria. Tentar de novo não resolve. */
+export class RegistroIlegivel extends Error {}
+
 type Pedido<T> = {
   prefixo: string;
   /** Confere o que vem de fora, e falha se não servir. */
