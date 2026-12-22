@@ -432,6 +432,10 @@ describe("com um passo antigo esvaziado", () => {
     await escrever(/^Quando usar/, "Quando a ala fecha.");
     await tocar("Criar variante");
     expect(botao("Posição inicial, aberto")).toBeOnTheScreen();
+    await tocar(/Trocar$/);
+    await tocar(/^Principal/);
+    expect(botao("Passo 2")).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Passo 3" })).toBeNull();
     const [principal, fundo] = (await concluir()).variantes;
     expect(principal.desenho.passos.map(({ texto }) => texto)).toEqual(["E passa.", ""]);
     expect(fundo!.desenho.passos).toEqual([]);
