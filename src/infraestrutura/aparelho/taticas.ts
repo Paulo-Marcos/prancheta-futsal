@@ -1,13 +1,20 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ehDeVersaoFutura, ehTipo, lerTatica } from "@/dominio/tatica/lerTatica";
+import { limparTatica } from "@/dominio/tatica/limparTatica";
 import type { Tatica } from "@/dominio/tatica/tatica";
+import { limparLinha } from "@/dominio/tatica/textos";
 import { chaveDoTipo } from "@/dominio/tatica/tipos";
-import { guardar } from "./memoria";
-import { criarDeposito, acharChaves } from "./registros";
+import { guardarOuFalhar } from "./memoria";
+import { acharChaves, criarDeposito } from "./registros";
 
 export { sortearId } from "./registros";
 
-const deposito = criarDeposito("prancheta:tatica:", lerTatica, ehDeVersaoFutura);
+const deposito = criarDeposito({
+  prefixo: "prancheta:tatica:",
+  ler: lerTatica,
+  ehDeVersaoFutura,
+  limpar: limparTatica,
+});
 /** Também um por chave: criar um tipo nunca regrava os outros. */
 const PREFIXO_DO_TIPO = "prancheta:tipo:";
 
@@ -26,9 +33,9 @@ export type Guardadas = {
 export type RepositorioDeTaticas = {
   /** Falha quando não dá para ler nada, para ninguém confundir com "nenhuma tática". */
   ler: () => Promise<Guardadas>;
-  /** Diz se guardou. */
+  /** Diz se guardou. Só falha quando falta espaço, para a tela poder dizer isso. */
   guardar: (tatica: Tatica) => Promise<boolean>;
-  /** Diz se guardou. */
+  /** Como `guardar`. */
   guardarTipo: (tipo: string) => Promise<boolean>;
 };
 
@@ -47,6 +54,7 @@ export const taticasNoAparelho: RepositorioDeTaticas = {
   guardar: deposito.guardar,
 
   async guardarTipo(tipo) {
-    return ehTipo(tipo) && guardar(PREFIXO_DO_TIPO + chaveDoTipo(tipo), tipo);
+    const limpo = limparLinha(tipo);
+    return ehTipo(limpo) && guardarOuFalhar(PREFIXO_DO_TIPO + chaveDoTipo(limpo), limpo);
   },
 };

@@ -10,6 +10,7 @@ import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
 import { useVoltarFecha } from "@/compartilhado/gravacao/useVoltarFecha";
 import { Miniatura } from "@/compartilhado/quadra/Miniatura";
 import { alturas, cores, raios } from "@/compartilhado/tema/tema";
+import { tentarGuardar } from "@/compartilhado/tentarGuardar";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { nomearDia, type Dia } from "@/dominio/treino/dia";
 import { nomearHora } from "@/dominio/treino/hora";
@@ -50,7 +51,7 @@ export function TelaDoTreino(props: Props) {
   const { treino, hoje, treinos, taticas, recemCopiado = false, enderecar } = props;
   const { aoAbrirTatica, aoEditar, aoMudar, aoCopiar } = props;
   const [folha, setFolha] = useState<"opcoes" | "copia" | null>(null);
-  const [falhou, setFalhou] = useState(false);
+  const [falha, setFalha] = useState<string | null>(null);
   const { roteiro, cancelado } = treino;
   const primeira = acharPrimeiraTatica(roteiro, taticas);
   // O botão que copia fica onde a tela da cópia põe os dela, e fechar uma folha descobre os do pé.
@@ -63,9 +64,9 @@ export function TelaDoTreino(props: Props) {
   }
 
   async function mudar(mudanca: (guardado: Treino) => Treino) {
-    const guardou = await aoMudar(mudanca);
-    setFalhou(!guardou);
-    if (guardou) fechar();
+    const recusa = await tentarGuardar(() => aoMudar(mudanca));
+    setFalha(recusa);
+    if (recusa === null) fechar();
   }
 
   /** O segundo toque de um toque duplo cairia num botão que a pessoa nem viu. */
@@ -74,7 +75,7 @@ export function TelaDoTreino(props: Props) {
   };
 
   function abrirFolha(nova: typeof folha) {
-    setFalhou(false);
+    setFalha(null);
     setFolha(nova);
   }
 
@@ -95,7 +96,7 @@ export function TelaDoTreino(props: Props) {
       rodape={
         cancelado ? (
           <>
-            {falhou && folha === null && <NaoGuardou />}
+            {folha === null && <NaoGuardou falha={falha} />}
             <Botao aoTocar={semEco(() => abrirFolha("copia"))}>Copiar para outro dia</Botao>
             <Botao tipo="secundario" aoTocar={semEco(() => void mudar(reativarTreino))}>
               Reativar treino
@@ -166,7 +167,7 @@ export function TelaDoTreino(props: Props) {
               />
             )}
           </View>
-          {falhou && <NaoGuardou />}
+          <NaoGuardou falha={falha} />
           <Botao tipo="secundario" aoTocar={fechar}>
             Fechar
           </Botao>
@@ -189,8 +190,8 @@ export function TelaDoTreino(props: Props) {
   );
 }
 
-/** Até aqui, duas linhas bastam em qualquer celular. */
-const OBJETIVO_CURTO = 60;
+/** Se duas linhas bastam em qualquer celular. */
+const cabeEmDuas = (objetivo: string) => objetivo.length <= 60 && !objetivo.includes("\n");
 
 /**
  * Na mesma faixa marinho do topo: o que é, para quê, quando e onde. O foco e o objetivo compridos
@@ -218,10 +219,8 @@ function Resumo({ treino }: { treino: Treino }) {
         </Texto>
         {cancelado && <SeloDeCancelado />}
       </View>
-      {objetivo && objetivo.length <= OBJETIVO_CURTO && (
-        <Texto cor={cores.suaveNoMarinho}>{objetivo}</Texto>
-      )}
-      {objetivo && objetivo.length > OBJETIVO_CURTO && (
+      {objetivo && cabeEmDuas(objetivo) && <Texto cor={cores.suaveNoMarinho}>{objetivo}</Texto>}
+      {objetivo && !cabeEmDuas(objetivo) && (
         <Pressable
           role="button"
           aria-label={`Objetivo: ${objetivo}`}

@@ -48,6 +48,18 @@ it("avisa que não guardou quando o aparelho recusa", async () => {
   expect(await treinosNoAparelho.guardar(treino("m1"))).toBe(false);
 });
 
+it("sem espaço, falha contando isso, ao guardar e ao mudar", async () => {
+  const cheio = Object.assign(new Error("cheio"), { name: "QuotaExceededError" });
+  jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(cheio).mockRejectedValueOnce(cheio);
+  await expect(treinosNoAparelho.guardar(treino("m1"))).rejects.toBe(cheio);
+  await expect(mudarTreino(treino("m1"), cancelarTreino)).rejects.toBe(cheio);
+});
+
+it("guarda os textos sem o que não se vê", async () => {
+  await treinosNoAparelho.guardar({ ...treino("m1"), foco: "\u200e Bola \u2066 parada" });
+  expect((await treinosNoAparelho.ler()).bons).toEqual([{ ...treino("m1"), foco: "Bola parada" }]);
+});
+
 it("não guarda o que não conseguiria ler depois", async () => {
   expect(await treinosNoAparelho.guardar({ ...treino("m1"), foco: "" })).toBe(false);
   expect(await AsyncStorage.getAllKeys()).toEqual([]);

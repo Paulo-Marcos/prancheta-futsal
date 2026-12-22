@@ -113,6 +113,11 @@ describe("textos compridos", () => {
     expect(botao(`Objetivo: ${OBJETIVO}`)).toBeExpanded();
   });
 
+  it("objetivo curto em várias linhas também para em duas", async () => {
+    await abrir({ ...TREINO, objetivo: "Um\nDois\nTrês" });
+    expect(botao(/^Objetivo: Um/)).toBeCollapsed();
+  });
+
   it("objetivo curto não vira botão", async () => {
     await abrir({ ...TREINO, objetivo: "Sair do bloqueio" });
     expect(screen.queryByRole("button", { name: /^Objetivo/ })).toBeNull();
@@ -196,6 +201,23 @@ describe("as opções", () => {
     await tocar("Reativar treino");
     expect(screen.getByRole("alert")).toHaveTextContent(/não guardou/);
     expect(screen.getByText("Cancelado")).toBeOnTheScreen();
+  });
+
+  it("só manda liberar espaço quando é isso que falta", async () => {
+    const cheio = Object.assign(new Error("cheio"), { name: "QuotaExceededError" });
+    aoMudar.mockRejectedValueOnce(cheio).mockResolvedValueOnce(false);
+    aoCopiar.mockRejectedValueOnce(cheio).mockResolvedValueOnce(false);
+    await abrir(cancelarTreino(TREINO));
+    await tocar("Reativar treino");
+    expect(screen.getByRole("alert")).toHaveTextContent(/Libere espaço/);
+    await tocar("Reativar treino");
+    expect(screen.getByRole("alert")).toHaveTextContent("O aparelho não guardou. Tente de novo.");
+    await tocar("Copiar para outro dia");
+    await tocar(/^Terça, 29 de dezembro/);
+    await tocar("Copiar para 29 de dezembro");
+    expect(screen.getByRole("alert")).toHaveTextContent(/Libere espaço/);
+    await tocar("Copiar para 29 de dezembro");
+    expect(screen.getByRole("alert")).toHaveTextContent("O aparelho não guardou. Tente de novo.");
   });
 
   it("o dia da cópia se diz escolhido: nada aparece abaixo dele", async () => {

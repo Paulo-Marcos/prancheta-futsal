@@ -1,4 +1,3 @@
-import { router, usePreventRemove } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -6,14 +5,15 @@ import { Coluna } from "@/compartilhado/controles/Coluna";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { Topo, type Volta } from "@/compartilhado/controles/Topo";
 import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
-import { usePainelLateral } from "@/compartilhado/controles/usePainelLateral";
 import { useMedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { alturas, cores } from "@/compartilhado/tema/tema";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { Aprender, TEXTO_DO_INICIO } from "./Aprender";
 import type { Origem } from "./enderecarTatica";
+import type { PropsDasOpcoes } from "./Opcoes";
 import { CABECALHO, LUGAR_DO_TEXTO, MedidorDeTextos } from "./TextoDoPasso";
 import { Treinar } from "./Treinar";
+import { usePainelDeOpcoes } from "./usePainelDeOpcoes";
 import { usePosicaoEscolhida } from "./usePosicaoEscolhida";
 
 type Modo = "aprender" | "treinar";
@@ -30,6 +30,10 @@ type Props = {
   volta?: Volta;
   /** O que o endereço da edição leva, para a volta dela ser a mesma. */
   origem?: Origem;
+  /** Quem veio pelo teclado segue do botão principal. */
+  comFoco?: boolean;
+  /** Presente na que chegou por link e ainda não é da pessoa. */
+  guardar?: PropsDasOpcoes["guardar"];
 };
 
 /**
@@ -37,14 +41,16 @@ type Props = {
  * posição valem para os dois modos: treina-se o que se acabou de ver.
  */
 export function TelaDaTatica(props: Props) {
-  const { tatica, editavel = false, varianteInicial, volta, origem } = props;
+  const { tatica, editavel = false, varianteInicial, volta, origem, guardar } = props;
   const margens = useSafeAreaInsets();
-  const [entrada, setEntrada] = useState<Entrada>({ modo: "aprender", passo: 0, comFoco: false });
+  const [entrada, setEntrada] = useState<Entrada>({
+    modo: "aprender",
+    passo: 0,
+    comFoco: props.comFoco ?? false,
+  });
   const [varianteId, setVarianteId] = useState(varianteInicial);
   const [posicao, escolherPosicao] = usePosicaoEscolhida();
-  const painel = usePainelLateral();
-  // Voltar, no navegador, fecha primeiro o painel. Quem chegou por um link não tem tela atrás: sai, como sempre.
-  usePreventRemove(painel.aberto && router.canGoBack(), painel.fechar);
+  const painel = usePainelDeOpcoes();
   const quadra = useMedidaDaQuadra();
   const variante = tatica.variantes.find(({ id }) => id === varianteId) ?? tatica.variantes[0];
   const { modo, passo, comFoco } = entrada;
@@ -66,6 +72,7 @@ export function TelaDaTatica(props: Props) {
     aoEscolherPosicao: escolherPosicao,
     editavel,
     origem,
+    guardar,
     medida: quadra,
     folga,
   };

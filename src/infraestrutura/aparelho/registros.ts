@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { guardar } from "./memoria";
+import { guardarOuFalhar } from "./memoria";
 
 /** O que havia no aparelho sob um prefixo, separado pelo que dá para fazer com cada um. */
 export type Registros<T> = {
@@ -10,17 +10,22 @@ export type Registros<T> = {
   futuros: string[];
 };
 
-type ComId = { id: string };
+type Pedido<T> = {
+  prefixo: string;
+  /** Confere o que vem de fora, e falha se não servir. */
+  ler: (valor: unknown) => T;
+  ehDeVersaoFutura: (valor: unknown) => boolean;
+  /** Tira dos textos, antes de guardar, o que não se vê e o que mexe na tela. */
+  limpar: (registro: T) => T;
+};
 
 /**
  * Um tipo de coisa guardada no aparelho, uma chave para cada: uma danificada não leva as outras
- * junto. `ler` confere o que vem de fora, e falha se não servir.
+ * junto.
  */
-export function criarDeposito<T extends ComId>(
-  prefixo: string,
-  ler: (valor: unknown) => T,
-  ehDeVersaoFutura: (valor: unknown) => boolean,
-) {
+export function criarDeposito<T extends { id: string }>(pedido: Pedido<T>) {
+  const { prefixo, ler, ehDeVersaoFutura, limpar } = pedido;
+
   function conferir(valor: unknown, id: string): T | null {
     try {
       const registro = ler(valor);
@@ -48,11 +53,14 @@ export function criarDeposito<T extends ComId>(
       return registros;
     },
 
-    /** Diz se guardou. O que não se conseguiria ler de volta não conta como guardado. */
+    /**
+     * Diz se guardou, e falha só quando falta espaço. O que não se conseguiria ler de volta não
+     * conta como guardado.
+     */
     async guardar(registro: T): Promise<boolean> {
-      const valor = JSON.stringify(registro);
+      const valor = JSON.stringify(limpar(registro));
       if (conferir(lerJson(valor), registro.id) === null) return false;
-      const guardou = await guardar(prefixo + registro.id, valor);
+      const guardou = await guardarOuFalhar(prefixo + registro.id, valor);
       if (guardou) pedirPermanencia();
       return guardou;
     },

@@ -1,6 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
+import { router } from "expo-router";
 import { AppState } from "react-native";
+import { escreverLink } from "@/dominio/link/link";
 import { criarTatica } from "@/dominio/tatica/criar";
 import { cancelarTreino, type Treino } from "@/dominio/treino/treino";
 import { TREINO as BASE } from "@/features/calendario/calendarioDeTeste";
@@ -93,6 +95,42 @@ describe("do treino para a tática e de volta", () => {
     await abrir("/tatica/minha/editar?variante=variante-1&treino=t1");
     await tocar("Concluir");
     expect(endereco()).toBe("/tatica/minha?variante=variante-1&treino=t1");
+  });
+});
+
+describe("tática que chegou por link", () => {
+  const [principal] = MINHA.variantes;
+  const RECEBIDA = {
+    ...MINHA,
+    id: "de-fora",
+    nome: "Recebida",
+    variantes: [principal, { ...principal, id: "variante-2", nome: "Na ala" }] as const,
+  };
+
+  it("abre sem as abas de baixo, e guardada abre pelo treino na variante dele", async () => {
+    await abrir(escreverLink(RECEBIDA));
+    expect(await screen.findByText("Recebida por link")).toBeOnTheScreen();
+    expect(screen.queryByLabelText("Áreas do app")).toBeNull();
+    await tocar("Guardar");
+    await screen.findByLabelText("Voltar para Táticas");
+    const id = endereco().replace("/tatica/", "");
+    await plantar({
+      ...TREINO,
+      roteiro: [
+        {
+          id: "item-1",
+          tipo: "tatica",
+          minutos: 20,
+          tatica: tatica(id, "Recebida"),
+          variante: tatica("variante-2", "Na ala"),
+        },
+      ],
+    });
+    await act(() => router.push("/treinos/t1"));
+    await tocar("Estudar antes do treino");
+    expect(endereco()).toBe(`/tatica/${id}?variante=variante-2&treino=t1`);
+    await tocar(/^Abrir opções/);
+    expect((await screen.findAllByRole("radio", { name: "Na ala" })).at(-1)).toBeChecked();
   });
 });
 

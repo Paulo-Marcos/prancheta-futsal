@@ -84,6 +84,18 @@ describe("marcar um treino", () => {
     expect(rotas.soltar).toHaveBeenCalled();
   });
 
+  it("a atividade não nasce com nome que não se vê, nem com a marca que veio colada", async () => {
+    await abrir({ treino: TREINO, etapaInicial: "roteiro" });
+    await tocar("Colocar atividade");
+    await escrever("Nome", "\u200b");
+    await tocar("Colocar no roteiro");
+    expect(screen.getByText("Dê um nome à atividade.")).toBeOnTheScreen();
+    await escrever(/^Nome/, "\u200e Jogo \u2066 livre");
+    await tocar("Colocar no roteiro");
+    await tocar("Salvar treino");
+    expect(salvo().roteiro.at(-1)).toMatchObject({ nome: "Jogo livre" });
+  });
+
   it("não segue sem foco e local, e diz o que falta", async () => {
     await abrir();
     expect(screen.queryByText("Diga o foco do treino.")).toBeNull();

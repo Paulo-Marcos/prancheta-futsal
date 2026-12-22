@@ -1,0 +1,159 @@
+import { useRef, useState } from "react";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { useSharedValue } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Botao } from "@/compartilhado/controles/Botao";
+import { Coluna } from "@/compartilhado/controles/Coluna";
+import { Painel } from "@/compartilhado/controles/Painel";
+import { PUXAVEL } from "@/compartilhado/controles/PainelLateral";
+import { Texto } from "@/compartilhado/controles/Texto";
+import { Topo } from "@/compartilhado/controles/Topo";
+import { usePeloTeclado } from "@/compartilhado/controles/usePeloTeclado";
+import { useMedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
+import { Quadra } from "@/compartilhado/quadra/Quadra";
+import { cores } from "@/compartilhado/tema/tema";
+import { tentarGuardar } from "@/compartilhado/tentarGuardar";
+import type { Tatica } from "@/dominio/tatica/tatica";
+import { TEXTO_DO_INICIO } from "../Aprender";
+import { Opcoes } from "../Opcoes";
+import { TelaDaTatica } from "../TelaDaTatica";
+import { LUGAR_DO_TEXTO, TextoDoPasso } from "../TextoDoPasso";
+import { usePainelDeOpcoes } from "../usePainelDeOpcoes";
+import { usePosicaoEscolhida } from "../usePosicaoEscolhida";
+
+type Props = {
+  tatica: Tatica;
+  /** Diz se guardou. Quem guarda também abre a guardada. */
+  aoGuardar: () => Promise<boolean>;
+  /** Presente quando a pessoa já tem outra versão desta tática. */
+  aoAbrirAMinha?: () => void;
+};
+
+/** Mostra a tática de um link antes de ela ser da pessoa. Nada é guardado sem ela pedir. */
+export function TelaRecebida({ tatica, aoGuardar, aoAbrirAMinha }: Props) {
+  const margens = useSafeAreaInsets();
+  const [soVer, setSoVer] = useState(false);
+  const [falha, setFalha] = useState<string | null>(null);
+  const guardando = useRef(false);
+  const [varianteId, setVarianteId] = useState(tatica.variantes[0].id);
+  const [posicao, escolherPosicao] = usePosicaoEscolhida();
+  const { peloTeclado, ouvir } = usePeloTeclado();
+  const inicio = useSharedValue(0);
+  const medida = useMedidaDaQuadra();
+  const painel = usePainelDeOpcoes();
+  const variante = tatica.variantes.find(({ id }) => id === varianteId) ?? tatica.variantes[0];
+
+  async function guardar() {
+    // Dois toques seguidos guardariam duas. Depois de guardar, quem recebe os toques é a outra tela.
+    if (guardando.current) return;
+    guardando.current = true;
+    const recusa = await tentarGuardar(aoGuardar);
+    if (recusa === null) return;
+    guardando.current = false;
+    setFalha(recusa);
+    // A recusa aparece junto dos botões de tentar de novo.
+    setSoVer(false);
+  }
+
+  if (soVer) {
+    return (
+      <TelaDaTatica
+        tatica={tatica}
+        varianteInicial={varianteId}
+        comFoco={peloTeclado}
+        guardar={{ aoTocar: () => void guardar(), comoCopia: aoAbrirAMinha !== undefined }}
+      />
+    );
+  }
+
+  const situacao = variante.quandoUsar
+    ? { titulo: "Quando usar", texto: variante.quandoUsar }
+    : { titulo: "Posição inicial", texto: TEXTO_DO_INICIO };
+
+  return (
+    <View style={estilos.tela} {...ouvir}>
+      <Coluna style={{ backgroundColor: cores.cartao, paddingBottom: margens.bottom }}>
+        <Topo titulo={tatica.nome} apoio="Recebida por link" />
+        <ScrollView contentContainerStyle={estilos.conteudo} bounces={false}>
+          <Quadra
+            medida={medida}
+            desenho={variante.desenho}
+            passo={0}
+            tempo={inicio}
+            voce={posicao}
+            rotulo={`${tatica.nome}, posição inicial. ${situacao.texto}`}
+          />
+          {aoAbrirAMinha ? (
+            <Painel>
+              <View>
+                <Texto role="heading" aria-level={2} tamanho={20} peso={800} style={estilos.titulo}>
+                  Você já tem esta tática
+                </Texto>
+                <Recado falha={falha}>
+                  A do link é diferente da sua. A sua não muda sem você pedir.
+                </Recado>
+              </View>
+              <Botao aoTocar={() => void guardar()}>Guardar como cópia</Botao>
+              <Botao tipo="secundario" aoTocar={aoAbrirAMinha}>
+                Abrir a minha
+              </Botao>
+              <Botao tipo="texto" aoTocar={() => setSoVer(true)}>
+                Ver a recebida
+              </Botao>
+            </Painel>
+          ) : (
+            <Painel {...painel.arrastos.superficie} style={PUXAVEL}>
+              <View style={estilos.linha}>
+                <View aria-live="polite" style={estilos.dica}>
+                  <Texto tamanho={14} peso={700} cor={cores.suave}>
+                    {situacao.titulo}
+                  </Texto>
+                  <TextoDoPasso>{situacao.texto}</TextoDoPasso>
+                </View>
+                <Opcoes
+                  painel={painel}
+                  tatica={tatica}
+                  variante={variante}
+                  aoEscolherVariante={setVarianteId}
+                  posicao={posicao}
+                  aoEscolherPosicao={escolherPosicao}
+                  editavel={false}
+                  guardar={{ aoTocar: () => void guardar(), comoCopia: false }}
+                />
+              </View>
+              <Recado falha={falha}>Guardada, ela entra na sua lista e abre sem internet.</Recado>
+              <View style={estilos.botoes}>
+                <Botao tipo="secundario" aoTocar={() => setSoVer(true)} style={estilos.botao}>
+                  Só ver
+                </Botao>
+                <Botao aoTocar={() => void guardar()} style={estilos.botao}>
+                  Guardar
+                </Botao>
+              </View>
+            </Painel>
+          )}
+        </ScrollView>
+      </Coluna>
+    </View>
+  );
+}
+
+/** O que muda ao guardar ou, depois de uma recusa, por que não guardou. */
+function Recado({ falha, children }: { falha: string | null; children: string }) {
+  if (falha === null) return <Texto cor={cores.suave}>{children}</Texto>;
+  return (
+    <Texto role="alert" peso={600} cor={cores.erro}>
+      {falha}
+    </Texto>
+  );
+}
+
+const estilos = StyleSheet.create({
+  tela: { flex: 1, backgroundColor: cores.fundo },
+  conteudo: { flexGrow: 1 },
+  titulo: { letterSpacing: -0.2 },
+  linha: { flexDirection: "row", alignItems: "center" },
+  dica: { flex: 1, maxHeight: LUGAR_DO_TEXTO },
+  botoes: { flexDirection: "row", gap: 10 },
+  botao: { flex: 1 },
+});

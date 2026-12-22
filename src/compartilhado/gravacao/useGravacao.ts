@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { faltaEspaco } from "@/infraestrutura/aparelho/memoria";
 import { useSaidaProtegida } from "./useSaidaProtegida";
 
 /** "falta" é quando a própria tela segurou, porque há algo a completar antes. */
@@ -18,7 +19,7 @@ type Pedido = {
 /** Salvar, sair e falhar: o que é igual em toda tela que edita algo guardado. */
 export function useGravacao({ valor, mudou, gravar, aoConcluir, recuar }: Pedido) {
   const saida = useSaidaProtegida(mudou, recuar);
-  const [falhou, setFalhou] = useState(false);
+  const [falhou, setFalhou] = useState<false | "sem espaço" | "sem saber">(false);
   const gravando = useRef(false);
   const ultimo = useRef({ valor, gravar });
   useLayoutEffect(() => {
@@ -31,12 +32,18 @@ export function useGravacao({ valor, mudou, gravar, aoConcluir, recuar }: Pedido
     setFalhou(false);
     let gravado: unknown;
     let resultado: Resultado;
-    do {
-      gravado = ultimo.current.valor;
-      resultado = await ultimo.current.gravar();
-    } while (resultado === "guardou" && ultimo.current.valor !== gravado);
+    let cheio = false;
+    try {
+      do {
+        gravado = ultimo.current.valor;
+        resultado = await ultimo.current.gravar();
+      } while (resultado === "guardou" && ultimo.current.valor !== gravado);
+    } catch (falha) {
+      resultado = "recusou";
+      cheio = faltaEspaco(falha);
+    }
     gravando.current = false;
-    setFalhou(resultado === "recusou");
+    setFalhou(resultado === "recusou" && (cheio ? "sem espaço" : "sem saber"));
     return resultado;
   }
 

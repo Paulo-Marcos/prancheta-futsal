@@ -1,3 +1,4 @@
+import { limparLinha, limparTexto } from "../tatica/textos";
 import type { Dia } from "./dia";
 import { minutosEntre, somarMinutosAHora, type Hora } from "./hora";
 
@@ -75,13 +76,28 @@ export function reativarTreino({ cancelado: _, ...treino }: Treino): Treino {
 export const manterCancelamento = (editado: Treino, guardado: Treino): Treino =>
   guardado.cancelado ? cancelarTreino(editado) : reativarTreino(editado);
 
-/** Tira espaço das pontas e o objetivo em branco, que não é objetivo. */
+/**
+ * Pronto para guardar: sem o que não se vê nem o que mexe na tela, inclusive nos nomes que vieram das
+ * táticas, e sem o objetivo em branco, que não é objetivo.
+ */
 export function arrematarTreino(treino: Treino): Treino {
   return {
     ...treino,
-    foco: treino.foco.trim(),
-    local: treino.local.trim(),
-    objetivo: treino.objetivo?.trim() || undefined,
+    foco: limparLinha(treino.foco),
+    local: limparLinha(treino.local),
+    objetivo: limparTexto(treino.objetivo ?? "").trim() || undefined,
+    roteiro: treino.roteiro.map(arrematarItem),
+  };
+}
+
+/** O nome de uma tática antiga pode não ter nada para ver. Por isso o treino não deixa de ser guardado. */
+function arrematarItem(item: Item): Item {
+  if (item.tipo === "atividade") return { ...item, nome: limparLinha(item.nome) };
+  const { tatica, variante } = item;
+  return {
+    ...item,
+    tatica: { ...tatica, nome: limparLinha(tatica.nome) || "Sem nome" },
+    variante: { ...variante, nome: limparLinha(variante.nome) || "Sem nome" },
   };
 }
 
@@ -95,8 +111,8 @@ export type Falta = { foco: string | null; local: string | null; termina: string
 /** O que impede de gravar, campo por campo, já dizendo como resolver. */
 export function acharFaltas(treino: Treino): Falta {
   return {
-    foco: treino.foco.trim() ? null : "Diga o foco do treino.",
-    local: treino.local.trim() ? null : "Diga onde vai ser.",
+    foco: limparLinha(treino.foco) ? null : "Diga o foco do treino.",
+    local: limparLinha(treino.local) ? null : "Diga onde vai ser.",
     termina: duracaoDe(treino) > 0 ? null : "Escolha um fim diferente do começo.",
   };
 }

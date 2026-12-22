@@ -1,5 +1,5 @@
 import { ehTreinoDeVersaoFutura, lerTreino } from "@/dominio/treino/lerTreino";
-import type { Treino } from "@/dominio/treino/treino";
+import { arrematarTreino, type Treino } from "@/dominio/treino/treino";
 import { criarDeposito, type Registros } from "./registros";
 
 export type TreinosGuardados = Registros<Treino>;
@@ -8,30 +8,29 @@ export type TreinosGuardados = Registros<Treino>;
 export type RepositorioDeTreinos = {
   /** Falha quando não dá para ler nada, para ninguém confundir com "nenhum treino". */
   ler: () => Promise<TreinosGuardados>;
-  /** Diz se guardou. */
+  /** Diz se guardou. Só falha quando falta espaço, para a tela poder dizer isso. */
   guardar: (treino: Treino) => Promise<boolean>;
 };
 
-export const treinosNoAparelho: RepositorioDeTreinos = criarDeposito(
-  "prancheta:treino:",
-  lerTreino,
-  ehTreinoDeVersaoFutura,
-);
+export const treinosNoAparelho: RepositorioDeTreinos = criarDeposito({
+  prefixo: "prancheta:treino:",
+  ler: lerTreino,
+  ehDeVersaoFutura: ehTreinoDeVersaoFutura,
+  limpar: arrematarTreino,
+});
 
 /**
  * Muda o que está guardado agora, e não o que a tela leu antes: outra aba pode ter mudado o resto.
- * `lido` serve só se ele sumiu do aparelho. Diz se guardou.
+ * `lido` serve só se ele sumiu do aparelho. Como `guardar`, só falha quando falta espaço.
  */
 export async function mudarTreino(
   lido: Treino,
   mudar: (guardado: Treino) => Treino,
 ): Promise<boolean> {
-  try {
-    const { bons, danificados, futuros } = await treinosNoAparelho.ler();
-    // Um registro que este app não lê não é dele para sobrescrever.
-    if ([...danificados, ...futuros].includes(lido.id)) return false;
-    return await treinosNoAparelho.guardar(mudar(bons.find(({ id }) => id === lido.id) ?? lido));
-  } catch {
-    return false;
-  }
+  const guardados = await treinosNoAparelho.ler().catch(() => null);
+  if (guardados === null) return false;
+  const { bons, danificados, futuros } = guardados;
+  // Um registro que este app não lê não é dele para sobrescrever.
+  if ([...danificados, ...futuros].includes(lido.id)) return false;
+  return treinosNoAparelho.guardar(mudar(bons.find(({ id }) => id === lido.id) ?? lido));
 }

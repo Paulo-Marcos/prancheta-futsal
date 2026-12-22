@@ -5,7 +5,7 @@ import { TelaDaTatica } from "./TelaDaTatica";
 
 jest.mock("expo-router", () => ({
   Link: ({ children }: { children: unknown }) => children,
-  router: { canGoBack: () => true },
+  useCanGoBack: () => true,
   usePreventRemove: jest.fn(),
 }));
 jest.mock("react-native-safe-area-context", () => ({

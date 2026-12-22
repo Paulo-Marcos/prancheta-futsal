@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { CampoDeTexto } from "@/compartilhado/controles/CampoDeTexto";
 import { Gaveta, LinhaDaGaveta, ParDeBotoes } from "@/compartilhado/controles/Gaveta";
+import { limparLinha } from "@/dominio/tatica/textos";
 import { MINUTOS } from "@/dominio/treino/roteiro";
 import type { Item } from "@/dominio/treino/treino";
 import { Minutos } from "./Minutos";
@@ -13,23 +14,24 @@ type NovaProps = {
 };
 
 export function NovaAtividade({ aoColocar, aoFechar }: NovaProps) {
-  const [nome, setNome] = useState("");
+  const [escrito, setEscrito] = useState("");
+  const nome = limparLinha(escrito);
   const [minutos, setMinutos] = useState<number>(MINUTOS.inicial);
   const [conferido, setConferido] = useState(false);
 
   function colocar() {
     setConferido(true);
-    if (nome.trim()) aoColocar({ nome, minutos });
+    if (nome) aoColocar({ nome, minutos });
   }
 
   return (
     <Gaveta titulo="Nova atividade" aoFechar={aoFechar}>
       <CampoDeTexto
         rotulo="Nome"
-        value={nome}
-        onChangeText={setNome}
+        value={escrito}
+        onChangeText={setEscrito}
         maxLength={60}
-        erro={conferido && !nome.trim() ? "Dê um nome à atividade." : null}
+        erro={conferido && !nome ? "Dê um nome à atividade." : null}
       />
       <Minutos minutos={minutos} aoMudar={setMinutos} />
       <ParDeBotoes

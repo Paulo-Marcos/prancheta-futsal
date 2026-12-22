@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, screen } from "@testing-library/react-native";
-import { router, usePreventRemove } from "expo-router";
+import { useCanGoBack, usePreventRemove } from "expo-router";
 import { StyleSheet } from "react-native";
 import { largar, puxarFora } from "@/compartilhado/controles/arrastoDeTeste";
 import { PROPORCAO } from "@/compartilhado/quadra/enquadramento";
@@ -29,7 +29,8 @@ import { DURACAO_DO_DESLIZE, DURACAO_DO_PASSO, PAUSA_ENTRE_PASSOS } from "./useR
 
 jest.mock("expo-router", () => ({
   Link: ({ children }: { children: unknown }) => children,
-  router: { push: jest.fn(), canGoBack: jest.fn(() => true) },
+  router: { push: jest.fn() },
+  useCanGoBack: jest.fn(() => true),
   usePreventRemove: jest.fn(),
 }));
 jest.mock("react-native-safe-area-context", () => ({
@@ -331,11 +332,11 @@ describe("Opções", () => {
   });
 
   it("não segura quem chegou por um link, sem tela atrás", async () => {
-    jest.mocked(router.canGoBack).mockReturnValue(false);
+    jest.mocked(useCanGoBack).mockReturnValue(false);
     await abrir();
     await abrirOpcoes();
     expect(jest.mocked(usePreventRemove).mock.lastCall![0]).toBe(false);
-    jest.mocked(router.canGoBack).mockReturnValue(true);
+    jest.mocked(useCanGoBack).mockReturnValue(true);
   });
 
   it("a aba conta se o painel está aberto", async () => {

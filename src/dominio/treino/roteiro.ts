@@ -1,5 +1,6 @@
 import type { Variante } from "../jogada/jogada";
 import type { Tatica } from "../tatica/tatica";
+import { limparLinha } from "../tatica/textos";
 import type { Item, ItemDeTatica } from "./treino";
 
 type Roteiro = readonly Item[];
@@ -32,7 +33,10 @@ export function colocarAtividade(
   roteiro: Roteiro,
   { nome, minutos }: { nome: string; minutos: number },
 ): Roteiro {
-  return [...roteiro, { id: idLivre(roteiro), tipo: "atividade", nome: nome.trim(), minutos }];
+  return [
+    ...roteiro,
+    { id: idLivre(roteiro), tipo: "atividade", nome: limparLinha(nome), minutos },
+  ];
 }
 
 /** Leva o item para a posição pedida, contada do zero. Fora da lista, fica na ponta. */

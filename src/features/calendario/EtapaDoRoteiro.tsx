@@ -6,6 +6,7 @@ import type { Volta } from "@/compartilhado/controles/Topo";
 import { useFocoAoAbrir } from "@/compartilhado/controles/useFocoAoAbrir";
 import { alturas, cores, raios } from "@/compartilhado/tema/tema";
 import type { Tatica } from "@/dominio/tatica/tatica";
+import { limparLinha } from "@/dominio/tatica/textos";
 import {
   colocarAtividade,
   moverItem,
@@ -55,7 +56,7 @@ export function EtapaDoRoteiro(props: Props) {
 
   return (
     <Quadro
-      titulo={treino.foco.trim()}
+      titulo={limparLinha(treino.foco)}
       volta={volta}
       acao={<BotaoDoTopo aoTocar={aoSalvar}>Salvar treino</BotaoDoTopo>}
     >

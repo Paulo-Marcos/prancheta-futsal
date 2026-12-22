@@ -81,6 +81,40 @@ it("tira espaço sobrando e o objetivo em branco", () => {
   expect(arrematarTreino({ ...TREINO, objetivo: " Sair " }).objetivo).toBe("Sair");
 });
 
+it("arremata sem o que não se vê, e só o objetivo tem mais de uma linha", () => {
+  const sujo = "\u202eBola\u0007 \u2066parada\u200f\r\nde perto";
+  const nada = "\u200b\u200e";
+  const roteiro: Item[] = [
+    { ...ATIVIDADE, nome: sujo },
+    { ...TATICA, tatica: { id: "a", nome: sujo }, variante: { id: "b", nome: sujo } },
+    { ...TATICA, id: "vazia", tatica: { id: "a", nome: nada }, variante: { id: "b", nome: nada } },
+  ];
+  const limpo = arrematarTreino({ ...TREINO, foco: sujo, local: sujo, objetivo: sujo, roteiro });
+  const linha = "Bola parada de perto";
+  expect(limpo).toEqual({
+    ...TREINO,
+    foco: linha,
+    local: linha,
+    objetivo: "Bola parada\nde perto",
+    roteiro: [
+      { ...ATIVIDADE, nome: linha },
+      { ...TATICA, tatica: { id: "a", nome: linha }, variante: { id: "b", nome: linha } },
+      {
+        ...TATICA,
+        id: "vazia",
+        tatica: { id: "a", nome: "Sem nome" },
+        variante: { id: "b", nome: "Sem nome" },
+      },
+    ],
+  });
+  expect(arrematarTreino({ ...TREINO, objetivo: nada }).objetivo).toBeUndefined();
+});
+
+it("foco ou local só com o que não se vê ainda falta", () => {
+  const { foco, local } = acharFaltas({ ...TREINO, foco: "\u200b", local: "\u200e" });
+  expect([foco, local]).toEqual(["Diga o foco do treino.", "Diga onde vai ser."]);
+});
+
 it("só conta como mudança o que muda o que vai ser gravado", () => {
   const cancelado = cancelarTreino({ ...TREINO, objetivo: "Sair" });
   expect(mudouTreino(cancelado, { ...cancelado })).toBe(false);

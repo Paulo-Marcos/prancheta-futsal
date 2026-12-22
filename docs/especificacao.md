@@ -19,6 +19,7 @@ acesso para todos e sem desculpa.
 - Links de vídeo e áudio gravado no app.
 - Busca e filtro por tipo. Tática se arquiva, não se apaga: o treino antigo continua apontando para ela.
 - Catálogo de movimentos prontos para copiar e ajustar.
+- Compartilhar por link, sem conta: quem abre vê a tática e pode guardar uma cópia. O que a pessoa já tem nunca muda por causa de um link.
 
 ### Aprender e treinar
 

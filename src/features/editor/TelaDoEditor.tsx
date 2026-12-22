@@ -10,6 +10,7 @@ import { Topo } from "@/compartilhado/controles/Topo";
 import { usePeloTeclado } from "@/compartilhado/controles/usePeloTeclado";
 import { alturas, cores } from "@/compartilhado/tema/tema";
 import { acharPassoPerdido, arrematar, semPassosEmBranco } from "@/dominio/tatica/criar";
+import { limparTatica } from "@/dominio/tatica/limparTatica";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { FilaDePassos } from "./FilaDePassos";
 import { fraseDaSaida } from "./fraseDaSaida";
@@ -52,8 +53,10 @@ export function TelaDoEditor({ tatica: original, nova, volta, aoSalvar, aoConclu
   const gravacao = useGravacao({ valor: tatica, mudou, gravar, aoConcluir });
 
   async function gravar(): Promise<Resultado> {
-    const perdido = acharPassoPerdido(tatica);
-    if (!perdido) return (await aoSalvar(arrematar(tatica))) ? "guardou" : "recusou";
+    // O passo que só tem o que não se vê conta como em branco.
+    const limpa = limparTatica(tatica);
+    const perdido = acharPassoPerdido(limpa);
+    if (!perdido) return (await aoSalvar(arrematar(limpa))) ? "guardou" : "recusou";
     edicao.abrir(perdido.varianteId, perdido.passo);
     gestos.recomecar(`O passo ${perdido.passo} só tem ${perdido.so}. Mova uma peça.`);
     return "falta";

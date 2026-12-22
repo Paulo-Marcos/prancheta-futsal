@@ -3,6 +3,7 @@ import { Platform, StyleSheet, View, processColor } from "react-native";
 import { coresDaQuadra } from "@/compartilhado/quadra/cores";
 import { alternarMarcadores } from "@/dominio/jogada/formacoes";
 import { trocarDesenho } from "@/dominio/tatica/criar";
+import { taticasNoAparelho } from "@/infraestrutura/aparelho/taticas";
 import {
   aoConcluir,
   aoDesenhar,
@@ -35,6 +36,8 @@ import {
   tocarNaPeca,
 } from "./editorDeTeste";
 import { saida } from "./rotasDeTeste";
+
+const semEspaco = Object.assign(new Error(), { name: "QuotaExceededError" });
 
 jest.mock("expo-router", () =>
   jest.requireActual<typeof import("./rotasDeTeste")>("./rotasDeTeste").simularRotas(),
@@ -417,6 +420,24 @@ it("a variante nasce do passo aberto, e o topo troca entre elas", async () => {
   expect(fundo!.desenho.passos.map(({ movimentos }) => movimentos.E!.ate)).toEqual([[8, 8]]);
 });
 
+it("a variante não nasce com nome que não se vê, nem com a marca que veio colada", async () => {
+  await abrirEditor();
+  await tocar("Mais opções do passo");
+  await tocar(/^Criar variante daqui/);
+  await escrever(/^Nome/, "\u200b");
+  await escrever(/^Quando usar/, "\u200e");
+  await tocar("Criar variante");
+  expect(screen.getByText("Dê um nome à variante.")).toBeOnTheScreen();
+  expect(screen.getByText(/^Diga em que situação/)).toBeOnTheScreen();
+  await escrever(/^Nome/, "\u200e Principal");
+  expect(screen.getByText("Já existe uma variante com esse nome.")).toBeOnTheScreen();
+  await escrever(/^Nome/, "\u200e Fundo");
+  await escrever(/^Quando usar/, "Quando a ala fecha.\u202c");
+  await tocar("Criar variante");
+  const [, fundo] = (await concluir()).variantes;
+  expect(fundo).toMatchObject({ nome: "Fundo", quandoUsar: "Quando a ala fecha." });
+});
+
 describe("com um passo antigo esvaziado", () => {
   beforeEach(async () => {
     await abrirEditor();
@@ -555,6 +576,49 @@ describe("sair", () => {
     expect(screen.queryByText("Não foi possível salvar")).toBeNull();
     expect(aoSalvar).toHaveBeenCalledTimes(3);
     expect(seguir).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["por falta de espaço", semEspaco, /Libere espaço/],
+    ["por outro motivo", new Error("bloqueado"), /^Tente de novo\. Se sair agora/],
+  ])("%s, o aviso diz só o que se sabe", async (_, erro, recado) => {
+    aoSalvar.mockRejectedValueOnce(erro);
+    await abrirEditor();
+    await arrastar([16, 14], [12, 12]);
+    await tocar("Concluir");
+    expect(screen.getByText("Não foi possível salvar")).toBeOnTheScreen();
+    expect(screen.getByText(recado)).toBeOnTheScreen();
+    aoSalvar.mockResolvedValue(true);
+    passarOEco();
+    await tocar("Tentar de novo");
+    expect(aoConcluir).toHaveBeenCalledTimes(1);
+  });
+
+  it("recusa sem motivo conhecido não manda liberar espaço", async () => {
+    aoSalvar.mockResolvedValue(false);
+    await abrirEditor();
+    await arrastar([16, 14], [12, 12]);
+    await tocar("Concluir");
+    expect(screen.queryByText(/espaço/)).toBeNull();
+  });
+
+  it("tática antiga com marca invisível no tipo: Concluir salva limpa e fecha", async () => {
+    aoSalvar.mockImplementation(taticasNoAparelho.guardar);
+    const [principal] = TATICA.variantes;
+    const soMarca = { texto: "\u200e", movimentos: {}, bola: "P" as const };
+    const passos = [...principal.desenho.passos, soMarca];
+    await abrirEditor({
+      ...TATICA,
+      tipo: "\u200e Saída nossa",
+      variantes: [{ ...principal, desenho: { ...principal.desenho, passos } }],
+    });
+    await arrastar([16, 14], [12, 12]);
+    await tocar("Concluir");
+    expect(screen.queryByText("Não foi possível salvar")).toBeNull();
+    expect(aoConcluir).toHaveBeenCalledTimes(1);
+    const { taticas } = await taticasNoAparelho.ler();
+    expect(taticas[0]).toMatchObject({ id: "roda", tipo: "Saída nossa" });
+    expect(taticas[0]!.variantes[0].desenho.passos).toHaveLength(2);
   });
 
   it("o segundo toque de um toque duplo não esconde a falha", async () => {

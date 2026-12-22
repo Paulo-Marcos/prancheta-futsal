@@ -8,6 +8,7 @@ import { coresDaQuadra } from "@/compartilhado/quadra/cores";
 import { Miniatura } from "@/compartilhado/quadra/Miniatura";
 import { cores } from "@/compartilhado/tema/tema";
 import { desenharFormacao, FORMACOES, type Formacao } from "@/dominio/jogada/formacoes";
+import { limparLinha } from "@/dominio/tatica/textos";
 import { TIPO_INICIAL, type GrupoDeTipos } from "@/dominio/tatica/tipos";
 import { EscolhaDeTipo } from "./EscolhaDeTipo";
 import { Formulario, Grupo } from "./Formulario";
@@ -25,16 +26,17 @@ type Props = {
 
 export function TelaDeCriar({ grupos, aoCriarTipo, aoAbrirQuadra, aoCopiar }: Props) {
   const campo = useRef<ComponentRef<typeof TextInput>>(null);
-  const [nome, setNome] = useState("");
+  const [escrito, setEscrito] = useState("");
+  const nome = limparLinha(escrito);
   const [tipo, setTipo] = useState(TIPO_INICIAL);
   const [formacao, setFormacao] = useState<Formacao>("3-1");
   const [conferido, setConferido] = useState(false);
-  const semNome = nome.trim() === "";
+  const semNome = nome === "";
 
   function abrir() {
     setConferido(true);
     if (semNome) campo.current?.focus();
-    else aoAbrirQuadra({ nome: nome.trim(), tipo, formacao });
+    else aoAbrirQuadra({ nome, tipo, formacao });
   }
 
   return (
@@ -42,18 +44,14 @@ export function TelaDeCriar({ grupos, aoCriarTipo, aoAbrirQuadra, aoCopiar }: Pr
       <CampoDeTexto
         ref={campo}
         rotulo="Nome"
-        value={nome}
-        onChangeText={setNome}
+        value={escrito}
+        onChangeText={setEscrito}
         maxLength={60}
         erro={conferido && semNome ? "Dê um nome à tática." : null}
       />
       <EscolhaDeTipo grupos={grupos} tipo={tipo} aoEscolher={setTipo} aoCriar={aoCriarTipo} />
       <Grupo nome="Começar de" cresce>
-        <Comecos
-          escolhida={formacao}
-          aoEscolher={setFormacao}
-          aoCopiar={() => aoCopiar(nome.trim())}
-        />
+        <Comecos escolhida={formacao} aoEscolher={setFormacao} aoCopiar={() => aoCopiar(nome)} />
       </Grupo>
     </Formulario>
   );

@@ -4,6 +4,7 @@ import { Gaveta } from "@/compartilhado/controles/Gaveta";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
 import { cores } from "@/compartilhado/tema/tema";
+import { tentarGuardar } from "@/compartilhado/tentarGuardar";
 import { mesDe, nomearData, type Dia } from "@/dominio/treino/dia";
 import type { Treino } from "@/dominio/treino/treino";
 import { CalendarioDoMes } from "./CalendarioDoMes";
@@ -43,7 +44,7 @@ type CopiaProps = Omit<Props, "aoEscolher"> & {
 export function CopiaParaOutroDia({ dia, hoje, treinos, aoCopiar, aoFechar }: CopiaProps) {
   const [mes, setMes] = useState(mesDe(dia));
   const [escolhido, setEscolhido] = useState<Dia | null>(null);
-  const [falhou, setFalhou] = useState(false);
+  const [falha, setFalha] = useState<string | null>(null);
   const copiando = useRef(false);
   // "Cancelar" nasce onde estava o "Copiar para outro dia" do treino cancelado.
   const { ehEco } = useEcoDoToque(true);
@@ -52,7 +53,7 @@ export function CopiaParaOutroDia({ dia, hoje, treinos, aoCopiar, aoFechar }: Co
     // Num toque duplo, o segundo chega antes de a tela se redesenhar.
     if (copiando.current) return;
     copiando.current = true;
-    setFalhou(!(await aoCopiar(para)));
+    setFalha(await tentarGuardar(() => aoCopiar(para)));
     copiando.current = false;
   }
 
@@ -68,7 +69,7 @@ export function CopiaParaOutroDia({ dia, hoje, treinos, aoCopiar, aoFechar }: Co
         aoTocar={setEscolhido}
       />
       <Texto cor={cores.suave}>O roteiro, a hora e o local vão junto.</Texto>
-      {falhou && <NaoGuardou />}
+      <NaoGuardou falha={falha} />
       {escolhido ? (
         <Botao
           aoTocar={() => void copiar(escolhido)}
@@ -82,10 +83,12 @@ export function CopiaParaOutroDia({ dia, hoje, treinos, aoCopiar, aoFechar }: Co
   );
 }
 
-export function NaoGuardou() {
+/** Por que o aparelho não guardou, se não guardou. */
+export function NaoGuardou({ falha }: { falha: string | null }) {
+  if (falha === null) return null;
   return (
     <Texto role="alert" tamanho={14} peso={600} cor={cores.erro}>
-      O aparelho não guardou. Libere espaço e tente de novo.
+      {falha}
     </Texto>
   );
 }
