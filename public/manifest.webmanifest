@@ -3,7 +3,6 @@
   "short_name": "Prancheta",
   "description": "As táticas da sua equipe de futsal, passo a passo.",
   "lang": "pt-BR",
-  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
