@@ -4,6 +4,8 @@ export const TRACOS = {
   volta: "M15 5l-7 7 7 7",
   mais: "M12 5v14M5 12h14",
   reproduzir: "M8 5.5v13l10.5-6.5z",
+  parar:
+    "M7.95 6.7h8.1a1.25 1.25 0 0 1 1.25 1.25v8.1a1.25 1.25 0 0 1-1.25 1.25h-8.1a1.25 1.25 0 0 1-1.25-1.25v-8.1a1.25 1.25 0 0 1 1.25-1.25z",
   busca: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16.2 16.2L20.5 20.5",
   certo: "M5 12.5l4.5 4.5L19 7.5",
   errado: "M7 7l10 10M17 7L7 17",
@@ -37,6 +39,7 @@ export const TRACOS = {
   alerta: "M12 4l9 16H3zM12 10v4M12 17v.01",
 } as const;
 export type NomeDeIcone = keyof typeof TRACOS;
+const CHEIOS: readonly NomeDeIcone[] = ["reproduzir", "parar"];
 
 type Props = { nome: NomeDeIcone; cor: string; tamanho?: number; espessura?: number };
 
@@ -46,7 +49,7 @@ export function Icone({ nome, cor, tamanho = 24, espessura = nome === "pontos" ?
     <Svg width={tamanho} height={tamanho} viewBox="0 0 24 24" aria-hidden>
       <Path
         d={TRACOS[nome]}
-        fill={nome === "reproduzir" ? cor : "none"}
+        fill={CHEIOS.includes(nome) ? cor : "none"}
         stroke={cor}
         strokeWidth={espessura}
         strokeLinecap="round"

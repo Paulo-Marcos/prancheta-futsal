@@ -11,6 +11,7 @@ import type { MedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { Quadra } from "@/compartilhado/quadra/Quadra";
 import { descreverAcao } from "@/dominio/jogada/acaoDaPosicao";
 import { POSICOES, type Desenho, type Posicao } from "@/dominio/jogada/jogada";
+import { BotaoDeVerTudo } from "./BotaoDeVerTudo";
 import { Opcoes, type PropsDasOpcoes } from "./Opcoes";
 import { enderecarTatica } from "./enderecarTatica";
 import { SemPassos } from "./SemPassos";
@@ -58,7 +59,7 @@ export function Aprender({ medida, folga, passoInicial, comFoco, aoTreinar, ...o
   const principal = useRef<ComponentRef<typeof View>>(null);
   const { desenho } = variante;
   const total = desenho.passos.length;
-  const { passo, tempo, irPara, deslizarAte, avancar, reproduzirTudo } = useReproducao(
+  const { passo, tocando, tempo, irPara, deslizarAte, avancar, reproduzirTudo } = useReproducao(
     total,
     passoInicial,
   );
@@ -67,6 +68,8 @@ export function Aprender({ medida, folga, passoInicial, comFoco, aoTreinar, ...o
   const { peloTeclado, ouvir } = usePeloTeclado(comFoco);
 
   const noFim = passo === total;
+  // Tocando sozinha, ela chega ao fim sem ninguém tocar: quem ia para o próximo passo sairia da tela.
+  const { ehEco: acabouDeChegar } = useEcoDoToque(tocando && noFim);
   const { titulo, acao } = cabecalhoDoPasso(desenho, passo, posicao);
   const dica = dicaDaEtapa();
 
@@ -81,11 +84,17 @@ export function Aprender({ medida, folga, passoInicial, comFoco, aoTreinar, ...o
   }
 
   function andar() {
-    if (noFim) return aoTreinar(peloTeclado);
+    if (noFim) {
+      if (!acabouDeChegar()) aoTreinar(peloTeclado);
+      return;
+    }
     avancar();
     // Este mesmo botão vira "Agora treine": o segundo toque de um toque duplo sairia daqui.
     if (passo + 1 === total) marcarMudanca();
   }
+
+  /** Leva as peças ao fim do passo que está na tela, para a quadra e o texto combinarem. */
+  const parar = () => deslizarAte(passo);
 
   function voltar() {
     deslizarAte(passo - 1);
@@ -125,6 +134,7 @@ export function Aprender({ medida, folga, passoInicial, comFoco, aoTreinar, ...o
               irPara(0);
               opcoes.aoEscolherVariante(id);
             }}
+            aoSair={parar}
           />
         </View>
         {total > 0 ? (
@@ -136,14 +146,11 @@ export function Aprender({ medida, folga, passoInicial, comFoco, aoTreinar, ...o
               desativado={passo === 0}
               aoTocar={() => !ehEco() && voltar()}
             />
-            <Botao
-              tipo="secundario"
-              icone="reproduzir"
-              aoTocar={() => !ehEco() && reproduzirTudo()}
-              style={estilos.verTudo}
-            >
-              Ver tudo
-            </Botao>
+            <BotaoDeVerTudo
+              tocando={tocando}
+              aoVer={() => !ehEco() && reproduzirTudo()}
+              aoParar={parar}
+            />
             <Botao
               ref={principal}
               comSeta={!noFim}
@@ -172,6 +179,5 @@ const estilos = StyleSheet.create({
   linha: { flexDirection: "row", pointerEvents: "box-none" },
   // Os respiros são curtos para "Próximo passo" caber inteiro em 360 px de largura.
   botoes: { flexDirection: "row", gap: 8 },
-  verTudo: { width: 102, paddingHorizontal: 0, gap: 5 },
   principal: { flex: 1, paddingHorizontal: 4, gap: 1 },
 });

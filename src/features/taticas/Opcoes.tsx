@@ -29,15 +29,25 @@ export type PropsDasOpcoes = {
   guardar?: { aoTocar: () => void; comoCopia: boolean };
 };
 
+type Props = PropsDasOpcoes & {
+  /** Uma ação leva a outro lugar, e esta tela fica atrás: o que ela fazia sozinha para. */
+  aoSair?: () => void;
+};
+
 const LARGURA_DA_ABA = 76;
 const RESPIRO = { painel: 20, texto: 12 };
 /** Quanto a aba tira da largura do texto ao lado dela. */
 export const ESPACO_DA_ABA = LARGURA_DA_ABA - RESPIRO.painel + RESPIRO.texto;
 
 /** A aba na borda e o painel que ela abre. O que se escolhe vale na hora, com o painel aberto. */
-export function Opcoes(props: PropsDasOpcoes) {
+export function Opcoes({ aoSair, ...props }: Props) {
   const { painel, tatica, variante, aoEscolherVariante, posicao, aoEscolherPosicao } = props;
   const [compartilhando, setCompartilhando] = useState(false);
+
+  function sair() {
+    painel.sumir();
+    aoSair?.();
+  }
 
   return (
     <>
@@ -71,7 +81,7 @@ export function Opcoes(props: PropsDasOpcoes) {
             />
           </Secao>
         )}
-        <Acoes {...props} aoSair={painel.sumir} aoCompartilhar={() => setCompartilhando(true)} />
+        <Acoes {...props} aoSair={sair} aoCompartilhar={() => setCompartilhando(true)} />
       </PainelLateral>
       {compartilhando && (
         <FolhaDeCompartilhar tatica={tatica} aoFechar={() => setCompartilhando(false)} />

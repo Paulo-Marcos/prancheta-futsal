@@ -18,18 +18,22 @@ export const DURACAO_DO_DESLIZE = 450;
 export function useReproducao(total: number, passoInicial = 0) {
   const tempo = useSharedValue(passoInicial);
   const [passo, setPasso] = useState(passoInicial);
+  /** A jogada anda sozinha, de passo em passo, até o fim. */
+  const [tocando, setTocando] = useState(false);
   const espera = useRef<ReturnType<typeof setTimeout>>(undefined);
   const semMovimento = useReducedMotion();
 
   useEffect(() => () => clearTimeout(espera.current), []);
 
   /**
-   * Para onde as peças estão. Sem cancelar, uma animação nova com o mesmo destino herda o relógio da
-   * anterior, se dá por terminada e pula.
+   * Para onde as peças estão, e com elas a reprodução: todo movimento novo começa por aqui. Sem
+   * cancelar, uma animação nova com o mesmo destino herda o relógio da anterior, se dá por terminada
+   * e pula.
    */
   function parar() {
     clearTimeout(espera.current);
     cancelAnimation(tempo);
+    setTocando(false);
   }
 
   /** Mostra o fim do passo na hora. Só serve quando não há de onde sair: abrir ou trocar de desenho. */
@@ -75,14 +79,16 @@ export function useReproducao(total: number, passoInicial = 0) {
     if (semMovimento) return irPara(total);
     const seguir = (alvo: number) => {
       const duracao = animarAte(alvo);
-      if (alvo < total) {
-        espera.current = setTimeout(() => seguir(alvo + 1), duracao + PAUSA_ENTRE_PASSOS);
-      }
+      setTocando(true);
+      espera.current =
+        alvo < total
+          ? setTimeout(() => seguir(alvo + 1), duracao + PAUSA_ENTRE_PASSOS)
+          : setTimeout(() => setTocando(false), duracao);
     };
     seguir(1);
   }
 
-  return { passo, tempo, irPara, deslizarAte, mostrarPasso, avancar, reproduzirTudo };
+  return { passo, tocando, tempo, irPara, deslizarAte, mostrarPasso, avancar, reproduzirTudo };
 }
 
 /** A suavização já vem nas amostras do domínio; quem escolhe "sem movimento" nem chega aqui. */
