@@ -5,6 +5,7 @@ import { escreverLink } from "@/dominio/link/link";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { taticasNoAparelho } from "@/infraestrutura/aparelho/taticas";
 import RotaRecebida from "../../../../app/recebida";
+import { TATICAS_DE_EXEMPLO } from "../../exemplo/taticas";
 import { TATICA } from "../taticaDeTeste";
 
 const mockEndereco: { "#"?: string } = {};
@@ -24,8 +25,9 @@ const pessoa = userEvent.setup();
 const tocar = async (name: string) => pessoa.press(await screen.findByRole("button", { name }));
 const guardadas = async () => (await taticasNoAparelho.ler()).taticas;
 
+const codigoDe = (tatica: Tatica) => escreverLink(tatica).split("#")[1]!;
 async function abrirLink(tatica: Tatica) {
-  mockEndereco["#"] = escreverLink(tatica).split("#")[1];
+  mockEndereco["#"] = codigoDe(tatica);
   await render(<RotaRecebida />);
 }
 /** A rota nova que a tela pediu por último, e o id que está nela. */
@@ -56,6 +58,23 @@ it("a idêntica abre a da pessoa, sem repetir", async () => {
   await waitFor(() => expect(Redirect).toHaveBeenCalled());
   expect(jest.mocked(Redirect).mock.calls[0]![0]).toEqual({ href: "/tatica/minha" });
   expect(await guardadas()).toHaveLength(1);
+});
+
+it("a de exemplo, idêntica, abre a que já vem no app", async () => {
+  await abrirLink(TATICAS_DE_EXEMPLO[1]!);
+  await waitFor(() => expect(Redirect).toHaveBeenCalled());
+  const href = `/tatica/${TATICAS_DE_EXEMPLO[1]!.id}`;
+  expect(jest.mocked(Redirect).mock.calls[0]![0]).toEqual({ href });
+});
+
+it("outro link com o app aberto recomeça a tela, sem herdar o Só ver do anterior", async () => {
+  await abrirLink(TATICA);
+  await tocar("Só ver");
+  expect(screen.queryByText("Recebida por link")).toBeNull();
+  mockEndereco["#"] = codigoDe({ ...TATICA, id: "outra", nome: "Outra tática" });
+  await screen.rerender(<RotaRecebida />);
+  expect(screen.getByText("Outra tática")).toBeOnTheScreen();
+  expect(screen.getByText("Recebida por link")).toBeOnTheScreen();
 });
 
 describe("quando a pessoa tem outra versão", () => {

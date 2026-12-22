@@ -8,6 +8,7 @@ import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
 import { alturas, cores } from "@/compartilhado/tema/tema";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { Aprender } from "./Aprender";
+import type { PropsDasOpcoes } from "./Opcoes";
 import { Treinar } from "./Treinar";
 import { usePosicaoEscolhida } from "./usePosicaoEscolhida";
 
@@ -24,7 +25,7 @@ type Props = {
   /** Quem veio pelo teclado segue do botão principal. */
   comFoco?: boolean;
   /** Presente na que chegou por link e ainda não é da pessoa. */
-  aoGuardar?: () => void;
+  guardar?: PropsDasOpcoes["guardar"];
 };
 
 /**
@@ -32,7 +33,7 @@ type Props = {
  * posição valem para os dois modos: treina-se o que se acabou de ver.
  */
 export function TelaDaTatica(props: Props) {
-  const { tatica, editavel = false, varianteInicial, aoGuardar } = props;
+  const { tatica, editavel = false, varianteInicial, guardar } = props;
   const margens = useSafeAreaInsets();
   const [entrada, setEntrada] = useState<Entrada>({
     modo: "aprender",
@@ -53,7 +54,7 @@ export function TelaDaTatica(props: Props) {
     aoEscolherVariante: setVarianteId,
     aoEscolherPosicao: escolherPosicao,
     editavel,
-    aoGuardar,
+    guardar,
   };
 
   return (

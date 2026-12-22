@@ -53,7 +53,7 @@ export function TelaRecebida({ tatica, aoGuardar, aoAbrirAMinha }: Props) {
         tatica={tatica}
         varianteInicial={varianteId}
         comFoco={peloTeclado}
-        aoGuardar={() => void guardar()}
+        guardar={{ aoTocar: () => void guardar(), comoCopia: aoAbrirAMinha !== undefined }}
       />
     );
   }
@@ -88,6 +88,9 @@ export function TelaRecebida({ tatica, aoGuardar, aoAbrirAMinha }: Props) {
               <Botao tipo="secundario" aoTocar={aoAbrirAMinha}>
                 Abrir a minha
               </Botao>
+              <Botao tipo="texto" aoTocar={() => setSoVer(true)}>
+                Ver a recebida
+              </Botao>
             </Painel>
           ) : (
             <Painel>
@@ -105,7 +108,7 @@ export function TelaRecebida({ tatica, aoGuardar, aoAbrirAMinha }: Props) {
                   posicao={posicao}
                   aoEscolherPosicao={escolherPosicao}
                   editavel={false}
-                  aoGuardar={() => void guardar()}
+                  guardar={{ aoTocar: () => void guardar(), comoCopia: false }}
                 />
               </View>
               <Recado falhou={falhou}>Guardada, ela entra na sua lista e abre sem internet.</Recado>

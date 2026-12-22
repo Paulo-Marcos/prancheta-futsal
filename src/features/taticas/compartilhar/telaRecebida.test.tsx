@@ -20,6 +20,7 @@ const aoGuardar = jest.fn<Promise<boolean>, []>();
 const aoAbrirAMinha = jest.fn();
 
 beforeEach(() => {
+  jest.restoreAllMocks();
   jest.clearAllMocks();
   aoGuardar.mockResolvedValue(true);
 });
@@ -77,6 +78,16 @@ describe("tática nova", () => {
     expect(botao("Guardar")).toBeOnTheScreen();
   });
 
+  it("o segundo toque em Só ver não anda para o primeiro passo", async () => {
+    await tocar("Só ver");
+    await tocar("Ver o primeiro passo");
+    expect(botao("Ver o primeiro passo")).toBeOnTheScreen();
+    const agora = Date.now();
+    jest.spyOn(Date, "now").mockReturnValue(agora + 500);
+    await tocar("Ver o primeiro passo");
+    expect(botao("Ver o primeiro passo")).toBeNull();
+  });
+
   it("dá para treinar sem guardar", async () => {
     await tocar("Só ver");
     await tocar("Treinar");
@@ -95,6 +106,19 @@ it("de quem já tem outra versão, oferece a cópia ou a dela, e diz que a dela 
   expect(aoAbrirAMinha).toHaveBeenCalledTimes(1);
   expect(aoGuardar).not.toHaveBeenCalled();
   await tocar("Guardar como cópia");
+  expect(aoGuardar).toHaveBeenCalledTimes(1);
+});
+
+it("de quem já tem outra versão, deixa ver a recebida antes de decidir", async () => {
+  await render(
+    <TelaRecebida tatica={TATICA} aoGuardar={aoGuardar} aoAbrirAMinha={aoAbrirAMinha} />,
+  );
+  await tocar("Ver a recebida");
+  expect(botao("Ver o primeiro passo")).toBeOnTheScreen();
+  expect(botao("Treinar")).toBeOnTheScreen();
+  expect(aoGuardar).not.toHaveBeenCalled();
+  await tocar(/^Abrir opções/);
+  await tocar(/^Guardar como cópia/);
   expect(aoGuardar).toHaveBeenCalledTimes(1);
 });
 

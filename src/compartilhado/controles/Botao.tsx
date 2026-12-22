@@ -8,7 +8,7 @@ import { useFocoAoAbrir } from "./useFocoAoAbrir";
 type Props = {
   children: string;
   aoTocar: () => void;
-  /** Uma ação principal por tela. "perigo" é a que perde trabalho. */
+  /** Uma ação principal por tela. "perigo" é a que perde trabalho; "texto", a que menos pesa. */
   tipo?: keyof typeof COR_DO_TEXTO;
   /** À esquerda do nome. */
   icone?: NomeDeIcone;
@@ -23,6 +23,7 @@ const COR_DO_TEXTO = {
   principal: cores.cartao,
   secundario: cores.azul,
   perigo: cores.erro,
+  texto: cores.azul,
 } as const;
 
 export function Botao(props: Props) {
@@ -91,6 +92,7 @@ const estilos = StyleSheet.create({
   },
   secundario: { backgroundColor: cores.cartao, borderWidth: 1.5, borderColor: cores.linha },
   perigo: { backgroundColor: "transparent" },
+  texto: { minHeight: alturas.toque, backgroundColor: "transparent" },
   quadrado: { width: alturas.botao, height: alturas.botao, paddingHorizontal: 0 },
   pressionado: { opacity: 0.8 },
 });

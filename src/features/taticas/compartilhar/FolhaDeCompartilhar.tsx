@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Alerta } from "@/compartilhado/controles/Alerta";
 import { Botao } from "@/compartilhado/controles/Botao";
@@ -50,10 +50,17 @@ type Situacao = "copiado" | "nao copiou" | "nao enviou" | null;
 function Envio({ nome, endereco }: { nome: string; endereco: string }) {
   const [situacao, setSituacao] = useState<Situacao>(null);
   const [envia, copia] = [podeEnviar(), podeCopiar()];
+  const enviando = useRef(false);
   const copiado = situacao === "copiado";
 
   async function mandarParaAConversa() {
-    if (!(await enviar(nome, endereco))) setSituacao("nao enviou");
+    // O sistema recusa um segundo envio enquanto o primeiro está aberto, e isso não é falha.
+    if (enviando.current) return;
+    enviando.current = true;
+    const enviou = await enviar(nome, endereco);
+    enviando.current = false;
+    if (!enviou) setSituacao("nao enviou");
+    else setSituacao((antes) => (antes === "copiado" ? antes : null));
   }
 
   async function porNaAreaDeCopia() {

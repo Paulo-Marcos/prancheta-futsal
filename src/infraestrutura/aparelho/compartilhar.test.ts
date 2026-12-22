@@ -9,6 +9,7 @@ afterEach(() => {
   jest.restoreAllMocks();
   Reflect.deleteProperty(navigator, "clipboard");
   Reflect.deleteProperty(navigator, "share");
+  Reflect.deleteProperty(window, "location");
 });
 
 describe("fora do navegador", () => {
@@ -30,6 +31,14 @@ describe("fora do navegador", () => {
 
 describe("no navegador", () => {
   beforeEach(() => void noAparelho("web"));
+
+  it("o link sai com a pasta do site, sem a qual o endereço não existe", () => {
+    jest.replaceProperty(process, "env", { ...process.env, EXPO_BASE_URL: "/prancheta-futsal" });
+    Object.assign(window, { location: { origin: "https://site.exemplo" } });
+    expect(enderecoCompleto("/recebida#abc")).toBe(
+      "https://site.exemplo/prancheta-futsal/recebida#abc",
+    );
+  });
 
   it("só oferece enviar onde existe a folha do sistema", () => {
     expect([podeEnviar(), podeCopiar()]).toEqual([false, true]);

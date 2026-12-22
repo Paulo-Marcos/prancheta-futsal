@@ -23,7 +23,7 @@ export type PropsDasOpcoes = {
   /** A pessoa criou esta tática e pode mudá-la. As de exemplo só se copiam. */
   editavel: boolean;
   /** Presente na que chegou por link: antes de ser da pessoa, só se guarda. */
-  aoGuardar?: () => void;
+  guardar?: { aoTocar: () => void; comoCopia: boolean };
 };
 
 /** A aba na borda e o painel que ela abre. O que se escolhe vale na hora, com o painel aberto. */
@@ -72,26 +72,26 @@ export function Opcoes(props: PropsDasOpcoes) {
   );
 }
 
-type AcoesProps = Pick<PropsDasOpcoes, "tatica" | "editavel" | "aoGuardar"> & {
+type AcoesProps = Pick<PropsDasOpcoes, "tatica" | "editavel" | "guardar"> & {
   /** Fecha o painel, porque a ação leva a outro lugar. */
   aoSair: () => void;
   aoCompartilhar: () => void;
 };
 
-function Acoes({ tatica, editavel, aoGuardar, aoSair, aoCompartilhar }: AcoesProps) {
+function Acoes({ tatica, editavel, guardar, aoSair, aoCompartilhar }: AcoesProps) {
   const sairPara = (acao: () => void) => () => {
     aoSair();
     acao();
   };
   const irPara = (destino: Href) => sairPara(() => router.push(destino));
-  if (aoGuardar) {
+  if (guardar) {
     return (
       <View style={estilos.acoes}>
         <LinhaDaGaveta
           icone="baixar"
-          nome="Guardar"
-          apoio="Ela entra na sua lista"
-          aoTocar={sairPara(aoGuardar)}
+          nome={guardar.comoCopia ? "Guardar como cópia" : "Guardar"}
+          apoio={guardar.comoCopia ? "A sua continua igual" : "Ela entra na sua lista"}
+          aoTocar={sairPara(guardar.aoTocar)}
         />
       </View>
     );

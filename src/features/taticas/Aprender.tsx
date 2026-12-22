@@ -24,7 +24,7 @@ type Props = PropsDasOpcoes & {
 
 /** Abre pausada, na posição inicial: quem estuda decide quando a jogada anda. */
 export function Aprender({ passoInicial, comFoco, aoTreinar, ...opcoes }: Props) {
-  const { tatica, variante, posicao, editavel } = opcoes;
+  const { tatica, variante, posicao, editavel, guardar } = opcoes;
   const principal = useRef<ComponentRef<typeof View>>(null);
   const { desenho } = variante;
   const total = desenho.passos.length;
@@ -32,7 +32,8 @@ export function Aprender({ passoInicial, comFoco, aoTreinar, ...opcoes }: Props)
     total,
     passoInicial,
   );
-  const { marcarMudanca, ehEco } = useEcoDoToque(passoInicial > 0);
+  // Quem vem rever um passo, ou ver a que chegou por link, acabou de tocar onde agora está um botão.
+  const { marcarMudanca, ehEco } = useEcoDoToque(passoInicial > 0 || guardar !== undefined);
   const { peloTeclado, ouvir } = usePeloTeclado(comFoco);
 
   const noFim = passo === total;

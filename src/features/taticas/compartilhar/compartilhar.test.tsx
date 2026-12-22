@@ -1,4 +1,4 @@
-import { render, screen, userEvent } from "@testing-library/react-native";
+import { act, render, screen, userEvent } from "@testing-library/react-native";
 import { router } from "expo-router";
 import { lerLink } from "@/dominio/link/link";
 import type { Tatica } from "@/dominio/tatica/tatica";
@@ -79,6 +79,34 @@ it("quando o envio não abre, avisa e deixa copiar", async () => {
   await tocar("Enviar");
   expect(screen.getByRole("alert")).toHaveTextContent(/^O envio não abriu/);
   expect(botao("Copiar link")).toBeOnTheScreen();
+});
+
+it("o toque repetido em Enviar não abre dois envios nem acusa uma falha", async () => {
+  let terminar = (_enviou: boolean) => {};
+  enviar.mockReturnValueOnce(new Promise((resolver) => (terminar = resolver)));
+  enviar.mockResolvedValueOnce(false);
+  await abrirFolha();
+  await tocar("Enviar");
+  await tocar("Enviar");
+  expect(enviar).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("alert")).toBeNull();
+  await act(async () => terminar(true));
+  await tocar("Enviar");
+  expect(enviar).toHaveBeenCalledTimes(2);
+});
+
+it("o envio que dá certo apaga o aviso do que falhou, e não desfaz o copiado", async () => {
+  enviar.mockResolvedValueOnce(false).mockResolvedValue(true);
+  copiar.mockResolvedValue(true);
+  await abrirFolha();
+  await tocar("Enviar");
+  expect(screen.getByRole("alert")).toBeOnTheScreen();
+  await tocar("Enviar");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(botao("Copiar link")).toBeOnTheScreen();
+  await tocar("Copiar link");
+  await tocar("Enviar");
+  expect(botao("Link copiado")).toBeOnTheScreen();
 });
 
 it("sem a folha do sistema fica só o copiar, e onde ela copia fica só o enviar", async () => {
