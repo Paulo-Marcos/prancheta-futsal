@@ -92,3 +92,8 @@ it("a miniatura recorta na escala de cada parte", async () => {
   await render(<Miniatura desenho={DEFESA} {...escolherCapa(DEFESA)} />);
   expect(vista().slice(2)).toEqual([14, 13.5]);
 });
+
+it("a miniatura pode mostrar um trecho na largura toda", async () => {
+  await render(<Miniatura desenho={INTEIRA} passo={0} trecho={[17.6, 42]} />);
+  expect(vista()).toEqual([-1.2, 17.6, 22.4, expect.closeTo(24.4)]);
+});

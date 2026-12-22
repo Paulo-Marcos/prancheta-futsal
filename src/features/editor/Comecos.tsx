@@ -6,8 +6,8 @@ import { coresDaQuadra } from "@/compartilhado/quadra/cores";
 import { Miniatura } from "@/compartilhado/quadra/Miniatura";
 import { cores } from "@/compartilhado/tema/tema";
 import { desenharFormacao, FORMACOES_DA_PARTE, type Formacao } from "@/dominio/jogada/formacoes";
-import type { Parte } from "@/dominio/quadra/medidas";
-import { escolherCapa } from "@/dominio/tatica/capa";
+import { pontoDaBola } from "@/dominio/jogada/quadro";
+import { QUADRA, type Parte } from "@/dominio/quadra/medidas";
 
 type ComecosProps = {
   parte: Parte;
@@ -60,11 +60,17 @@ export function Comecos({ parte, escolhida, aoEscolher, aoCopiar }: ComecosProps
   );
 }
 
-/** Na quadra inteira, o trecho em volta da bola: a quadra toda não caberia no cartão. */
+/** Pouco mais que meia quadra, em metros: do gol de quem tem a bola até o círculo do meio. */
+const TRECHOS = { deles: [-2, 22.4], nosso: [17.6, 42] } as const;
+
+/** Na quadra inteira, a metade em que a bola começa: a quadra toda não caberia no cartão. */
 function Partida({ formacao, parte }: { formacao: Formacao; parte: Parte }) {
   const desenho = desenharFormacao(formacao, parte);
-  const canto = parte === "inteira" ? escolherCapa(desenho).canto : undefined;
-  return <Miniatura desenho={desenho} passo={0} canto={canto} />;
+  const [, y] = pontoDaBola(desenho.inicio, parte);
+  const trecho = y < QUADRA.meioCampo ? TRECHOS.deles : TRECHOS.nosso;
+  return (
+    <Miniatura desenho={desenho} passo={0} trecho={parte === "inteira" ? trecho : undefined} />
+  );
 }
 
 const VAO = 8;
@@ -104,8 +110,8 @@ const estilos = StyleSheet.create({
     paddingTop: 5,
     paddingBottom: 7,
   },
-  // "Contra-ataque" cabe numa linha também em 360 px.
-  nome: { marginHorizontal: -6 },
+  // "Contra-ataque" cabe numa linha também em 360 px: o nome pode entrar na folga do cartão.
+  nome: { marginHorizontal: -6, maxWidth: "120%" },
   // Em tela baixa a quadra encolhe, e o marinho preenche os lados, como na tática.
   quadra: {
     width: "100%",

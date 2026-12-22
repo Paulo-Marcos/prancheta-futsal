@@ -14,10 +14,12 @@ type Props = {
   passo: number;
   /** Canto de cima do recorte. Sem ele, aparece a parte toda. */
   canto?: Ponto;
+  /** Da linha de cima à de baixo, na largura toda, no lugar do recorte da capa. */
+  trecho?: readonly [de: number, ate: number];
 };
 
 /** Um passo parado, num desenho só: a lista não anima, então não precisa de camadas. */
-export function Miniatura({ desenho, passo, canto }: Props) {
+export function Miniatura({ desenho, passo, canto, trecho }: Props) {
   const parte = parteDe(desenho);
   const { escala } = RECORTES[parte];
   const quadro = quadroApos(desenho, passo);
@@ -27,15 +29,13 @@ export function Miniatura({ desenho, passo, canto }: Props) {
       <DesenhoDaPeca peca={peca} voce={null} />
     </G>
   );
+  function recortar() {
+    const toda = ENQUADRAMENTOS[parte];
+    if (trecho) return { ...toda, y: trecho[0], altura: trecho[1] - trecho[0] };
+    return canto ? { x: canto[0], y: canto[1], ...janelaDaCapa(parte) } : toda;
+  }
   return (
-    <Svg
-      width="100%"
-      height="100%"
-      viewBox={viewBoxDe(
-        canto ? { x: canto[0], y: canto[1], ...janelaDaCapa(parte) } : ENQUADRAMENTOS[parte],
-      )}
-      aria-hidden
-    >
+    <Svg width="100%" height="100%" viewBox={viewBoxDe(recortar())} aria-hidden>
       <Chao parte={parte} />
       {pecas.filter(([peca]) => ehAdversario(peca)).map(desenhar)}
       <Setas desenho={desenho} passo={passo} voce={null} />
