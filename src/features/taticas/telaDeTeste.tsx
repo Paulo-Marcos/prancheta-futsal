@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, userEvent } from "@testing-library/reac
 import type { Component } from "react";
 import { StyleSheet, View } from "react-native";
 import { getAnimatedStyle } from "react-native-reanimated";
+import { ECO_EM_MS } from "@/compartilhado/controles/useEcoDoToque";
 import { DURACAO_DO_PASSO } from "./useReproducao";
 import { TATICA } from "./taticaDeTeste";
 import { TelaDaTatica } from "./TelaDaTatica";
@@ -40,6 +41,9 @@ export async function esperar(ms: number) {
 }
 /** Uma pessoa não toca duas vezes em menos disto sem querer. */
 export const respirar = () => esperar(500);
+/** Com o relógio de verdade: o painel que acabou de abrir ainda não ouve o toque. */
+export const esperarOPainelOuvir = () =>
+  act(() => new Promise((resolve) => setTimeout(resolve, ECO_EM_MS + 20)));
 export const verAnimacao = () => esperar(DURACAO_DO_PASSO + 100);
 
 export async function abrir(tatica = TATICA, editavel = false) {
@@ -58,7 +62,7 @@ export async function irParaTreinar() {
 }
 
 export async function abrirOpcoes() {
-  await tocar(/^Abrir opções/);
+  await tocar(/^Opções/);
   await respirar();
 }
 export async function fecharOpcoes() {

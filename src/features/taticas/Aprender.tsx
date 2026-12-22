@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { useRef, type ComponentRef } from "react";
+import { useRef, useState, type ComponentRef } from "react";
 import { StyleSheet, View } from "react-native";
 import { BarrasDePasso } from "@/compartilhado/controles/BarrasDePasso";
 import { Botao, BotaoDeIcone } from "@/compartilhado/controles/Botao";
@@ -11,6 +11,7 @@ import type { MedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { Quadra } from "@/compartilhado/quadra/Quadra";
 import { descreverAcao } from "@/dominio/jogada/acaoDaPosicao";
 import { POSICOES, type Desenho, type Posicao } from "@/dominio/jogada/jogada";
+import { BotaoDeVerTudo } from "./BotaoDeVerTudo";
 import { Opcoes, type PropsDasOpcoes } from "./Opcoes";
 import { enderecarTatica } from "./enderecarTatica";
 import { SemPassos } from "./SemPassos";
@@ -28,6 +29,9 @@ type Props = PropsDasOpcoes & {
   /** Leva a Treinar, com o foco junto se a pessoa usa o teclado. */
   aoTreinar: (peloTeclado: boolean) => void;
 };
+
+/** Largura da linha de botões, em pixels, em que "Primeiro passo", o nome mais largo, ainda cabe inteiro. */
+const CABE = { comSeta: 318, semSeta: 294 };
 
 export const TEXTO_DO_INICIO = "Veja onde cada um começa.";
 
@@ -58,7 +62,7 @@ export function Aprender({ medida, folga, passoInicial, comFoco, aoTreinar, ...o
   const principal = useRef<ComponentRef<typeof View>>(null);
   const { desenho } = variante;
   const total = desenho.passos.length;
-  const { passo, tempo, irPara, deslizarAte, avancar, reproduzirTudo } = useReproducao(
+  const { passo, tocando, tempo, irPara, deslizarAte, avancar, reproduzirTudo } = useReproducao(
     total,
     passoInicial,
   );
@@ -67,6 +71,10 @@ export function Aprender({ medida, folga, passoInicial, comFoco, aoTreinar, ...o
   const { peloTeclado, ouvir } = usePeloTeclado(comFoco);
 
   const noFim = passo === total;
+  // Tocando sozinha, ela chega ao fim sem ninguém tocar: quem ia para o próximo passo sairia da tela.
+  const { ehEco: acabouDeChegar } = useEcoDoToque(tocando && noFim);
+  // Em tela estreita somem os ícones, nunca o nome: primeiro a seta, depois o de Ver tudo.
+  const [larguraDaLinha, setLarguraDaLinha] = useState(Infinity);
   const { titulo, acao } = cabecalhoDoPasso(desenho, passo, posicao);
   const dica = dicaDaEtapa();
 
@@ -81,11 +89,17 @@ export function Aprender({ medida, folga, passoInicial, comFoco, aoTreinar, ...o
   }
 
   function andar() {
-    if (noFim) return aoTreinar(peloTeclado);
+    if (noFim) {
+      if (!acabouDeChegar()) aoTreinar(peloTeclado);
+      return;
+    }
     avancar();
     // Este mesmo botão vira "Agora treine": o segundo toque de um toque duplo sairia daqui.
     if (passo + 1 === total) marcarMudanca();
   }
+
+  /** Leva as peças ao fim do passo que está na tela, para a quadra e o texto combinarem. */
+  const parar = () => deslizarAte(passo);
 
   function voltar() {
     deslizarAte(passo - 1);
@@ -125,10 +139,15 @@ export function Aprender({ medida, folga, passoInicial, comFoco, aoTreinar, ...o
               irPara(0);
               opcoes.aoEscolherVariante(id);
             }}
+            aoSair={parar}
           />
         </View>
         {total > 0 ? (
-          <View style={estilos.botoes}>
+          <View
+            testID="botoes-de-aprender"
+            style={estilos.botoes}
+            onLayout={({ nativeEvent }) => setLarguraDaLinha(nativeEvent.layout.width)}
+          >
             <BotaoDeIcone
               icone="volta"
               rotulo="Voltar um passo"
@@ -136,19 +155,21 @@ export function Aprender({ medida, folga, passoInicial, comFoco, aoTreinar, ...o
               desativado={passo === 0}
               aoTocar={() => !ehEco() && voltar()}
             />
+            <BotaoDeVerTudo
+              tocando={tocando}
+              comIcone={larguraDaLinha >= CABE.semSeta}
+              aoVer={() => !ehEco() && reproduzirTudo()}
+              aoParar={parar}
+            />
             <Botao
               ref={principal}
+              comSeta={!noFim && larguraDaLinha >= CABE.comSeta}
               aoTocar={() => !ehEco() && andar()}
               comFoco={comFoco}
               style={estilos.principal}
             >
-              {noFim ? "Agora treine" : passo === 0 ? "Ver o primeiro passo" : "Próximo passo"}
+              {noFim ? "Agora treine" : passo === 0 ? "Primeiro passo" : "Próximo passo"}
             </Botao>
-            <BotaoDeIcone
-              icone="reproduzir"
-              rotulo="Reproduzir tudo"
-              aoTocar={() => !ehEco() && reproduzirTudo()}
-            />
           </View>
         ) : (
           editavel && (
@@ -166,6 +187,7 @@ const estilos = StyleSheet.create({
   tela: { flexGrow: 1 },
   // Não segura o toque: ele é das barras de passo, cujo alvo desce até aqui.
   linha: { flexDirection: "row", pointerEvents: "box-none" },
-  botoes: { flexDirection: "row", gap: 10 },
-  principal: { flex: 1 },
+  // Os respiros são curtos para "Próximo passo" caber inteiro em 360 px de largura.
+  botoes: { flexDirection: "row", gap: 8 },
+  principal: { flex: 1, paddingHorizontal: 4, gap: 1 },
 });

@@ -89,3 +89,41 @@ it("não deixa a reprodução correndo depois que a pessoa sai da tela", async (
   await esperar(20_000);
   expect(tempo.get()).toBe(1);
 });
+
+describe("diz se toca sozinha", () => {
+  /** Já no segundo passo, com as peças no meio do caminho. */
+  async function tocar() {
+    const controle = await abrir();
+    await act(() => controle.current.reproduzirTudo());
+    await esperar(DURACAO_DO_PASSO + PAUSA_ENTRE_PASSOS + DURACAO_DO_PASSO / 2);
+    expect(controle.current.passo).toBe(2);
+    expect(controle.current.tocando).toBe(true);
+    return controle;
+  }
+
+  it("do começo até a última peça parar, e não só até o último passo", async () => {
+    const controle = await abrir();
+    expect(controle.current.tocando).toBe(false);
+    await act(() => controle.current.reproduzirTudo());
+    expect(controle.current.tocando).toBe(true);
+    await esperar(2 * (DURACAO_DO_PASSO + PAUSA_ENTRE_PASSOS) + DURACAO_DO_PASSO - 50);
+    expect(controle.current.passo).toBe(3);
+    expect(controle.current.tocando).toBe(true);
+    await esperar(100);
+    expect(controle.current.tocando).toBe(false);
+    expect(controle.current.tempo.get()).toBe(3);
+  });
+
+  it.each([
+    ["avançar", 3, (c: ReturnType<typeof useReproducao>) => c.avancar()],
+    ["voltar ou tocar numa barra", 1, (c: ReturnType<typeof useReproducao>) => c.deslizarAte(1)],
+    ["trocar de desenho", 0, (c: ReturnType<typeof useReproducao>) => c.irPara(0)],
+  ])("%s encerra", async (_, passo, agir) => {
+    const controle = await tocar();
+    await act(() => agir(controle.current));
+    expect(controle.current.tocando).toBe(false);
+    await esperar(20_000);
+    expect(controle.current.passo).toBe(passo);
+    expect(controle.current.tempo.get()).toBe(passo);
+  });
+});

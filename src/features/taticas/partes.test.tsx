@@ -61,7 +61,7 @@ describe.each(["defesa", "inteira"] as const)("na parte %s", (parte) => {
   it("Aprender e a recebida mostram o mesmo recorte", async () => {
     await abrir(tatica);
     expect(vistas()).toContain(VISTAS[parte]);
-    await tocar("Ver o primeiro passo");
+    await tocar("Primeiro passo");
     expect(screen.getByText("Passo 1 de 2")).toBeOnTheScreen();
     await render(<TelaRecebida tatica={tatica} aoGuardar={jest.fn()} />);
     await medirQuadra();

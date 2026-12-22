@@ -255,7 +255,7 @@ const casos = {
       }
       if (rota === "/tatica/diagonal") {
         assert.ok((await pagina.locator("svg").count()) > 5, "quadra, peças, bola e ícones");
-        await pagina.getByRole("button", { name: "Ver o primeiro passo" }).click();
+        await pagina.getByRole("button", { name: "Primeiro passo" }).click();
         await pagina.getByRole("button", { name: /^Treinar/ }).click();
         await pagina.getByText("Para onde você vai?").waitFor();
       }
@@ -277,7 +277,7 @@ const casos = {
 
     const { pagina } = await abrir(contexto, `/tatica/${grande.id}`);
     await pagina
-      .getByRole("button", { name: /Abrir opções/ })
+      .getByRole("button", { name: /^Opções/ })
       .first()
       .click();
     await pagina

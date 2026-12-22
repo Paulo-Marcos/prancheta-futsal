@@ -29,32 +29,43 @@ export type PropsDasOpcoes = {
   guardar?: { aoTocar: () => void; comoCopia: boolean };
 };
 
-const LARGURA_DA_ABA = 68;
-const RESPIRO = { painel: 20, texto: 12 };
+type Props = PropsDasOpcoes & {
+  /** Uma ação leva a outro lugar, e esta tela fica atrás: o que ela fazia sozinha para. */
+  aoSair?: () => void;
+};
+
+const LARGURA_DA_ABA = 72;
+const RESPIRO = { painel: 20, texto: 8 };
 /** Quanto a aba tira da largura do texto ao lado dela. */
 export const ESPACO_DA_ABA = LARGURA_DA_ABA - RESPIRO.painel + RESPIRO.texto;
 
 /** A aba na borda e o painel que ela abre. O que se escolhe vale na hora, com o painel aberto. */
-export function Opcoes(props: PropsDasOpcoes) {
+export function Opcoes({ aoSair, ...props }: Props) {
   const { painel, tatica, variante, aoEscolherVariante, posicao, aoEscolherPosicao } = props;
   const [compartilhando, setCompartilhando] = useState(false);
+
+  function sair() {
+    painel.sumir();
+    aoSair?.();
+  }
 
   return (
     <>
       <View {...painel.arrastos.puxador} testID="aba-de-opcoes" style={[estilos.aba, PUXAVEL]}>
         <Pressable
           role="button"
-          aria-label={
-            posicao
-              ? `Abrir opções. Você é ${posicao}, ${NOME_DA_POSICAO[posicao]}`
-              : "Abrir opções"
-          }
+          aria-label={posicao ? `Opções. Você é ${posicao}, ${NOME_DA_POSICAO[posicao]}` : "Opções"}
           aria-expanded={painel.aberto}
           onPress={painel.abrir}
           style={estilos.botaoDaAba}
         >
-          <Icone nome="volta" tamanho={18} cor={cores.azul} espessura={2.6} />
-          <Letra posicao={posicao} tamanho={32} marcada={posicao !== null} />
+          <View style={estilos.sinais}>
+            <Icone nome="filtro" cor={cores.cartao} />
+            <Letra posicao={posicao} tamanho={26} marcada={posicao !== null} noEscuro />
+          </View>
+          <Texto tamanho={14} peso={700} cor={cores.cartao} style={estilos.nomeDaAba}>
+            Opções
+          </Texto>
         </Pressable>
       </View>
       <PainelLateral titulo="Opções" painel={painel}>
@@ -70,7 +81,7 @@ export function Opcoes(props: PropsDasOpcoes) {
             />
           </Secao>
         )}
-        <Acoes {...props} aoSair={painel.sumir} aoCompartilhar={() => setCompartilhando(true)} />
+        <Acoes {...props} aoSair={sair} aoCompartilhar={() => setCompartilhando(true)} />
       </PainelLateral>
       {compartilhando && (
         <FolhaDeCompartilhar tatica={tatica} aoFechar={() => setCompartilhando(false)} />
@@ -195,15 +206,16 @@ const estilos = StyleSheet.create({
   aba: { alignSelf: "flex-start", marginRight: -RESPIRO.painel, marginLeft: RESPIRO.texto },
   botaoDaAba: {
     width: LARGURA_DA_ABA,
-    minHeight: 60,
+    minHeight: 64,
     borderTopLeftRadius: 16,
     borderBottomLeftRadius: 16,
-    backgroundColor: cores.azulClaro,
-    flexDirection: "row",
+    backgroundColor: cores.marinho,
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
+    gap: 5,
   },
+  sinais: { flexDirection: "row", alignItems: "center", gap: 6 },
+  nomeDaAba: { lineHeight: 16 },
   secao: { gap: 8 },
   variante: {
     minHeight: 64,

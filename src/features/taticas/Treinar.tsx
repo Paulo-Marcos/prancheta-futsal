@@ -163,11 +163,13 @@ export function Treinar({ medida, folga, comFoco, aoRever, ...opcoes }: Props) {
             </View>
           )}
           {!tentativa && (
-            <Opcoes
-              {...opcoes}
-              aoEscolherPosicao={trocarDePosicao}
-              aoEscolherVariante={trocarDeVariante}
-            />
+            <View style={acabou && total > 0 && estilos.abaNoMeio}>
+              <Opcoes
+                {...opcoes}
+                aoEscolherPosicao={trocarDePosicao}
+                aoEscolherVariante={trocarDeVariante}
+              />
+            </View>
           )}
         </View>
         {tentativa ? (
@@ -243,6 +245,8 @@ const estilos = StyleSheet.create({
   tela: { flexGrow: 1 },
   linha: { flexDirection: "row" },
   fala: { flex: 1 },
+  // Com os cartões embaixo o lugar é mais baixo que a aba: ela passa dele por igual, em cima e embaixo.
+  abaNoMeio: { alignSelf: "center" },
   resposta: { flex: 1, gap: 6 },
   titulo: { letterSpacing: -0.3 },
   apoio: { marginTop: 2 },

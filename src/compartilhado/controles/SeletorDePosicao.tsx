@@ -41,19 +41,26 @@ export function SeletorDePosicao({ escolhida, aoEscolher }: Props) {
   );
 }
 
-type LetraProps = { posicao: Posicao | null; tamanho: number; marcada: boolean };
+type LetraProps = {
+  posicao: Posicao | null;
+  tamanho: number;
+  marcada: boolean;
+  /** Sobre o marinho a borda é branca, como a da peça. */
+  noEscuro?: boolean;
+};
 
 /** A posição num disco, como a peça. Vazio enquanto o app lê qual é a sua. */
-export function Letra({ posicao, tamanho, marcada }: LetraProps) {
+export function Letra({ posicao, tamanho, marcada, noEscuro = false }: LetraProps) {
   return (
     <View
       style={[
         estilos.letra,
         { width: tamanho, height: tamanho, borderRadius: tamanho / 2 },
         marcada && estilos.marcada,
+        noEscuro && estilos.noEscuro,
       ]}
     >
-      <Texto tamanho={tamanho > 40 ? 17 : 15} peso={800}>
+      <Texto tamanho={tamanho > 40 ? 17 : 13} peso={800} style={{ lineHeight: tamanho - 4 }}>
         {posicao}
       </Texto>
     </View>
@@ -75,4 +82,5 @@ const estilos = StyleSheet.create({
     justifyContent: "center",
   },
   marcada: { borderColor: cores.tinta, backgroundColor: cores.voce },
+  noEscuro: { borderColor: cores.cartao },
 });

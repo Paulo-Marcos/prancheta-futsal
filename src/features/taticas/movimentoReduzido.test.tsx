@@ -20,6 +20,8 @@ it("respeita movimento reduzido ao avançar, ao reproduzir tudo e ao voltar", as
   await act(() => result.current.reproduzirTudo());
   expect(result.current.passo).toBe(3);
   expect(result.current.tempo.get()).toBe(3);
+  // Não há reprodução para parar.
+  expect(result.current.tocando).toBe(false);
   await act(() => result.current.deslizarAte(1));
   expect(result.current.passo).toBe(1);
   expect(result.current.tempo.get()).toBe(1);

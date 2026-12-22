@@ -74,14 +74,32 @@ deitado, é a tela que rola. A lista de táticas rola, porque é conteúdo, e o 
 - **Cada etapa tem a sua dica**: "Quando usar" no início; depois, "Passo 2 de 4" e o que você faz, com o ponto
   amarelo. A frase vem do desenho, em `src/dominio/jogada/acaoDaPosicao.ts`.
 
+## Botões de Aprender
+
+Da esquerda para a direita: voltar, "Ver tudo" e o principal. O canto direito é sempre o de avançar: "Primeiro
+passo" e "Próximo passo" têm a seta depois do nome; "Agora treine", no fim, não tem, porque sai dali. Nenhuma
+outra coisa na tela usa essa seta. Abaixo de 360 px de largura somem os ícones, nunca o nome: primeiro essa seta e,
+perto de 320 px, também o de "Ver tudo", que encolhe.
+
+- **"Ver tudo" vira "Parar"** enquanto a jogada toca sozinha, no mesmo botão e na mesma largura. Parar leva as
+  peças ao fim do passo que está na tela, sem pular. Avançar, voltar, tocar numa barra, trocar de variante ou
+  sair por uma ação das Opções também encerram. Quem pede menos movimento vai direto ao fim e nunca vê "Parar".
+- **O nome que muda sozinho não pega o dedo no caminho**: por 0,4 s depois de "Agora treine" chegar, ou de
+  "Parar" voltar a "Ver tudo", o toque nesse botão não vale. Nos outros vale.
+
 ## Painel lateral
 
-As escolhas ficam num painel de 316 px que entra pela direita: "Opções" na tática e "Mostrar" na lista. O que
-se escolhe vale na hora, com o painel aberto. O toque na aba é o caminho principal, porque no Android o gesto
-da borda é o voltar do sistema. Puxar para a esquerda também abre, na aba ou em qualquer ponto do painel branco
-fora dos botões, longe da borda; o gesto que começa na vertical é da rolagem do texto. Arrastar para a direita
-fecha. Fecha ainda no ✕, no fundo, no Esc e no voltar, do Android ou do navegador: quem chegou por um link, sem tela
-atrás, sai, como antes. Só transform e opacidade se movem, e nada se move para quem pede menos movimento.
+As escolhas ficam num painel de 316 px que entra pela direita: "Opções" na tática e "Mostrar" na lista. O que se
+escolhe vale na hora, com o painel aberto. A aba da tática é marinho, de 72 × 64 px, na borda direita: o ícone de
+ajustes, o mesmo do filtro da lista, a letra de quem usa e a palavra "Opções". O toque nela é o caminho principal,
+porque no Android o gesto da borda é o voltar do sistema. Puxar para a esquerda também abre, na aba ou em qualquer
+ponto do painel branco fora dos botões, longe da borda; o gesto que começa na vertical é da rolagem do texto.
+Arrastar para a direita fecha. Fecha ainda no ✕, no fundo, no Esc e no voltar, do Android ou do navegador: quem
+chegou por um link, sem tela atrás, sai, como antes. Só transform e opacidade se movem, e nada se move para quem
+pede menos movimento.
+
+Por 0,4 s depois do toque que abre, o painel não ouve outro: o segundo de um toque duplo cairia numa opção que a
+pessoa nem viu. Arrastar para fechar vale desde o começo, e quem abriu puxando pode tocar logo.
 
 ## Editor
 
@@ -158,6 +176,8 @@ calendário começa vazio.
 ## Capturas
 
 Onde as telas da tática e da lista diferem, vale a primeira imagem: as outras são anteriores ao painel lateral.
+A aba de opções e os botões de Aprender valem como estão nas duas primeiras imagens de "No app"; as demais
+capturas são anteriores a eles.
 
 ![Sem rolagem: tática, treino, lista e painel lateral](design/sem-rolagem.webp)
 ![Quadra, peças e bola](design/quadra-e-pecas.png)
@@ -172,8 +192,8 @@ Onde as telas da tática e da lista diferem, vale a primeira imagem: as outras s
 
 O que já virou código, capturado da versão web, ao lado do desenho.
 
-![Aprender e Opções: desenho e app](design/app/comparacao-tatica.webp)
-![Treinar e 360 × 560: desenho e app](design/app/comparacao-treinar.webp)
+![Aprender, tocando sozinha e Opções: desenho e app](design/app/comparacao-tatica.webp)
+![Treinar, resultado e 360 × 560: desenho e app](design/app/comparacao-treinar.webp)
 ![Lista e filtro: desenho e app](design/app/comparacao-lista.webp)
 ![Telas em 360 × 560](design/app/telas-pequenas.webp)
 ![Sem passos, avisos e Detalhes](design/app/estados.webp)

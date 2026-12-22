@@ -53,7 +53,7 @@ describe("Aprender", () => {
 
   it("avança e volta por toque, até o fim", async () => {
     await abrir();
-    await tocar("Ver o primeiro passo");
+    await tocar("Primeiro passo");
     expect(screen.getByText("Passo 1 de 2")).toBeOnTheScreen();
     expect(screen.getByText("E conduz.")).toBeOnTheScreen();
     await tocar("Próximo passo");
@@ -62,7 +62,7 @@ describe("Aprender", () => {
     await tocar("Voltar um passo");
     expect(screen.getByText("Passo 1 de 2")).toBeOnTheScreen();
     await tocar("Voltar um passo");
-    expect(botao("Ver o primeiro passo")).toBeOnTheScreen();
+    expect(botao("Primeiro passo")).toBeOnTheScreen();
   });
 
   it("no início diz quando usar, e em cada passo o que você faz", async () => {
@@ -70,7 +70,7 @@ describe("Aprender", () => {
     expect(screen.getByText("Quando usar")).toBeOnTheScreen();
     expect(screen.getByText("Use quando o gol está aberto.")).toBeOnTheScreen();
     expect(screen.queryByText(/^Você /)).toBeNull();
-    await tocar("Ver o primeiro passo");
+    await tocar("Primeiro passo");
     expect(screen.getByText("Você conduz")).toBeOnTheScreen();
     await tocar("Próximo passo");
     expect(screen.getByText("Você finaliza")).toBeOnTheScreen();
@@ -88,7 +88,7 @@ describe("Aprender", () => {
   it("no último passo, chama para treinar a mesma variante e posição", async () => {
     await abrir();
     await escolher("Pivô", /^Passa/);
-    await tocar("Ver o primeiro passo");
+    await tocar("Primeiro passo");
     await respirar();
     await tocar("Agora treine");
     expect(screen.getByText("Para onde você vai?")).toBeOnTheScreen();
@@ -119,7 +119,7 @@ describe("Aprender", () => {
     await tocar("Voltar um passo");
     expect(emFoco()).toBeNull();
     await tocar("Voltar um passo");
-    expect(emFoco()).toBe("Ver o primeiro passo");
+    expect(emFoco()).toBe("Primeiro passo");
   });
 
   it("desliza as peças ao voltar e pela barra, sem pular", async () => {
@@ -146,7 +146,7 @@ describe("Aprender", () => {
   it("reproduz tudo, passo por passo, a partir do início", async () => {
     await abrir();
     await tocar("Ir para o passo 2");
-    await tocar("Reproduzir tudo");
+    await tocar("Ver tudo");
     const volta = DURACAO_DO_DESLIZE * Math.SQRT2;
     expect(screen.getByText("Passo 1 de 2")).toBeOnTheScreen();
     await act(() => jest.advanceTimersByTime(volta + DURACAO_DO_PASSO + PAUSA_ENTRE_PASSOS));
@@ -155,18 +155,18 @@ describe("Aprender", () => {
 
   it("para a reprodução quando a pessoa escolhe um passo", async () => {
     await abrir();
-    await tocar("Reproduzir tudo");
+    await tocar("Ver tudo");
     await tocar("Voltar um passo");
     await act(() => jest.advanceTimersByTime(10_000));
-    expect(botao("Ver o primeiro passo")).toBeOnTheScreen();
+    expect(botao("Primeiro passo")).toBeOnTheScreen();
   });
 
   it("troca de variante, diz quando usar e volta ao início", async () => {
     await abrir();
-    await tocar("Ver o primeiro passo");
+    await tocar("Primeiro passo");
     await escolher(/^Passa/);
     expect(screen.getByText("Use quando o goleiro sai.")).toBeOnTheScreen();
-    expect(botao("Ver o primeiro passo")).toBeOnTheScreen();
+    expect(botao("Primeiro passo")).toBeOnTheScreen();
   });
 
   it("não oferece escolha quando só há uma variante", async () => {
@@ -178,7 +178,7 @@ describe("Aprender", () => {
 
   it("descreve o passo no rótulo da quadra", async () => {
     await abrir();
-    await tocar("Ver o primeiro passo");
+    await tocar("Primeiro passo");
     expect(
       screen.getByRole("img", { name: "Paralela, passo 1 de 2. E conduz." }),
     ).toBeOnTheScreen();
@@ -206,7 +206,7 @@ describe("textos do técnico", () => {
     const alturas = [];
     for (const texto of ["Vai.", "palavra ".repeat(25).trim()]) {
       await abrir(comTexto(texto));
-      await tocar("Ver o primeiro passo");
+      await tocar("Primeiro passo");
       alturas.push(alturaDoLugar());
       // O que passa do lugar rola ali dentro, sem empurrar os botões.
       expect(screen.getByText(texto).parent?.parent?.type).toMatch(/ScrollView/);
@@ -242,7 +242,7 @@ describe("textos do técnico", () => {
       expect(estiloDe("entorno").paddingBottom).toBe(36 + 150 - LUGAR_DO_TEXTO);
     };
     conferir();
-    await tocar("Ver o primeiro passo");
+    await tocar("Primeiro passo");
     conferir();
     await tocar("Próximo passo");
     conferir();
@@ -322,7 +322,7 @@ describe("Aprender e Treinar", () => {
     expect(screen.queryByRole("button", { name: "Treinar" })).toBeNull();
     await respirar();
     await tocar("Aprender");
-    expect(botao("Ver o primeiro passo")).toBeOnTheScreen();
+    expect(botao("Primeiro passo")).toBeOnTheScreen();
   });
 
   it("não volta quando o toque de trocar sai duplo", async () => {
@@ -336,7 +336,7 @@ describe("Aprender e Treinar", () => {
 describe("Opções", () => {
   it("a aba diz quem você é e abre o painel com a escolha marcada", async () => {
     await abrir();
-    expect(botao("Abrir opções. Você é E, ala esquerda")).toBeCollapsed();
+    expect(botao("Opções. Você é E, ala esquerda")).toBeCollapsed();
     await abrirOpcoes();
     expect(opcao("Ala esquerda")).toBeChecked();
     expect(opcao("Chuta. Use quando o gol está aberto.")).toBeChecked();
@@ -365,7 +365,7 @@ describe("Opções", () => {
   });
 
   it("a aba conta se o painel está aberto", async () => {
-    const aba = () => screen.getByRole("button", { name: /^Abrir/, includeHiddenElements: true });
+    const aba = () => screen.getByRole("button", { name: /^Opções/, includeHiddenElements: true });
     await abrir();
     expect(aba()).toBeCollapsed();
     await abrirOpcoes();

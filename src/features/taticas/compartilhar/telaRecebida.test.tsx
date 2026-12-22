@@ -4,6 +4,7 @@ import type { Problema } from "@/dominio/link/link";
 import { TATICA } from "../taticaDeTeste";
 import { LinkQuebrado } from "./CascaDaRecebida";
 import { TelaRecebida } from "./TelaRecebida";
+import { esperarOPainelOuvir } from "../telaDeTeste";
 
 jest.mock("expo-router", () => ({
   Link: ({ children }: { children: unknown }) => children,
@@ -66,15 +67,17 @@ describe("tática nova", () => {
   });
 
   it("só ver traz Aprender, Treinar e a variante escolhida, sem guardar nem editar", async () => {
-    await tocar(/^Abrir opções/);
+    await tocar(/^Opções/);
+    await esperarOPainelOuvir();
     await pessoa.press(screen.getByRole("radio", { name: /^Passa/ }));
     await tocar("Fechar");
     expect(await screen.findByText("Use quando o goleiro sai.")).toBeOnTheScreen();
     await tocar("Só ver");
-    expect(botao("Ver o primeiro passo")).toBeOnTheScreen();
+    expect(botao("Primeiro passo")).toBeOnTheScreen();
     expect(screen.getByText("Use quando o goleiro sai.")).toBeOnTheScreen();
     expect(aoGuardar).not.toHaveBeenCalled();
-    await tocar(/^Abrir opções/);
+    await tocar(/^Opções/);
+    await esperarOPainelOuvir();
     expect(botao(/^(Editar|Compartilhar)/)).toBeNull();
     await tocar(/^Guardar/);
     expect(aoGuardar).toHaveBeenCalledTimes(1);
@@ -83,7 +86,8 @@ describe("tática nova", () => {
   it("voltar com as opções abertas fecha as opções, e não a tática", async () => {
     const segura = () => jest.mocked(usePreventRemove).mock.lastCall![0];
     expect(segura()).toBe(false);
-    await tocar(/^Abrir opções/);
+    await tocar(/^Opções/);
+    await esperarOPainelOuvir();
     expect(segura()).toBe(true);
     await tocar("Fechar");
     await waitFor(() => expect(segura()).toBe(false));
@@ -92,7 +96,8 @@ describe("tática nova", () => {
   it("guardar depois de ver, com o aparelho cheio, volta para onde se tenta de novo", async () => {
     aoGuardar.mockResolvedValue(false);
     await tocar("Só ver");
-    await tocar(/^Abrir opções/);
+    await tocar(/^Opções/);
+    await esperarOPainelOuvir();
     await tocar(/^Guardar/);
     expect(await screen.findByRole("alert")).toHaveTextContent(/^O aparelho não guardou/);
     expect(botao("Guardar")).toBeOnTheScreen();
@@ -100,12 +105,12 @@ describe("tática nova", () => {
 
   it("o segundo toque em Só ver não anda para o primeiro passo", async () => {
     await tocar("Só ver");
-    await tocar("Ver o primeiro passo");
-    expect(botao("Ver o primeiro passo")).toBeOnTheScreen();
+    await tocar("Primeiro passo");
+    expect(botao("Primeiro passo")).toBeOnTheScreen();
     const agora = Date.now();
     jest.spyOn(Date, "now").mockReturnValue(agora + 500);
-    await tocar("Ver o primeiro passo");
-    expect(botao("Ver o primeiro passo")).toBeNull();
+    await tocar("Primeiro passo");
+    expect(botao("Primeiro passo")).toBeNull();
   });
 
   it("dá para treinar sem guardar", async () => {
@@ -134,10 +139,11 @@ it("de quem já tem outra versão, deixa ver a recebida antes de decidir", async
     <TelaRecebida tatica={TATICA} aoGuardar={aoGuardar} aoAbrirAMinha={aoAbrirAMinha} />,
   );
   await tocar("Ver a recebida");
-  expect(botao("Ver o primeiro passo")).toBeOnTheScreen();
+  expect(botao("Primeiro passo")).toBeOnTheScreen();
   expect(botao("Treinar")).toBeOnTheScreen();
   expect(aoGuardar).not.toHaveBeenCalled();
-  await tocar(/^Abrir opções/);
+  await tocar(/^Opções/);
+  await esperarOPainelOuvir();
   await tocar(/^Guardar como cópia/);
   expect(aoGuardar).toHaveBeenCalledTimes(1);
 });

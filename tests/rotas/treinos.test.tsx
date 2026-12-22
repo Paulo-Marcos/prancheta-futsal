@@ -81,10 +81,10 @@ describe("do treino para a tática e de volta", () => {
 
   it("outra variante no endereço da mesma tática abre nela", async () => {
     await abrir("/tatica/escanteio-com-bloqueio?variante=bola-para-tras&treino=t1");
-    await tocar(/^Abrir opções/);
+    await tocar(/^Opções/);
     expect(await screen.findByRole("radio", { name: /^Bola para trás/ })).toBeChecked();
     await act(() => router.setParams({ variante: "segundo-pau" }));
-    await tocar(/^Abrir opções/);
+    await tocar(/^Opções/);
     expect(await screen.findByRole("radio", { name: /^Segundo pau/ })).toBeChecked();
   });
 
@@ -93,7 +93,7 @@ describe("do treino para a tática e de volta", () => {
     [/^Editar detalhes/, "/detalhes", "Voltar para a tática"],
   ])("%s mantém a variante e o treino no endereço, na ida e na volta", async (acao, tela, seta) => {
     await abrir("/tatica/minha?variante=variante-1&treino=t1");
-    await tocar(/^Abrir opções/);
+    await tocar(/^Opções/);
     await tocar(acao);
     expect(endereco()).toBe(`/tatica/minha${tela}?variante=variante-1&treino=t1`);
     await screen.findAllByLabelText(seta);
@@ -140,7 +140,7 @@ describe("tática que chegou por link", () => {
     await act(() => router.push("/treinos/t1"));
     await tocar("Estudar antes do treino");
     expect(endereco()).toBe(`/tatica/${id}?variante=variante-2&treino=t1`);
-    await tocar(/^Abrir opções/);
+    await tocar(/^Opções/);
     expect((await screen.findAllByRole("radio", { name: "Na ala" })).at(-1)).toBeChecked();
   });
 });
