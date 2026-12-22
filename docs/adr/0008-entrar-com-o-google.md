@@ -37,11 +37,9 @@
 
 ## Ligar
 
-1. Siga o [README do banco](../../supabase/README.md). Em _Redirect URLs_, inclua
-   `https://paulo-marcos.github.io/prancheta-futsal/**`: o login volta para `/equipe` ou `/convite`, e endereço fora
-   da lista é ignorado.
-2. No GitHub, em _Settings → Secrets and variables → Actions → Variables_, crie `EXPO_PUBLIC_SUPABASE_URL` e
-   `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` com a chave que começa por `sb_publishable_`. Rode a publicação de novo.
+1. Siga o [README do banco](../../supabase/README.md) até o fim: ele diz os endereços de volta do login e as duas
+   _Variables_ do GitHub.
+2. Rode a publicação de novo.
 3. Para desligar, apague as duas e publique.
 
 ## Provas
