@@ -32,7 +32,7 @@ const ehOLinkDe = (tatica: Tatica) => (endereco: string) =>
 
 async function abrirFolha(tatica = TATICA, editavel = false) {
   await render(<TelaDaTatica tatica={tatica} editavel={editavel} />);
-  await tocar(/^Abrir opções/);
+  await tocar(/^Opções/);
   await tocar(/^Compartilhar/);
 }
 

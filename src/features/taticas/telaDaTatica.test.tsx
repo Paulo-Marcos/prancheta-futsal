@@ -336,7 +336,7 @@ describe("Aprender e Treinar", () => {
 describe("Opções", () => {
   it("a aba diz quem você é e abre o painel com a escolha marcada", async () => {
     await abrir();
-    expect(botao("Abrir opções. Você é E, ala esquerda")).toBeCollapsed();
+    expect(botao("Opções. Você é E, ala esquerda")).toBeCollapsed();
     await abrirOpcoes();
     expect(opcao("Ala esquerda")).toBeChecked();
     expect(opcao("Chuta. Use quando o gol está aberto.")).toBeChecked();
@@ -365,7 +365,7 @@ describe("Opções", () => {
   });
 
   it("a aba conta se o painel está aberto", async () => {
-    const aba = () => screen.getByRole("button", { name: /^Abrir/, includeHiddenElements: true });
+    const aba = () => screen.getByRole("button", { name: /^Opções/, includeHiddenElements: true });
     await abrir();
     expect(aba()).toBeCollapsed();
     await abrirOpcoes();

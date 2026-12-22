@@ -28,7 +28,7 @@ export type Cabecalho = {
 };
 
 /** Acima disto o texto não cabe em três linhas no celular estreito: a letra diminui. */
-const TEXTO_COMPRIDO = 90;
+const TEXTO_COMPRIDO = 85;
 
 function Letras({ children }: { children: string }) {
   const comprido = children.length > TEXTO_COMPRIDO;

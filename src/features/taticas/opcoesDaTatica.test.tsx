@@ -39,7 +39,7 @@ it("o filtro traz os tipos que a pessoa criou", async () => {
 
 it("da tática de exemplo se edita uma cópia", async () => {
   await render(<TelaDaTatica tatica={TATICA} />);
-  await tocar(/^Abrir opções/);
+  await tocar(/^Opções/);
   expect(screen.queryByRole("button", { name: /^Editar (na quadra|detalhes)/ })).toBeNull();
   await tocar(/^Editar uma cópia/);
   expect(router.push).toHaveBeenLastCalledWith({
@@ -54,7 +54,7 @@ it.each([
   [/^Editar detalhes/, "/tatica/paralela/detalhes"],
 ])("na tática da pessoa, %s abre a tela e fecha as opções", async (nome, destino) => {
   await render(<TelaDaTatica tatica={TATICA} editavel />);
-  await tocar(/^Abrir opções/);
+  await tocar(/^Opções/);
   expect(screen.queryByRole("button", { name: /^Editar uma cópia/ })).toBeNull();
   await tocar(nome);
   expect(router.push).toHaveBeenLastCalledWith(destino);
@@ -79,7 +79,7 @@ describe("sem passos", () => {
   it("a variante vazia não prende quem quer voltar para a outra", async () => {
     const outra = { ...vazia, id: "outra", nome: "Fundo" };
     await render(<TelaDaTatica tatica={{ ...TATICA, variantes: [principal, outra] }} editavel />);
-    await tocar(/^Abrir opções/);
+    await tocar(/^Opções/);
     await pessoa.press(screen.getByRole("radio", { name: /^Fundo/ }));
     expect(screen.getByText("Esta variante ainda não tem passos")).toBeOnTheScreen();
     await pessoa.press(screen.getByRole("radio", { name: new RegExp(`^${principal.nome}`) }));

@@ -58,7 +58,7 @@ export async function irParaTreinar() {
 }
 
 export async function abrirOpcoes() {
-  await tocar(/^Abrir opções/);
+  await tocar(/^Opções/);
   await respirar();
 }
 export async function fecharOpcoes() {

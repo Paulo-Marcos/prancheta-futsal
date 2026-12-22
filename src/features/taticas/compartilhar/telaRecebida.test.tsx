@@ -66,7 +66,7 @@ describe("tática nova", () => {
   });
 
   it("só ver traz Aprender, Treinar e a variante escolhida, sem guardar nem editar", async () => {
-    await tocar(/^Abrir opções/);
+    await tocar(/^Opções/);
     await pessoa.press(screen.getByRole("radio", { name: /^Passa/ }));
     await tocar("Fechar");
     expect(await screen.findByText("Use quando o goleiro sai.")).toBeOnTheScreen();
@@ -74,7 +74,7 @@ describe("tática nova", () => {
     expect(botao("Ver o primeiro passo")).toBeOnTheScreen();
     expect(screen.getByText("Use quando o goleiro sai.")).toBeOnTheScreen();
     expect(aoGuardar).not.toHaveBeenCalled();
-    await tocar(/^Abrir opções/);
+    await tocar(/^Opções/);
     expect(botao(/^(Editar|Compartilhar)/)).toBeNull();
     await tocar(/^Guardar/);
     expect(aoGuardar).toHaveBeenCalledTimes(1);
@@ -83,7 +83,7 @@ describe("tática nova", () => {
   it("voltar com as opções abertas fecha as opções, e não a tática", async () => {
     const segura = () => jest.mocked(usePreventRemove).mock.lastCall![0];
     expect(segura()).toBe(false);
-    await tocar(/^Abrir opções/);
+    await tocar(/^Opções/);
     expect(segura()).toBe(true);
     await tocar("Fechar");
     await waitFor(() => expect(segura()).toBe(false));
@@ -92,7 +92,7 @@ describe("tática nova", () => {
   it("guardar depois de ver, com o aparelho cheio, volta para onde se tenta de novo", async () => {
     aoGuardar.mockResolvedValue(false);
     await tocar("Só ver");
-    await tocar(/^Abrir opções/);
+    await tocar(/^Opções/);
     await tocar(/^Guardar/);
     expect(await screen.findByRole("alert")).toHaveTextContent(/^O aparelho não guardou/);
     expect(botao("Guardar")).toBeOnTheScreen();
@@ -137,7 +137,7 @@ it("de quem já tem outra versão, deixa ver a recebida antes de decidir", async
   expect(botao("Ver o primeiro passo")).toBeOnTheScreen();
   expect(botao("Treinar")).toBeOnTheScreen();
   expect(aoGuardar).not.toHaveBeenCalled();
-  await tocar(/^Abrir opções/);
+  await tocar(/^Opções/);
   await tocar(/^Guardar como cópia/);
   expect(aoGuardar).toHaveBeenCalledTimes(1);
 });

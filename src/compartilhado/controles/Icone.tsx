@@ -1,6 +1,6 @@
 import Svg, { Path } from "react-native-svg";
 
-const TRACOS = {
+export const TRACOS = {
   volta: "M15 5l-7 7 7 7",
   mais: "M12 5v14M5 12h14",
   reproduzir: "M8 5.5v13l10.5-6.5z",
