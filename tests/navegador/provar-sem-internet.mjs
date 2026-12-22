@@ -237,6 +237,11 @@ const casos = {
     await recebida.pagina.reload();
     await recebida.pagina.getByText("Tática grande").first().waitFor();
 
+    await recebida.pagina.goto(`${recebida.pagina.url()}/detalhes`);
+    await recebida.pagina.getByLabel("Nome", { exact: true }).fill("Editada sem rede");
+    await recebida.pagina.getByRole("button", { name: "Salvar tática" }).click();
+    await recebida.pagina.waitForURL(/\/tatica\/[\w-]+$/);
+
     const nova = (await abrir(contexto, "/criar/copiar")).pagina;
     await nova
       .getByRole("button", { name: /Diagonal/ })
@@ -247,7 +252,7 @@ const casos = {
     await nova.getByRole("button", { name: "Concluir" }).click();
     await nova.waitForURL(/\/tatica\//);
     await nova.goto(`${site}/`);
-    await nova.getByText("Tática grande").first().waitFor();
+    await nova.getByText("Editada sem rede").first().waitFor();
     const guardadas = await nova.evaluate(
       () =>
         Object.keys(localStorage).filter((chave) => chave.startsWith("prancheta:tatica:")).length,
