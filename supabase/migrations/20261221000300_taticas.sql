@@ -215,6 +215,12 @@ create table prancheta.audio (
 );
 create index audio_por_tatica on prancheta.audio (equipe_id, tatica_id);
 
+create trigger so_muda_arquivada_em before update on prancheta.tatica
+for each row execute function prancheta.so_muda('arquivada_em');
+
+create trigger so_muda_url before update on prancheta.video
+for each row execute function prancheta.so_muda('url');
+
 -- "Já estudei": a linha existir é a marca. As duas chaves garantem que só membro estuda, e
 -- só tática da própria equipe; quem sai leva a marca junto.
 create table prancheta.estudo (

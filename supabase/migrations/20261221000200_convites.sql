@@ -175,6 +175,9 @@ create policy "quem convida revoga" on prancheta.convite
 for update to authenticated
 using (prancheta.pode_convidar(equipe_id, papel))
 with check (prancheta.pode_convidar(equipe_id, papel) and revogado_em is not null);
+create trigger so_muda_revogado_em before update on prancheta.convite
+for each row execute function prancheta.so_muda('revogado_em');
+
 
 -- Sem token_hash: nem o dono lê o resumo.
 grant

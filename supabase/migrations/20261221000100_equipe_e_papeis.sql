@@ -6,6 +6,8 @@
 --   * Quem não entrou (anon) só alcança uma função, ver_convite, e nenhuma tabela: a
 --     equipe de exemplo mora no app.
 --   * Função "security definer" tem search_path vazio e confere a permissão sozinha.
+--   * Tabela em que se muda uma coluna direto tem o gatilho so_muda, se mudar as outras fizer
+--     estrago: segura até um "grant all" dado por engano no painel.
 --   * Erro que a tela precisa explicar tem código estável na mensagem
 --     (ex.: transfira_a_posse); a lista está em supabase/README.md.
 
@@ -68,6 +70,26 @@ $$;
 create function prancheta.pode_editar(p_equipe uuid) returns boolean
 language sql stable set search_path = ''
 as $$ select coalesce(prancheta.meu_papel(p_equipe) in ('dono', 'editor'), false) $$;
+
+-- Recebe o nome da única coluna que o app muda direto. A concessão já diz isso, mas uma
+-- página de ajuda do Supabase manda dar todas, e aí um editor promoveria quem quisesse.
+-- Com a permissão de quem chama, de propósito: dentro das funções quem muda é o dono do
+-- banco, e o gatilho não se mete.
+create function prancheta.so_muda() returns trigger
+language plpgsql set search_path = ''
+as $$
+begin
+  if current_user in ('anon', 'authenticated')
+     and to_jsonb(new) - tg_argv[0] is distinct from to_jsonb(old) - tg_argv[0]
+  then
+    raise exception 'sem_permissao' using errcode = '42501';
+  end if;
+  return new;
+end
+$$;
+
+create trigger so_muda_posicao before update on prancheta.membro
+for each row execute function prancheta.so_muda('posicao');
 
 -- ---------------------------------------------------------------------------
 -- Perfil nasce com o login

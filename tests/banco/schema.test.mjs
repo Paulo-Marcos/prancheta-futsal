@@ -53,6 +53,7 @@ testar("função interna não se chama pela API", async (c) => {
       "resumir_token",
       "revogar_convites",
       "segurar_tatica_usada",
+      "so_muda",
     ],
   );
 });
