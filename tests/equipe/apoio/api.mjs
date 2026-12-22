@@ -6,6 +6,7 @@ import { aplicarTudo } from "../../banco/apoio/banco.mjs";
 
 const SCHEMA = "prancheta";
 const NOME = /^[a-z_]+$/;
+const LEITURAS = ["GET", "HEAD"];
 const COMPARACOES = { eq: "=", gt: ">" };
 
 /** O que a API responde a cada família de erro do Postgres. */
@@ -36,12 +37,17 @@ export async function criarApi() {
     const pessoa = chave ? sessoes.get(chave) : null;
     if (chave && !pessoa)
       return { status: 401, corpo: { code: "PGRST303", message: "JWT expired" } };
-    assert.equal(cabecalhos.get(metodo === "GET" ? "accept-profile" : "content-profile"), SCHEMA);
+    assert.equal(
+      cabecalhos.get(LEITURAS.includes(metodo) ? "accept-profile" : "content-profile"),
+      SCHEMA,
+    );
     const [, , , ...resto] = url.pathname.split("/");
     try {
       return resto[0] === "rpc"
         ? await executar(pessoa, (tx) => chamar(tx, resto[1], corpo ?? {}))
-        : await executar(pessoa, (tx) => tocarTabela(tx, resto[0], metodo, url, corpo));
+        : await executar(pessoa, (tx) =>
+            tocarTabela(tx, resto[0], metodo, url, corpo, cabecalhos.get("prefer")),
+          );
     } catch (erro) {
       if (!erro.code) throw erro;
       const { code, message } = erro;
@@ -50,7 +56,11 @@ export async function criarApi() {
   }
 
   return {
-    atender,
+    /** A resposta a HEAD não tem corpo, nem quando é erro. */
+    async atender(pedido) {
+      const { corpo, ...resposta } = await atender(pedido);
+      return pedido.metodo === "HEAD" ? resposta : { ...resposta, corpo };
+    },
     /** Fora das permissões: monta o cenário e confere o que ficou gravado. */
     admin: async (sql, parametros) => (await pg.query(sql, parametros)).rows,
     /** Entra pela primeira vez, como o Google faria, e devolve a pessoa com a chave dela. */
@@ -63,6 +73,22 @@ export async function criarApi() {
       const chave = `chave-${rows[0].id}`;
       sessoes.set(chave, rows[0].id);
       return { id: rows[0].id, nome, email, chave };
+    },
+    /** Táticas e treinos direto no banco: levá-los do aparelho ainda não é desta camada. */
+    async guardarTrabalho(equipe, taticas, treinos) {
+      await pg.query(
+        `insert into prancheta.tatica (equipe_id, id, nome, tipo, capa)
+         select $1, 'tatica-' || n, 'Tática ' || n, 'ofensiva', '{"passo":0,"canto":[0,0]}'
+         from generate_series(1, $2::int) n`,
+        [equipe, taticas],
+      );
+      await pg.query(
+        `insert into prancheta.treino
+           (equipe_id, id, foco, dia, comeca, termina, local, cancelado)
+         select $1, 'treino-' || n, 'Saída', '2026-12-21', '19:00', '20:00', 'Ginásio', false
+         from generate_series(1, $2::int) n`,
+        [equipe, treinos],
+      );
     },
     encerrarSessao: (chave) => sessoes.delete(chave),
     fechar: () => pg.close(),
@@ -87,11 +113,13 @@ async function chamar(tx, funcao, argumentos) {
   return { status: 200, corpo: achadas[0].varias ? rows : Object.values(rows[0])[0] };
 }
 
-async function tocarTabela(tx, tabela, metodo, url, corpo) {
+async function tocarTabela(tx, tabela, metodo, url, corpo, preferencia) {
   const parametros = [];
   const por = (valor) => `$${parametros.push(valor)}`;
   const colunas = url.searchParams.get("select") ?? "*";
-  [tabela, ...colunas.split(",")].forEach((nome) => assert.match(nome, NOME));
+  [tabela, ...colunas.split(",").filter((coluna) => coluna !== "*")].forEach((nome) =>
+    assert.match(nome, NOME),
+  );
 
   const mudancas = Object.entries(corpo ?? {}).map(([coluna, valor]) => {
     assert.match(coluna, NOME);
@@ -111,9 +139,14 @@ async function tocarTabela(tx, tabela, metodo, url, corpo) {
     });
   const onde = filtros.length > 0 ? ` where ${filtros.join(" and ")}` : "";
   // A API não apaga nem muda uma tabela inteira de uma vez.
-  assert.ok(metodo === "GET" || onde, `${metodo} sem filtro`);
+  assert.ok(LEITURAS.includes(metodo) || onde, `${metodo} sem filtro`);
 
   const alvo = `${SCHEMA}.${tabela}`;
+  if (metodo === "HEAD") {
+    const { rows } = await tx.query(`select count(*)::int as n from ${alvo}${onde}`, parametros);
+    const total = preferencia?.includes("count=exact") ? rows[0].n : "*";
+    return { status: 200, cabecalhos: { "content-range": `*/${total}` } };
+  }
   const comando = {
     GET: `select ${colunas} from ${alvo}${onde}`,
     PATCH: `update ${alvo} set ${mudancas.join(", ")}${onde} returning ${colunas}`,
@@ -127,12 +160,19 @@ export function criarFetch(api, chave) {
   return async (alvo, { method = "GET", headers, body } = {}) => {
     const cabecalhos = new Headers(headers);
     if (chave) cabecalhos.set("authorization", `Bearer ${chave}`);
-    const { status, corpo } = await api.atender({
+    const {
+      status,
+      corpo,
+      cabecalhos: saida,
+    } = await api.atender({
       metodo: method,
       url: new URL(alvo),
       cabecalhos,
       corpo: body ? JSON.parse(body) : undefined,
     });
-    return new Response(corpo === undefined ? null : JSON.stringify(corpo), { status });
+    return new Response(corpo === undefined ? null : JSON.stringify(corpo), {
+      status,
+      headers: saida,
+    });
   };
 }

@@ -8,10 +8,11 @@ import {
 } from "@/dominio/equipe/convite";
 import { type Equipe } from "@/dominio/equipe/equipe";
 import { POSICOES_NA_EQUIPE, type PosicaoNaEquipe } from "@/dominio/equipe/posicao";
+import type { OQueTem } from "@/dominio/equipe/exclusao";
 import type { Resposta } from "@/dominio/equipe/falhas";
 import { PAPEIS } from "@/dominio/equipe/papeis";
 import { limparLinha } from "@/dominio/tatica/textos";
-import { lerLista, lerTexto, lerUmDe, mudar, pedir } from "./respostas";
+import { contar, lerLista, lerTexto, lerUmDe, mudar, pedir } from "./respostas";
 
 const PAPEIS_DO_CONVITE = ["editor", "atleta"] as const satisfies readonly PapelDoConvite[];
 
@@ -25,6 +26,12 @@ export function criarEquipes(banco: Banco) {
     equipe_id: equipeId,
     pessoa_id: pessoaId,
   });
+  const contarDaEquipe = (tabela: string, equipeId: string) =>
+    contar(
+      banco.from(tabela).select("*", { count: "exact", head: true }).eq("equipe_id", equipeId),
+    );
+  const excluir = (equipeId: string) =>
+    mudar(banco.from("equipe").delete().eq("id", equipeId).select("id"));
   const agora = () => new Date().toISOString();
 
   return {
@@ -46,6 +53,31 @@ export function criarEquipes(banco: Banco) {
 
     renomear: (equipeId: string, nome: string) =>
       mudar(banco.from("equipe").update({ nome }).eq("id", equipeId).select("id")),
+
+    /** Só os números. Falta um, não se diz nenhum. */
+    async contarOQueTem(equipeId: string): Promise<Resposta<OQueTem>> {
+      const [taticas, treinos, pessoas] = await Promise.all([
+        contarDaEquipe("tatica", equipeId),
+        contarDaEquipe("treino", equipeId),
+        contarDaEquipe("membro", equipeId),
+      ]);
+      if ("falha" in taticas) return taticas;
+      if ("falha" in treinos) return treinos;
+      if ("falha" in pessoas) return pessoas;
+      return {
+        valor: { taticas: taticas.valor, treinos: treinos.valor, pessoas: pessoas.valor },
+      };
+    },
+
+    /** Para todo mundo que está nela, com as táticas e os treinos. */
+    excluir,
+
+    /** Quem confirmou achando que estava só não apaga a equipe de quem entrou nesse meio-tempo. */
+    async excluirSozinho(equipeId: string): Promise<Resposta<null>> {
+      const pessoas = await contarDaEquipe("membro", equipeId);
+      if ("falha" in pessoas) return pessoas;
+      return pessoas.valor > 1 ? { falha: "nada_mudou" } : excluir(equipeId);
+    },
 
     definirPosicao: (equipeId: string, pessoaId: string, posicao: PosicaoNaEquipe) =>
       mudar(

@@ -20,6 +20,18 @@ export async function mudar(pedido: Pedido): Promise<Resposta<null>> {
   return resposta.valor.length > 0 ? { valor: null } : { falha: "nada_mudou" };
 }
 
+type Contagem = PromiseLike<{ count: number | null; error: Erro | null; status: number }>;
+
+/** Quantas linhas há, sem trazer nenhuma. Sem o número na resposta é defeito, e não zero. */
+export const contar = (pedido: Contagem): Promise<Resposta<number>> =>
+  pedir(
+    pedido.then(({ count, error, status }) => ({ data: count, error, status })),
+    (total) => {
+      if (typeof total !== "number") throw new Error("O banco não disse quantas são.");
+      return total;
+    },
+  );
+
 /** A chave de quem chamou não está mais no banco: a conta foi excluída em outro aparelho. */
 const PESSOA_NAO_EXISTE = "23503";
 const PERMISSAO_NEGADA = "42501";

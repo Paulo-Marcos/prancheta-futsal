@@ -176,6 +176,60 @@ testarPorPapel(
   ({ app }) => app.convidar(cena.equipe, "editor", 7),
 );
 
+test("conta o que tem na equipe sem trazer nada, e de fora não se conta", async () => {
+  await api.guardarTrabalho(cena.equipe, 12, 8);
+  const pedidos = [];
+  const espiao = async (alvo, opcoes) => {
+    const resposta = await criarFetch(api, cena.dono.chave)(alvo, opcoes);
+    pedidos.push(`${opcoes.method} ${(await resposta.clone().text()).length}`);
+    return resposta;
+  };
+  assert.deepEqual(await abrirApp(null, espiao).contarOQueTem(cena.equipe), {
+    valor: { taticas: 12, treinos: 8, pessoas: 4 },
+  });
+  assert.deepEqual(pedidos, ["HEAD 0", "HEAD 0", "HEAD 0"]);
+  assert.deepEqual(await cena.estranho.app.contarOQueTem(cena.equipe), {
+    valor: { taticas: 0, treinos: 0, pessoas: 0 },
+  });
+  assert.deepEqual(await cena.anonimo.app.contarOQueTem(cena.equipe), { falha: "entre_de_novo" });
+});
+
+test("sem o número na resposta não há contagem: zero seria inventado", async () => {
+  const semNumero = abrirApp(null, async () => new Response(null, { status: 200 }));
+  assert.deepEqual(await semNumero.contarOQueTem(cena.equipe), { falha: "defeito" });
+  assert.deepEqual(await semNumero.excluirSozinho(cena.equipe), { falha: "defeito" });
+});
+
+for (const papel of PAPEIS) {
+  test(`excluir a equipe: ${papel}`, async () => {
+    await api.guardarTrabalho(cena.equipe, 2, 1);
+    const resposta = await cena[papel].app.excluir(cena.equipe);
+    const sobrou = await api.admin(
+      `select (select count(*) from prancheta.equipe where id = $1)::int as equipe,
+              (select count(*) from prancheta.tatica where equipe_id = $1)::int as taticas,
+              (select count(*) from prancheta.treino where equipe_id = $1)::int as treinos`,
+      [cena.equipe],
+    );
+    if (papel === "dono") {
+      assert.deepEqual(resposta, { valor: null });
+      assert.deepEqual(sobrou, [{ equipe: 0, taticas: 0, treinos: 0 }]);
+      assert.equal(await lerAzul(cena.editor), undefined);
+    } else {
+      const falha = papel === "anonimo" ? "entre_de_novo" : "nada_mudou";
+      assert.deepEqual(resposta, { falha });
+      assert.deepEqual(sobrou, [{ equipe: 1, taticas: 2, treinos: 1 }]);
+    }
+  });
+}
+
+test("quem achava que estava só não exclui a equipe em que já tem mais gente", async () => {
+  assert.deepEqual(await cena.dono.app.excluirSozinho(cena.equipe), { falha: "nada_mudou" });
+  assert.ok(await lerAzul(cena.dono));
+  const [{ id: verde }] = valorDe(await cena.estranho.app.ler(cena.estranho.id));
+  valorDe(await cena.estranho.app.excluirSozinho(verde));
+  assert.deepEqual(await cena.estranho.app.ler(cena.estranho.id), { valor: [] });
+});
+
 test("passar a posse troca os dois papéis", async () => {
   valorDe(await cena.dono.app.passarPosse(cena.equipe, cena.colega.id));
   assert.equal((await lerAzul(cena.dono)).meuPapel, "editor");
