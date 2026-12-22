@@ -8,7 +8,7 @@ export type Cobranca = "escanteio" | "lateral";
 
 const DISTANCIA_DO_ADVERSARIO = 5;
 const RAIO_DO_ARCO = 0.25;
-/** Um centímetro: arredondamento da conta e grossura da linha não são infração. */
+/** Um centímetro: arredondamento da conta e grossura da linha não são infração nem movimento. */
 const FOLGA = 0.01;
 
 type Instante = ReturnType<typeof quadroDurante>;
@@ -33,7 +33,7 @@ const REGRAS: Record<Cobranca, Regra> = {
   lateral: {
     marco: (bola) => bola,
     raio: 0,
-    noLugar: ([x]) => Math.min(Math.abs(x), Math.abs(x - QUADRA.largura)) <= FOLGA,
+    noLugar: (bola) => dentroDaQuadra(bola) && Math.min(bola[0], QUADRA.largura - bola[0]) <= FOLGA,
     ondeFica: "sobre a linha",
     referencia: "da bola do lateral",
   },
@@ -53,15 +53,15 @@ export function problemasDaCobranca(desenho: Desenho, cobranca: Cobranca): strin
   const minimo = DISTANCIA_DO_ADVERSARIO + raio - FOLGA;
   const outras = (Object.keys(pecas) as Peca[]).filter((peca) => peca !== cobrador);
 
-  const bolaForaDoLugar = espera.some(({ bola }) => !noLugar(bola));
+  const { bola } = espera[0]!;
+  const bolaAndou = espera.some((agora) => distancia(agora.bola, bola) > FOLGA);
   const fora = outras.filter((peca) => espera.some((agora) => !dentroDaQuadra(agora.pecas[peca]!)));
   const perto = outras
     .filter(ehAdversario)
-    .filter((peca) =>
-      espera.some((agora) => distancia(agora.pecas[peca]!, marco(agora.bola)) < minimo),
-    );
+    .filter((peca) => espera.some((agora) => distancia(agora.pecas[peca]!, marco(bola)) < minimo));
   return [
-    ...(bolaForaDoLugar ? [`A bola do ${cobranca} fica ${ondeFica} até sair.`] : []),
+    ...(noLugar(bola) ? [] : [`A bola do ${cobranca} fica ${ondeFica} até sair.`]),
+    ...(bolaAndou ? [`A bola do ${cobranca} fica parada até sair.`] : []),
     ...fora.map((peca) => `${peca} espera a cobrança fora da quadra.`),
     ...perto.map((peca) => `${peca} fica a menos de ${DISTANCIA_DO_ADVERSARIO} m ${referencia}.`),
     ...bloqueiosEmMovimento(desenho).map((peca) => `${peca} se move depois de armar o bloqueio.`),
@@ -78,21 +78,32 @@ function instantesAntesDaCobranca(desenho: Desenho): Instante[] {
   const inicio = quadroApos(desenho, 0);
   const espera: Instante[] = [{ ...inicio, bola: pontoDaBola(inicio) }];
   for (let numero = 1; numero <= passosAntesDaCobranca(desenho); numero++) {
-    for (let i = 1; i <= AMOSTRAS_POR_PASSO; i++) {
-      espera.push(quadroDurante(desenho, numero, i / AMOSTRAS_POR_PASSO));
-    }
+    espera.push(...instantesDoPasso(desenho, numero));
   }
   return espera;
+}
+
+function instantesDoPasso(desenho: Desenho, numero: number): Instante[] {
+  return Array.from({ length: AMOSTRAS_POR_PASSO + 1 }, (_, i) =>
+    quadroDurante(desenho, numero, i / AMOSTRAS_POR_PASSO),
+  );
 }
 
 /** Quem bloqueia corre até o lugar e para. Andar contra o marcador depois disso é falta. */
 function bloqueiosEmMovimento(desenho: Desenho): Peca[] {
   const espera = desenho.passos.slice(0, passosAntesDaCobranca(desenho));
   const emMovimento = espera.flatMap(({ bloqueio }, i) => {
-    const seMoveu = bloqueio && espera.slice(i + 1).some((passo) => passo.movimentos[bloqueio]);
+    const seMoveu =
+      bloqueio && espera.some((_, j) => j > i && moveNoPasso(desenho, j + 1, bloqueio));
     return seMoveu ? [bloqueio] : [];
   });
   return [...new Set(emMovimento)];
+}
+
+/** Movimento gravado que não sai do lugar não conta. */
+function moveNoPasso(desenho: Desenho, numero: number, peca: Peca): boolean {
+  const lugares = instantesDoPasso(desenho, numero).map(({ pecas }) => pecas[peca]!);
+  return lugares.some((lugar) => distancia(lugar, lugares[0]!) > FOLGA);
 }
 
 function cantoMaisPerto([x]: Ponto): Ponto {
@@ -100,5 +111,7 @@ function cantoMaisPerto([x]: Ponto): Ponto {
 }
 
 function dentroDaQuadra([x, y]: Ponto): boolean {
-  return x >= -FOLGA && x <= QUADRA.largura + FOLGA && y >= -FOLGA;
+  return (
+    x >= -FOLGA && x <= QUADRA.largura + FOLGA && y >= -FOLGA && y <= QUADRA.comprimento + FOLGA
+  );
 }
