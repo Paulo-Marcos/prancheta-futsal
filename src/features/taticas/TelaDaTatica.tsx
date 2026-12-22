@@ -5,7 +5,7 @@ import { Aviso } from "@/compartilhado/controles/Aviso";
 import { Coluna } from "@/compartilhado/controles/Coluna";
 import { Icone } from "@/compartilhado/controles/Icone";
 import { Texto } from "@/compartilhado/controles/Texto";
-import { Topo } from "@/compartilhado/controles/Topo";
+import { Topo, type Volta } from "@/compartilhado/controles/Topo";
 import { useOpcoesPorTeclado } from "@/compartilhado/controles/useOpcoesPorTeclado";
 import type { Area } from "@/compartilhado/quadra/enquadramento";
 import { alturas, cores, raios } from "@/compartilhado/tema/tema";
@@ -21,14 +21,18 @@ type Props = {
   tatica: Tatica;
   /** A pessoa criou esta tática e pode mudá-la. */
   editavel?: boolean;
+  /** A que abre primeiro. Sem ela, ou se ela não existe mais, a principal. */
+  varianteInicial?: string;
+  /** Para onde a seta leva, quando não é a lista. */
+  volta?: Volta;
 };
 
 /** A variante e a posição valem para os dois modos: treina-se o que se acabou de ver. */
-export function TelaDaTatica({ tatica, editavel = false }: Props) {
+export function TelaDaTatica({ tatica, editavel = false, varianteInicial, volta }: Props) {
   const margens = useSafeAreaInsets();
   const [modo, setModo] = useState<Modo>("aprender");
   const [revisao, setRevisao] = useState({ passo: 0, comFoco: false });
-  const [varianteId, setVarianteId] = useState(tatica.variantes[0].id);
+  const [varianteId, setVarianteId] = useState(varianteInicial);
   const [posicao, escolherPosicao] = usePosicaoEscolhida();
   const [comOpcoes, setComOpcoes] = useState(false);
   const [area, setArea] = useState<Area | null>(null);
@@ -49,6 +53,7 @@ export function TelaDaTatica({ tatica, editavel = false }: Props) {
       <Coluna style={{ backgroundColor: cores.cartao, paddingBottom: margens.bottom }}>
         <Topo
           titulo={tatica.nome}
+          volta={volta}
           apoio={treinando || semPassos ? variante.nome : undefined}
           acao={
             editavel && (
