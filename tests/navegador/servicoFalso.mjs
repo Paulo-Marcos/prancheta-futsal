@@ -22,12 +22,14 @@ export async function subirServicoFalso(porta, site) {
     let texto = "";
     for await (const pedaco of pedido) texto += pedaco;
     if (atraso) await new Promise((pronto) => setTimeout(pronto, atraso));
-    const responder = (status, corpo) => {
+    const responder = (status, corpo, cabecalhos) => {
       resposta.writeHead(status, {
         "content-type": "application/json",
         "access-control-allow-origin": "*",
         "access-control-allow-headers": "*, authorization",
         "access-control-allow-methods": "*",
+        "access-control-expose-headers": "Content-Range",
+        ...cabecalhos,
       });
       resposta.end(corpo === undefined ? undefined : JSON.stringify(corpo));
     };
@@ -39,13 +41,13 @@ export async function subirServicoFalso(porta, site) {
     if (url.pathname === "/auth/v1/logout") return responder(204);
     const cabecalhos = new Headers(pedido.headers);
     assert.ok(cabecalhos.get("apikey"), "pedido sem a chave pública");
-    const { status, corpo: saida } = await api.atender({
+    const saida = await api.atender({
       metodo: pedido.method,
       url,
       cabecalhos,
       corpo,
     });
-    return responder(status, saida);
+    return responder(saida.status, saida.corpo, saida.cabecalhos);
   });
 
   function abrirGoogle(url, resposta) {

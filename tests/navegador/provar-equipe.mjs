@@ -199,7 +199,7 @@ const provas = {
     await contexto.route("**/rest/v1/**", (rota) => rota.abort());
     await pagina.reload();
     await ver("Sem internet");
-    await conferirTela(aparelho, "estado-sem-internet");
+    await conferirTela(aparelho, "EqFalha");
     await contexto.unroute("**/rest/v1/**");
     await tocar("Tentar de novo");
     await ver("Oi, Vivi");
@@ -214,7 +214,7 @@ const provas = {
     servico.api.encerrarSessao(caiu.chave);
     await aparelho.pagina.reload();
     await aparelho.ver("Entre de novo");
-    await conferirTela(aparelho, "estado-entre-de-novo");
+    await conferirTela(aparelho, "EqEntreDeNovo");
     assert.deepEqual(await lerAparelho(aparelho), {});
   },
 
@@ -291,7 +291,7 @@ for (const tamanho of TAMANHOS) {
 
     await tecnico.pagina.reload();
     await tecnico.ver(nomeDele);
-    await conferirTela(tecnico, "EqMembros");
+    await conferirTela(tecnico, "EqSemPosicao");
     await tecnico.tocar(new RegExp(nomeDele));
     await conferirTela(tecnico, "EqPessoa");
     await tecnico.pagina.getByRole("radio", { name: "Pivô" }).click();
@@ -302,19 +302,19 @@ for (const tamanho of TAMANHOS) {
     await tecnico.ver("os que chamam editor foram cancelados");
     await conferirTela(tecnico, "estado-papel-rebaixado");
     await tecnico.tocar("Passar a posse");
-    await conferirTela(tecnico, "estado-passar-a-posse");
+    await conferirTela(tecnico, "EqPosse");
     await tecnico.tocar("Voltar");
     await tecnico.tocar("Remover");
-    await conferirTela(tecnico, "estado-remover");
+    await conferirTela(tecnico, "EqRemover");
     await tecnico.tocar("Fechar");
     await tecnico.tocar("Convidar");
     await conferirTela(tecnico, "estado-convidar-com-link-aberto");
     await tecnico.tocar("Fechar");
 
     await tecnico.tocar(/Trocar$/);
-    await conferirTela(tecnico, "EqTrocar");
+    await conferirTela(tecnico, "EqSuasEquipes");
     await tecnico.tocar("Mudar o nome");
-    await conferirTela(tecnico, "estado-mudar-o-nome");
+    await conferirTela(tecnico, "EqNome");
     await tecnico.pagina.getByLabel("Nome da equipe").fill("Leões");
     await tecnico.tocar("Salvar");
     await tecnico.botao("Equipe Leões. Trocar").waitFor();
@@ -328,12 +328,16 @@ for (const tamanho of TAMANHOS) {
     await tecnico.tocar("Sua conta");
     await conferirTela(tecnico, "EqConta");
     await tecnico.tocar("Sair de Sub-20");
-    await conferirTela(tecnico, "estado-sair-sozinho");
+    await conferirTela(tecnico, "EqSairSozinho");
     await tecnico.tocar("Fechar");
     await tecnico.tocar("Sua conta");
     await tecnico.tocar("Excluir minha conta");
-    await conferirTela(tecnico, "estado-excluir-com-gente-na-equipe");
-    await tecnico.tocar("Fechar");
+    await tecnico.ver("Passe a posse de Leões e depois exclua a conta");
+    await conferirTela(tecnico, "estado-excluir-conta-com-gente-na-equipe");
+    await tecnico.tocar("Escolher pessoa");
+    await tecnico.botao("Equipe Leões. Trocar").waitFor();
+    await tecnico.ver("Toque em quem vai ficar no seu lugar");
+    await conferirTela(tecnico, "estado-dica-de-quem-fica");
 
     await atleta.tocar("Sua conta");
     await atleta.tocar("Sair da conta");
@@ -358,6 +362,82 @@ for (const tamanho of TAMANHOS) {
     }
     await pagina.goBack().catch(() => null);
     assert.doesNotMatch(pagina.url(), CODIGO, "nem voltando no histórico");
+  };
+
+  provas[`excluir a equipe e sair dela, em ${marca}`] = async () => {
+    servidor.publicar(comEquipe);
+    const [cria, chega] = [`Bia ${tamanho.width}`, `Gil ${tamanho.width}`];
+    await servico.cadastrar(cria);
+    await servico.cadastrar(chega);
+    const nome = "Associação Atlética do Bairro São João";
+    const tecnico = await novoAparelho(tamanho);
+    await tecnico.pagina.goto(`${site}/equipe`);
+    await tecnico.pagina.evaluate((dados) => Object.assign(localStorage, dados), DA_PESSOA);
+    await entrarComo(tecnico, cria);
+    const link = await criarEConvidar(tecnico, nome);
+    const pessoa = await novoAparelho(tamanho);
+    await pessoa.pagina.goto(link);
+    await entrarComo(pessoa, chega);
+    await pessoa.tocar("Entrar na equipe");
+    await pessoa.ver("2 de 50");
+    const [{ id }] = await servico.api.admin(
+      `select equipe_id as id from prancheta.membro
+       where pessoa_id = (select id from prancheta.perfil where nome = $1)`,
+      [chega],
+    );
+    await servico.api.guardarTrabalho(id, 12, 8);
+    const sobraram = async () =>
+      (await servico.api.admin("select 1 from prancheta.equipe where id = $1", [id])).length;
+
+    await tecnico.pagina.reload();
+    await tecnico.tocar("Sua conta");
+    await tecnico.tocar(`Sair de ${nome}`);
+    await conferirTela(tecnico, "EqSairDono");
+    await tecnico.tocar("Escolher pessoa");
+    await tecnico.tocar(new RegExp(chega));
+    await tecnico.tocar("Fechar");
+    await tecnico.tocar(/Trocar$/);
+    await conferirTela(tecnico, "EqSuasEquipes-nome-longo");
+    servico.demorar(1500);
+    await tecnico.tocar(`Excluir ${nome}`);
+    await tecnico.ver("Vendo o que tem na equipe…");
+    await conferirTela(tecnico, "estado-contando");
+    servico.demorar(0);
+    await tecnico.ver("As 12 táticas e os 8 treinos da equipe são apagados para as 2 pessoas.");
+    await conferirTela(tecnico, "EqExcluirEquipe-nome-longo");
+    await tecnico.tocar("Excluir equipe");
+    await tecnico.ver(`Escreva ${nome}.`);
+    await conferirTela(tecnico, "estado-excluir-sem-o-nome");
+    assert.equal(await sobraram(), 1, "sem o nome não exclui");
+    await tecnico.pagina
+      .getByLabel(/^Para confirmar/)
+      .fill("associacao atletica do bairro sao joao ");
+    await tecnico.tocar("Excluir equipe");
+    await tecnico.ver("Oi, Bia");
+    assert.equal(await sobraram(), 0);
+    await pessoa.pagina.reload();
+    await pessoa.ver("Oi, Gil");
+
+    await tecnico.pagina.getByLabel("Nome da equipe").fill("Leões do Bairro");
+    await tecnico.tocar("Criar equipe");
+    await tecnico.ver("1 de 50");
+    const contagens = /rest\/v1\/(tatica|treino|membro)\?select=\*/;
+    await tecnico.contexto.route(contagens, (rota) => rota.abort());
+    await tecnico.tocar(/Trocar$/);
+    await tecnico.tocar("Excluir Leões do Bairro");
+    await tecnico.ver("As táticas e os treinos da equipe são apagados. Não dá para desfazer.");
+    await conferirTela(tecnico, "estado-excluir-sem-contagem");
+    await tecnico.contexto.unroute(contagens);
+    await tecnico.tocar("Voltar");
+    await tecnico.tocar("Sua conta");
+    await tecnico.tocar("Sair de Leões do Bairro");
+    await tecnico.tocar("Excluir equipe");
+    await tecnico.ver("Oi, Bia");
+    await tecnico.tocar("Sua conta");
+    await tecnico.tocar("Sair da conta");
+    await tecnico.ver("Todo mundo vendo a mesma tática");
+    assert.deepEqual(await lerAparelho(tecnico), DA_PESSOA, "o que é da pessoa fica");
+    assert.deepEqual([...tecnico.erros, ...pessoa.erros].filter(naoEhRecusa), []);
   };
 
   provas[`convite cancelado, link cortado e equipe cheia, em ${marca}`] = async () => {
