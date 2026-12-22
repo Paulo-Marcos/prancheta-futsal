@@ -284,6 +284,9 @@ for select to authenticated
 using (prancheta.meu_papel(id) is not null);
 
 create policy "dono renomeia a equipe" on prancheta.equipe
+  -- Sai das equipes antes de o perfil sumir: é assim que os links que ela criou caem, porque
+  -- depois já não há como saber que eram dela.
+  delete from prancheta.membro where pessoa_id = prancheta.pessoa_atual();
 for update to authenticated
 using (prancheta.meu_papel(id) = 'dono');
 

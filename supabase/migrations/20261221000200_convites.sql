@@ -9,7 +9,7 @@ create table prancheta.convite (
   papel prancheta.papel not null check (papel <> 'dono'),
   expira_em timestamptz not null,
   revogado_em timestamptz,
-  -- O nome dela aparece para quem abre o link. Some com a conta, e o convite continua.
+  -- O primeiro nome dela aparece para quem abre o link.
   criado_por uuid default prancheta.pessoa_atual()
     references prancheta.perfil (id) on delete set null
 );
@@ -33,7 +33,7 @@ $$;
 -- Devolve o token uma única vez; depois disso ninguém o recupera, só cria outro.
 create function prancheta.criar_convite(
   p_equipe uuid, p_papel prancheta.papel, p_expira_em timestamptz
-) returns text
+) returns table (id uuid, token text)
 language plpgsql security definer set search_path = ''
 as $$
 declare
@@ -59,8 +59,10 @@ begin
   end if;
 
   insert into prancheta.convite (equipe_id, token_hash, papel, expira_em)
-  values (p_equipe, prancheta.resumir_token(v_token), p_papel, p_expira_em);
-  return v_token;
+  values (p_equipe, prancheta.resumir_token(v_token), p_papel, p_expira_em)
+  returning convite.id into id;
+  token := v_token;
+  return next;
 end
 $$;
 
@@ -79,9 +81,11 @@ begin
 end
 $$;
 
--- Para a tela de antes do login: quem chamou e para qual equipe, e nada mais. É a única
--- função aberta a quem não entrou. "convidou" é nulo se a pessoa excluiu a conta.
-create function prancheta.ver_convite(p_token text) returns table (convidou text, equipe text)
+-- Para a tela de antes do login: o primeiro nome de quem chamou, a equipe e o papel com que se
+-- entra, e nada mais. É a única função aberta a quem não entrou. "convidou" é nulo quando não
+-- há nome para mostrar.
+create function prancheta.ver_convite(p_token text)
+returns table (convidou text, equipe text, papel prancheta.papel)
 language plpgsql stable security definer set search_path = ''
 as $$
 declare
@@ -92,7 +96,7 @@ begin
   perform prancheta.exigir_convite_aberto(v_convite);
 
   return query
-  select p.nome, e.nome
+  select (regexp_match(nullif(p.nome, 'Sem nome'), '\S+'))[1], e.nome, v_convite.papel
   from prancheta.equipe e left join prancheta.perfil p on p.id = v_convite.criado_por
   where e.id = v_convite.equipe_id;
 end
@@ -138,21 +142,28 @@ $$;
 
 -- Perder papel vale também contra os links: sem isto, quem foi rebaixado sairia e
 -- voltaria como editor pelo link antigo, e quem foi removido entraria de novo.
---   * Rebaixado, inclusive ao transferir a posse: caem os links de editor da equipe.
+--   * Rebaixado, inclusive ao transferir a posse: caem os links de editor da equipe, e se
+--     virou atleta, que não convida, também os que ele criou.
 --   * Removido por outra pessoa: caem todos.
---   * Saiu por conta própria: nada muda.
+--   * Saiu por conta própria: caem os que ele criou.
 create function prancheta.revogar_convites() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
+declare
+  v_saiu constant boolean := tg_op = 'DELETE';
+  v_por_conta_propria constant boolean :=
+    v_saiu and old.pessoa_id is not distinct from prancheta.pessoa_atual();
+  v_nao_convida_mais constant boolean :=
+    v_saiu or not (new.papel in ('dono', 'editor'));
 begin
-  if tg_op = 'DELETE' and old.pessoa_id is not distinct from prancheta.pessoa_atual() then
-    return null;
-  end if;
-
   update prancheta.convite set revogado_em = now()
   where equipe_id = old.equipe_id
     and revogado_em is null
-    and (tg_op = 'DELETE' or papel = 'editor');
+    and (
+      (v_saiu and not v_por_conta_propria)
+      or (not v_saiu and papel = 'editor')
+      or (v_nao_convida_mais and criado_por = old.pessoa_id)
+    );
   return null;
 end
 $$;
@@ -163,6 +174,9 @@ for each row execute function prancheta.revogar_convites();
 -- O tipo papel está em ordem de poder, do maior para o menor: "maior" é rebaixamento.
 create trigger rebaixar_revoga_convites after update on prancheta.membro
 for each row when (new.papel > old.papel) execute function prancheta.revogar_convites();
+
+create trigger so_muda_revogado_em before update on prancheta.convite
+for each row execute function prancheta.so_muda('revogado_em');
 
 alter table prancheta.convite enable row level security;
 
@@ -175,9 +189,6 @@ create policy "quem convida revoga" on prancheta.convite
 for update to authenticated
 using (prancheta.pode_convidar(equipe_id, papel))
 with check (prancheta.pode_convidar(equipe_id, papel) and revogado_em is not null);
-create trigger so_muda_revogado_em before update on prancheta.convite
-for each row execute function prancheta.so_muda('revogado_em');
-
 
 -- Sem token_hash: nem o dono lê o resumo.
 grant

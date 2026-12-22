@@ -53,7 +53,7 @@ async function montarEquipe(total = 3) {
 }
 
 const CONVIDAR = ({ id }, papel = "atleta") =>
-  `select prancheta.criar_convite('${id}', '${papel}', now() + interval '1 day')`;
+  `select token from prancheta.criar_convite('${id}', '${papel}', now() + interval '1 day')`;
 const ACEITAR = (token) => `select prancheta.aceitar_convite('${token}')`;
 const TRANSFERIR = ({ id }, para) => `select prancheta.transferir_posse('${id}', '${para}')`;
 const REMOVER = ({ id }, pessoa) =>
