@@ -183,8 +183,15 @@ as $$
 begin
   set constraints prancheta.um_dono_por_equipe deferred;
 
-  -- A própria linha de dono é a permissão e a trava: duas transferências ao mesmo
-  -- tempo disputam essa linha, e a segunda já não encontra um dono.
+  -- As duas linhas de uma vez, e sempre na mesma ordem: quem as disputa espera aqui, antes
+  -- de qualquer mudança, em vez de cada um segurar uma e esperar a outra.
+  perform from prancheta.membro
+  where equipe_id = p_equipe and pessoa_id in (prancheta.pessoa_atual(), p_novo_dono)
+  order by pessoa_id
+  for update;
+
+  -- A própria linha de dono é a permissão: de duas transferências ao mesmo tempo, a
+  -- segunda já não encontra um dono.
   update prancheta.membro set papel = 'editor'
   where equipe_id = p_equipe and pessoa_id = prancheta.pessoa_atual() and papel = 'dono';
   if not found then
@@ -201,11 +208,38 @@ begin
 end
 $$;
 
--- Apaga o login, e com ele perfil, participações e estudos. O que a pessoa criou é
--- da equipe e fica. Dono de equipe é barrado pelo gatilho um_dono_por_equipe.
-create function prancheta.excluir_conta() returns void
-language sql security definer set search_path = ''
-as $$ delete from auth.users where id = prancheta.pessoa_atual() $$;
+-- Apaga o login, e com ele perfil, participações e estudos. O que a pessoa criou é da
+-- equipe e fica. A equipe em que ela está sozinha vai junto, e o nome volta no retorno;
+-- a que tem mais gente barra tudo, pelo gatilho um_dono_por_equipe.
+create function prancheta.excluir_conta() returns text[]
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_apagadas text[];
+begin
+  -- Quem aceita convite trava a mesma linha: ninguém entra entre a contagem e a exclusão.
+  perform from prancheta.equipe
+  where id in (
+    select equipe_id from prancheta.membro
+    where pessoa_id = prancheta.pessoa_atual() and papel = 'dono'
+  )
+  order by id
+  for update;
+
+  with apagadas as (
+    delete from prancheta.equipe e
+    where e.id in (
+        select equipe_id from prancheta.membro where pessoa_id = prancheta.pessoa_atual()
+      )
+      and (select count(*) from prancheta.membro m where m.equipe_id = e.id) = 1
+    returning e.nome
+  )
+  select coalesce(array_agg(nome order by nome), '{}') into v_apagadas from apagadas;
+
+  delete from auth.users where id = prancheta.pessoa_atual();
+  return v_apagadas;
+end
+$$;
 
 -- ---------------------------------------------------------------------------
 -- Políticas

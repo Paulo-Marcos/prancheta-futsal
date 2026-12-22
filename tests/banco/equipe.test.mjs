@@ -271,3 +271,35 @@ testar("excluir a conta apaga login, perfil e participação só de quem pediu",
   assert.equal(await contar("select count(*)::int n from auth.users where id <> $1"), 7);
   await exigirRecusa(c.anonimo.pedir("select prancheta.excluir_conta()"));
 });
+
+const excluir = async (pessoa) =>
+  (await pessoa.pedir("select prancheta.excluir_conta() as apagadas")).linhas[0].apagadas;
+
+testar("a equipe em que a pessoa está sozinha vai junto, e o retorno diz quais", async (c) => {
+  for (const nome of ["Só minha", "Areia"]) {
+    await c.atleta.pedir("select prancheta.criar_equipe($1)", [nome]);
+  }
+  assert.deepEqual(await excluir(c.atleta), ["Areia", "Só minha"]);
+  const restam = await c.admin("select nome from prancheta.equipe order by nome");
+  assert.deepEqual(
+    restam.map(({ nome }) => nome),
+    ["Azul", "Verde"],
+  );
+  assert.deepEqual(await excluir(c.colega), []);
+});
+
+testar("dono de equipe com gente não exclui a conta, e nenhuma equipe some", async (c) => {
+  await c.dono.pedir("select prancheta.criar_equipe('Só minha')");
+  await exigirErro(excluir(c.dono), "transfira_a_posse");
+  assert.equal((await c.admin("select * from prancheta.equipe")).length, 3);
+
+  await c.dono.pedir("select prancheta.transferir_posse($1, $2)", [c.azul.id, c.editor.id]);
+  assert.deepEqual(await excluir(c.dono), ["Só minha"]);
+  assert.deepEqual(await donosDe(c, c.azul.id), [c.editor.id]);
+});
+
+testar("estar sozinho numa equipe não apaga a de outra pessoa sozinha", async (c) => {
+  await c.estranho.pedir("select prancheta.criar_equipe('Dela')");
+  assert.deepEqual(await excluir(c.atleta), []);
+  assert.equal((await c.admin("select * from prancheta.equipe where nome = 'Dela'")).length, 1);
+});
