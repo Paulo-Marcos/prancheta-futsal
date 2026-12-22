@@ -8,9 +8,9 @@ import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
 import { useMedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { alturas, cores } from "@/compartilhado/tema/tema";
 import type { Tatica } from "@/dominio/tatica/tatica";
-import { Aprender, TEXTO_DO_INICIO } from "./Aprender";
+import { Aprender, cabecalhoDoPasso, TEXTO_DO_INICIO } from "./Aprender";
 import type { PropsDasOpcoes } from "./Opcoes";
-import { CABECALHO, LUGAR_DO_TEXTO, MedidorDeTextos } from "./TextoDoPasso";
+import { alturaDaEtapa, LUGAR_DO_TEXTO, MedidorDeTextos } from "./TextoDoPasso";
 import { Treinar } from "./Treinar";
 import { usePainelDeOpcoes } from "./usePainelDeOpcoes";
 import { usePosicaoEscolhida } from "./usePosicaoEscolhida";
@@ -52,9 +52,13 @@ export function TelaDaTatica(props: Props) {
 
   // O que sobra embaixo da quadra vai para o texto, na medida do mais comprido da variante.
   const [textoMaisAlto, setTextoMaisAlto] = useState(0);
-  const textos = variante.desenho.passos.map(({ texto }) => texto);
+  const [tituloMaisAlto, setTituloMaisAlto] = useState(0);
+  const { desenho } = variante;
+  const cabecalhos = desenho.passos.map((_, i) => cabecalhoDoPasso(desenho, i + 1, posicao));
+  const textos = desenho.passos.map(({ texto }) => texto);
   if (textos.length > 0) textos.push(variante.quandoUsar || TEXTO_DO_INICIO);
-  const folga = Math.max(0, Math.min(quadra.sobra, CABECALHO + textoMaisAlto - LUGAR_DO_TEXTO));
+  const pedido = alturaDaEtapa(tituloMaisAlto, textoMaisAlto) - LUGAR_DO_TEXTO;
+  const folga = Math.max(0, Math.min(quadra.sobra, pedido));
 
   const abrir = (novo: Modo, noPasso = 0, levarFoco = false) =>
     setEntrada({ modo: novo, passo: noPasso, comFoco: levarFoco });
@@ -98,7 +102,12 @@ export function TelaDaTatica(props: Props) {
             />
           )}
         </ScrollView>
-        <MedidorDeTextos textos={textos} aoMedir={setTextoMaisAlto} />
+        <MedidorDeTextos
+          textos={textos}
+          cabecalhos={cabecalhos}
+          aoMedirTexto={setTextoMaisAlto}
+          aoMedirCabecalho={setTituloMaisAlto}
+        />
       </Coluna>
     </View>
   );

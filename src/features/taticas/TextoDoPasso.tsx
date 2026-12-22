@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactElement } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { Icone } from "@/compartilhado/controles/Icone";
@@ -12,8 +12,20 @@ import { ESPACO_DA_ABA } from "./Opcoes";
  * em todo passo, na pergunta e na resposta, para a quadra não pular quando o texto muda.
  */
 export const LUGAR_DO_TEXTO = 95;
-/** O que vai acima do texto no maior caso: o selo da resposta e o respiro. */
-export const CABECALHO = 36;
+/** O selo da resposta e o respiro, acima do texto. O título com a ação pode ser mais alto. */
+const SELO_E_RESPIRO = 36;
+const VAO_DO_TITULO = 2;
+
+/** Quanto pede a etapa mais alta da variante, dadas as alturas do maior título e do maior texto. */
+export function alturaDaEtapa(titulo: number, texto: number): number {
+  return Math.max(SELO_E_RESPIRO, titulo + VAO_DO_TITULO) + texto;
+}
+
+export type Cabecalho = {
+  titulo: string;
+  /** O que a pessoa faz neste passo. */
+  acao?: string | null;
+};
 
 /** Acima disto o texto não cabe em três linhas no celular estreito: a letra diminui. */
 const TEXTO_COMPRIDO = 90;
@@ -27,18 +39,49 @@ function Letras({ children }: { children: string }) {
   );
 }
 
-/** Invisíveis e lado a lado, os textos da variante dão a altura do mais alto. */
-export function MedidorDeTextos(props: { textos: string[]; aoMedir: (altura: number) => void }) {
+type PropsDoMedidor = {
+  textos: string[];
+  cabecalhos: Cabecalho[];
+  aoMedirTexto: (altura: number) => void;
+  aoMedirCabecalho: (altura: number) => void;
+};
+
+/** Invisíveis e lado a lado, os textos e os títulos da variante dão a altura do mais alto de cada. */
+export function MedidorDeTextos(props: PropsDoMedidor) {
+  const { textos, cabecalhos, aoMedirTexto, aoMedirCabecalho } = props;
+  return (
+    <>
+      <LadoALado testID="medidor-de-textos" aoMedir={aoMedirTexto}>
+        {textos.map((texto, i) => (
+          <Letras key={i}>{texto}</Letras>
+        ))}
+      </LadoALado>
+      <LadoALado testID="medidor-de-titulos" aoMedir={aoMedirCabecalho}>
+        {cabecalhos.map((cabecalho, i) => (
+          <TituloDaEtapa key={i} {...cabecalho} />
+        ))}
+      </LadoALado>
+    </>
+  );
+}
+
+type PropsDeLadoALado = {
+  testID: string;
+  aoMedir: (altura: number) => void;
+  children: ReactElement[];
+};
+
+function LadoALado({ testID, aoMedir, children }: PropsDeLadoALado) {
   return (
     <View
       aria-hidden
-      testID="medidor-de-textos"
+      testID={testID}
       style={estilos.medidor}
-      onLayout={({ nativeEvent }) => props.aoMedir(nativeEvent.layout.height)}
+      onLayout={({ nativeEvent }) => aoMedir(nativeEvent.layout.height)}
     >
-      {props.textos.map((texto, i) => (
-        <View key={i} style={estilos.medido}>
-          <Letras>{texto}</Letras>
+      {children.map((este) => (
+        <View key={este.key} style={estilos.medido}>
+          {este}
         </View>
       ))}
     </View>
@@ -97,12 +140,9 @@ function TemMais() {
   );
 }
 
-type Props = {
-  titulo: string;
+type Props = Cabecalho & {
   /** Altura do lugar todo. */
   altura: number;
-  /** O que a pessoa faz neste passo. */
-  acao?: string | null;
   texto: string;
 };
 
@@ -110,20 +150,26 @@ type Props = {
 export function DicaDaEtapa({ altura, titulo, acao, texto }: Props) {
   return (
     <View aria-live="polite" testID="lugar-do-texto" style={[estilos.dica, { height: altura }]}>
-      <View style={estilos.titulo}>
-        <Texto tamanho={14} peso={700} cor={cores.suave}>
-          {titulo}
-        </Texto>
-        {acao && (
-          <View style={estilos.acao}>
-            <View style={estilos.ponto} />
-            <Texto tamanho={14} peso={700} numberOfLines={1} style={estilos.nomeDaAcao}>
-              {acao}
-            </Texto>
-          </View>
-        )}
-      </View>
+      <TituloDaEtapa titulo={titulo} acao={acao} />
       <TextoDoPasso>{texto}</TextoDoPasso>
+    </View>
+  );
+}
+
+function TituloDaEtapa({ titulo, acao }: Cabecalho) {
+  return (
+    <View style={estilos.titulo}>
+      <Texto tamanho={14} peso={700} cor={cores.suave}>
+        {titulo}
+      </Texto>
+      {acao && (
+        <View style={estilos.acao}>
+          <View style={estilos.ponto} />
+          <Texto tamanho={14} peso={700} numberOfLines={1} style={estilos.nomeDaAcao}>
+            {acao}
+          </Texto>
+        </View>
+      )}
     </View>
   );
 }
@@ -153,7 +199,7 @@ const estilos = StyleSheet.create({
     pointerEvents: "none",
   },
   // Não segura o toque: ele é das barras de passo, cujo alvo desce até aqui.
-  dica: { flex: 1, gap: 2, pointerEvents: "box-none" },
+  dica: { flex: 1, gap: VAO_DO_TITULO, pointerEvents: "box-none" },
   // "Você toca no espaço e corre" não cabe ao lado do passo em celular estreito: desce uma linha.
   titulo: {
     flexDirection: "row",

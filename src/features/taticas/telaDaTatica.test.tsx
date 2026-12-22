@@ -253,6 +253,17 @@ describe("textos do técnico", () => {
     conferir();
   });
 
+  it("conta a segunda linha do título, que uma ação comprida pede", async () => {
+    await abrir(comTexto("palavra ".repeat(25).trim()));
+    await medir(600, 150);
+    // "Passo 2 de 2" numa linha e "Você toca no espaço e corre" na outra.
+    await avisarAltura("medidor-de-titulos", 40);
+    expect(alturaDoLugar()).toBe(40 + 2 + 150);
+    // Numa linha só, o selo da resposta ainda é o mais alto.
+    await avisarAltura("medidor-de-titulos", 20);
+    expect(alturaDoLugar()).toBe(36 + 150);
+  });
+
   it.each([
     ["só até onde sobra", 430, 150, LUGAR_DO_TEXTO + 430 - 390 / PROPORCAO],
     ["nada, quando a quadra usa tudo", 307, 150, LUGAR_DO_TEXTO],
