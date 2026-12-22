@@ -113,7 +113,7 @@ export function Treinar({ variante, posicao, aoEscolherPosicao, aoRever, area }:
         voce={posicao}
         comSetas={vendo}
         marca={marca}
-        rotulo={tentativa ? `${quemSou} Seu toque e o ponto combinado.` : quemSou}
+        rotulo={tentativa ? `${quemSou} ${descreverMarca(marca)}` : quemSou}
         alturaMaxima={alturaMaxima}
         toque={
           tentativa || acabou || !lugar
@@ -206,6 +206,13 @@ function marcaDe(
   const alvo = quadroApos(desenho, passo).pecas[posicao];
   if (!alvo || (acertou && ficaParado)) return null;
   return { toque, alvo, acertou, semToque };
+}
+
+function descreverMarca(marca: Marca | null): string {
+  if (!marca) return "Você fica parado.";
+  return marca.semToque
+    ? "Você escolheu ficar parado; o ponto combinado está marcado."
+    : "Seu toque e o ponto combinado.";
 }
 
 const estilos = StyleSheet.create({

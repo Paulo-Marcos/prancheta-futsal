@@ -225,6 +225,27 @@ describe("Treinar", () => {
     expect(screen.getByText("Certo, a 1 m do combinado")).toBeOnTheScreen();
   });
 
+  it("diz na quadra o que a pessoa respondeu, com toque ou sem", async () => {
+    await abrirTreino();
+    const quemSou = "Você é E, ala esquerda.";
+    const quadra = (name: string) => screen.getByRole("img", { name });
+    await tocar("Fico parado");
+    expect(
+      quadra(`${quemSou} Você escolheu ficar parado; o ponto combinado está marcado.`),
+    ).toBeOnTheScreen();
+    await respirar();
+    await seguir();
+    await tocar("Fico parado");
+    expect(quadra(`${quemSou} Você fica parado.`)).toBeOnTheScreen();
+    await respirar();
+    await seguir("Ver resultado");
+    await tocar("Treinar de novo");
+    await medirQuadra();
+    await respirar();
+    await responder(9, 10);
+    expect(quadra(`${quemSou} Seu toque e o ponto combinado.`)).toBeOnTheScreen();
+  });
+
   describe("logo depois de a tela mudar", () => {
     it("não aceita resposta", async () => {
       await abrirTreino();
