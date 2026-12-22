@@ -55,6 +55,8 @@ export function TelaDaTatica(props: Props) {
   const quadra = useMedidaDaQuadra(parteDe(tatica.variantes[0].desenho));
   const variante = tatica.variantes.find(({ id }) => id === varianteId) ?? tatica.variantes[0];
   const { modo, passo, comFoco } = entrada;
+  // Edita-se a variante que está na tela, que pode não ser mais a do endereço.
+  const ida = varianteId ? { ...origem, variante: variante.id } : origem;
 
   // O que sobra embaixo da quadra vai para o texto, na medida do mais comprido da variante.
   const [textoMaisAlto, setTextoMaisAlto] = useState(0);
@@ -76,7 +78,7 @@ export function TelaDaTatica(props: Props) {
     aoEscolherVariante: setVarianteId,
     aoEscolherPosicao: escolherPosicao,
     editavel,
-    origem,
+    origem: ida,
     guardar,
     medida: quadra,
     folga,

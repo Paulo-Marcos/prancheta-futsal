@@ -19,6 +19,7 @@ export default function RotaDeEditar() {
           <TelaDoEditor
             tatica={tatica}
             nova={false}
+            varianteInicial={variante}
             volta={{ para: daTatica, nome: "Voltar para a tática" }}
             aoSalvar={taticasNoAparelho.guardar}
             aoConcluir={() => router.dismissTo(daTatica)}

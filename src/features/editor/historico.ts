@@ -14,8 +14,10 @@ export type Historico = {
   grupo: string | null;
 };
 
-export function abrirHistorico(tatica: Tatica): Historico {
-  const agora = { tatica, varianteId: tatica.variantes[0].id, passo: 0 };
+/** Sem variante pedida, ou se ela não existe mais, abre na principal. */
+export function abrirHistorico(tatica: Tatica, pedida = ""): Historico {
+  const { id } = varianteAberta({ tatica, varianteId: pedida, passo: 0 });
+  const agora = { tatica, varianteId: id, passo: 0 };
   return { agora, antes: [], grupo: null };
 }
 

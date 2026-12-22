@@ -102,6 +102,9 @@ A orientação que não cabe ali fica nas opções do passo. Cada ida à folha d
 | Editar e detalhes  | `/tatica/<id>/editar`, `…/detalhes` | EditorVariante, EditorVariantes, EditorSair, EditorNaoSalvou, EditorDetalhes                                                                  |
 | Ações de editar    | no painel Opções de `/tatica/<id>`  | CurtoOpcoes; na de exemplo, só "Editar uma cópia"                                                                                             |
 
+O editor abre na variante que estava na tela, e concluir volta para ela; a cópia de uma tática de exemplo também.
+Se a variante do endereço não existe mais, vale a principal.
+
 Uma tática sem passos segue TaticaSemPassos. A que está guardada e não abre vira uma faixa na lista
 (TaticasAviso), sem ser apagada; a faixa diz quando ela veio de uma versão mais nova do app.
 

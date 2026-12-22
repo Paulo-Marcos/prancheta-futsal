@@ -2,7 +2,7 @@ import { Redirect } from "expo-router";
 import { useState, useSyncExternalStore } from "react";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { sortearId, taticasNoAparelho } from "@/infraestrutura/aparelho/taticas";
-import { comecarTatica, type Pedido } from "./comeco";
+import { comecarTatica, primeiro, type Pedido } from "./comeco";
 import { TelaDoEditor } from "./TelaDoEditor";
 
 type Props = {
@@ -28,6 +28,7 @@ function Rascunho({ pedido, prontas, aoConcluir }: Props) {
     <TelaDoEditor
       tatica={rascunho}
       nova
+      varianteInicial={primeiro(pedido.variante)}
       aoSalvar={taticasNoAparelho.guardar}
       aoConcluir={() => aoConcluir(rascunho.id)}
     />
