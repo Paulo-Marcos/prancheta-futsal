@@ -1,4 +1,4 @@
-import { useState, type ComponentRef, type RefObject } from "react";
+import { type ComponentRef, type RefObject } from "react";
 import { ScrollView, StyleSheet, View, type TextInput } from "react-native";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { CampoDeTexto } from "@/compartilhado/controles/CampoDeTexto";
@@ -12,6 +12,7 @@ import {
   type Falta,
   type Treino,
 } from "@/dominio/treino/treino";
+import type { Folha } from "./etapas";
 import { CampoQueAbre } from "./CampoQueAbre";
 import { EscolhaDeDia } from "./EscolhaDeDia";
 import { EscolhaDeHora } from "./EscolhaDeHora";
@@ -32,6 +33,8 @@ type Props = {
   volta: Volta;
   /** Voltou do roteiro: quem está no teclado continua de onde saiu. */
   comFoco: boolean;
+  folha: Folha;
+  aoAbrirFolha: (folha: Folha) => void;
   aoMudar: (treino: Treino) => void;
   aoSalvar: () => void;
   aoSeguir: () => void;
@@ -39,8 +42,7 @@ type Props = {
 
 export function EtapaDosDados(props: Props) {
   const { treino, novo, hoje, treinos, faltas, campoDoFoco, campoDoLocal, volta, comFoco } = props;
-  const { aoMudar, aoSalvar, aoSeguir } = props;
-  const [folha, setFolha] = useState<"dia" | "comeca" | "termina" | null>(null);
+  const { folha, aoAbrirFolha: setFolha, aoMudar, aoSalvar, aoSeguir } = props;
   const fechar = () => setFolha(null);
   const viraODia = terminaNoDiaSeguinte(treino);
 

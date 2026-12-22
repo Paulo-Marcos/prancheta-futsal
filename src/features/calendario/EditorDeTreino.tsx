@@ -15,9 +15,8 @@ import {
 import { EtapaDasTaticas } from "./EtapaDasTaticas";
 import { EtapaDoRoteiro } from "./EtapaDoRoteiro";
 import { EtapaDosDados } from "./EtapaDosDados";
+import type { Etapa, Folha } from "./etapas";
 import type { Volta } from "@/compartilhado/controles/Topo";
-
-export type Etapa = "dados" | "roteiro";
 
 type Props = {
   treino: Treino;
@@ -43,6 +42,7 @@ export function EditorDeTreino(props: Props) {
   const { volta, aoSalvar, aoConcluir } = props;
   const [treino, setTreino] = useState(original);
   const [etapa, setEtapa] = useState<Etapa | "taticas">(etapaInicial);
+  const [folha, setFolha] = useState<Folha>(null);
   const [conferido, setConferido] = useState(false);
   const [recuou, setRecuou] = useState(false);
   const campoDoFoco = useRef<ComponentRef<typeof TextInput>>(null);
@@ -53,6 +53,7 @@ export function EditorDeTreino(props: Props) {
 
   /** O que a seta do topo e o voltar do aparelho fecham antes de sair do editor. */
   function recuo(): (() => void) | undefined {
+    if (folha !== null) return () => setFolha(null);
     if (etapa === "taticas") return () => setEtapa("roteiro");
     if (etapa === etapaInicial || etapa === "dados") return undefined;
     return () => {
@@ -90,6 +91,8 @@ export function EditorDeTreino(props: Props) {
           campoDoLocal={campoDoLocal}
           volta={volta}
           comFoco={recuou}
+          folha={folha}
+          aoAbrirFolha={setFolha}
           aoMudar={setTreino}
           aoSalvar={gravacao.concluir}
           aoSeguir={() => conferir() && setEtapa("roteiro")}
@@ -100,6 +103,8 @@ export function EditorDeTreino(props: Props) {
           treino={treino}
           taticas={taticas}
           volta={etapaInicial === "roteiro" ? volta : { ...volta, nome: "Voltar para os dados" }}
+          folha={folha}
+          aoAbrirFolha={setFolha}
           aoMudar={setTreino}
           aoEscolherTaticas={() => setEtapa("taticas")}
           aoSalvar={gravacao.concluir}

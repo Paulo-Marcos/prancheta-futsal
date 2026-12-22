@@ -13,7 +13,8 @@ import {
   tocar,
   TREINO,
 } from "./calendarioDeTeste";
-import { EditorDeTreino, type Etapa } from "./EditorDeTreino";
+import { EditorDeTreino } from "./EditorDeTreino";
+import type { Etapa } from "./etapas";
 
 jest.mock("expo-router", () =>
   jest.requireActual<typeof import("./calendarioDeTeste")>("./calendarioDeTeste").simularRotas(),
@@ -268,6 +269,17 @@ describe("sair", () => {
     await tentarSair();
     expect(screen.queryByText("Sair sem salvar?")).toBeNull();
     expect(screen.getByDisplayValue("Outro")).toBeOnTheScreen();
+  });
+
+  it("voltar com uma folha aberta fecha só a folha", async () => {
+    await abrir({ treino: TREINO, etapaInicial: "roteiro" });
+    expect(saida.segura).toBe(false);
+    await tocar("Colocar atividade");
+    expect(saida.segura).toBe(true);
+    await tentarSair();
+    expect(screen.queryByText("Nova atividade")).toBeNull();
+    expect(screen.getByTestId("lista-do-roteiro")).toBeOnTheScreen();
+    expect(saida.segura).toBe(false);
   });
 
   it("aparelho que não grava: avisa, fica na tela e deixa tentar de novo", async () => {

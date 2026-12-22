@@ -1,17 +1,17 @@
-import { usePreventRemove } from "expo-router";
+import { router, usePreventRemove } from "expo-router";
 import { useState } from "react";
 
 /**
  * Segura a saída da tela enquanto há o que perder: a seta do topo, o voltar do navegador e do
  * Android e, no navegador, fechar ou recarregar a página.
  *
- * `recuar` existe quando voltar só fecha uma etapa de dentro da tela: aí ninguém está saindo, e não há
- * o que perguntar.
+ * `recuar` existe quando voltar só fecha uma etapa ou folha de dentro da tela: aí ninguém está saindo,
+ * e não há o que perguntar. Quem chegou por um link não tem tela atrás, e sai como sempre.
  */
 export function useSaidaProtegida(temMudanca: boolean, recuar?: () => void) {
   const [liberada, setLiberada] = useState(false);
   const [saidaPedida, setSaidaPedida] = useState<(() => void) | null>(null);
-  const segura = (temMudanca || recuar !== undefined) && !liberada;
+  const segura = (temMudanca || (recuar !== undefined && router.canGoBack())) && !liberada;
   const soltar = usePreventRemove(segura, ({ repeat }) => {
     if (recuar) recuar();
     else setSaidaPedida(() => repeat);

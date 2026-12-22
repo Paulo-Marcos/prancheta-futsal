@@ -17,7 +17,7 @@ type LinkProps = { href: unknown; children: ReactElement<{ onPress?: () => void 
 export const simularRotas = () => ({
   Link: ({ href, children }: LinkProps) =>
     cloneElement(children, { onPress: () => rotas.navegar(href) }),
-  router: { dismissTo: rotas.dismissTo },
+  router: { dismissTo: rotas.dismissTo, canGoBack: () => true },
   useFocusEffect: (efeito: () => void) => jest.requireActual("react").useEffect(efeito, [efeito]),
   usePreventRemove(segura: boolean, tentar: jest.Mock) {
     saida.segura = segura;

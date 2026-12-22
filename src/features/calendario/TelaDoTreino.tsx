@@ -1,4 +1,4 @@
-import { Link, type Href } from "expo-router";
+import { Link, router, usePreventRemove, type Href } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Aviso } from "@/compartilhado/controles/Aviso";
@@ -50,6 +50,8 @@ export function TelaDoTreino(props: Props) {
   const { roteiro, cancelado } = treino;
   const primeira = acharPrimeiraTatica(roteiro, taticas);
   const fechar = () => setFolha(null);
+  // Como na tática: voltar, no navegador, fecha primeiro o que está por cima.
+  usePreventRemove(folha !== null && router.canGoBack(), fechar);
 
   async function guardar(novo: Treino) {
     const guardou = await aoGuardar(novo);

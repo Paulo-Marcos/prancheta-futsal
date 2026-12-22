@@ -14,6 +14,7 @@ import {
   trocarMinutos,
 } from "@/dominio/treino/roteiro";
 import { duracaoDe, type Treino } from "@/dominio/treino/treino";
+import type { Folha } from "./etapas";
 import { descreverItem, type ItemDescrito } from "./descreverItem";
 import { NovaAtividade, OpcoesDoItem } from "./FolhasDoRoteiro";
 import { ListaQueArrasta } from "./ListaQueArrasta";
@@ -24,6 +25,8 @@ type Props = {
   treino: Treino;
   taticas: readonly Tatica[];
   volta: Volta;
+  folha: Folha;
+  aoAbrirFolha: (folha: Folha) => void;
   aoMudar: (treino: Treino) => void;
   aoEscolherTaticas: () => void;
   aoSalvar: () => void;
@@ -31,8 +34,8 @@ type Props = {
 
 export function EtapaDoRoteiro(props: Props) {
   const { treino, taticas, volta, aoMudar, aoEscolherTaticas, aoSalvar } = props;
+  const { folha, aoAbrirFolha: setFolha } = props;
   const { roteiro } = treino;
-  const [folha, setFolha] = useState<{ item: string } | "atividade" | null>(null);
   const [arrastando, setArrastando] = useState(false);
   const [movido, setMovido] = useState<string | null>(null);
   const fechar = () => setFolha(null);

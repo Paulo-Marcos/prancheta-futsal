@@ -1,6 +1,6 @@
 import { render, screen, userEvent } from "@testing-library/react-native";
 import { cancelarTreino, type Treino } from "@/dominio/treino/treino";
-import { rotas, TATICAS, tocar, TREINO } from "./calendarioDeTeste";
+import { rotas, saida, TATICAS, tentarSair, tocar, TREINO } from "./calendarioDeTeste";
 import { TelaDoTreino } from "./TelaDoTreino";
 import { TreinoGuardado } from "./TreinoGuardado";
 import type { Leitura } from "./useTreinosGuardados";
@@ -93,6 +93,16 @@ describe("as opções", () => {
     await tocar("Opções do treino");
     await tocar("Editar treino");
     expect(aoEditar).toHaveBeenCalledWith("dados");
+  });
+
+  it("voltar com elas abertas só as fecha", async () => {
+    await abrir(TREINO);
+    expect(saida.segura).toBe(false);
+    await tocar("Opções do treino");
+    expect(saida.segura).toBe(true);
+    await tentarSair();
+    expect(screen.queryByText("Editar treino")).toBeNull();
+    expect(saida.segura).toBe(false);
   });
 
   it("copiar só copia depois de escolher o dia e confirmar", async () => {

@@ -5,7 +5,7 @@ export const saida = { segura: false, tentar: jest.fn(), repetir: jest.fn(), sol
 export const simularRotas = () => ({
   Link: ({ children }: { children: unknown }) => children,
   Redirect: jest.fn(() => null),
-  router: { push: jest.fn() },
+  router: { push: jest.fn(), canGoBack: () => true },
   useFocusEffect: (efeito: () => void) => jest.requireActual("react").useEffect(efeito, [efeito]),
   usePreventRemove(segura: boolean, tentar: jest.Mock) {
     saida.segura = segura;

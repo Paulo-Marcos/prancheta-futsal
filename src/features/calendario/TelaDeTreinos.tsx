@@ -146,7 +146,7 @@ const estilos = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 8,
   },
-  titulo: { flex: 1, letterSpacing: -0.3 },
+  titulo: { flex: 1, letterSpacing: -0.5 },
   marcar: {
     width: 48,
     height: 48,
