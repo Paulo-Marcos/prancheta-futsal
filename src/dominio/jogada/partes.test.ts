@@ -170,6 +170,15 @@ describe("o que cada um faz na defesa", () => {
         { bola: "X3", movimentos: { E: { ate: [4.7, 28.3] } } },
       ),
     ],
+    [
+      "erra o passe, aperta e bloqueia",
+      "P",
+      "Você perde a bola e bloqueia",
+      comPassos(
+        { bola: "P" },
+        { bola: "X3", movimentos: { P: { ate: [3.2, 28] } }, bloqueio: "P" },
+      ),
+    ],
     ["fica no lugar", "F", "Você fica parado", comPassos({ bola: "X3" })],
     ["toma a bola do adversário", "P", "Você rouba a bola", comPassos({ bola: "P" })],
     [

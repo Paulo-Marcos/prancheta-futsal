@@ -28,8 +28,9 @@ export function descreverAcao(desenho: Desenho, numero: number, posicao: Posicao
     passo.bloqueio === posicao && "bloqueia",
   ].filter((verbo) => verbo !== false);
 
-  // Com três, correr é o que menos falta faz: a seta já mostra.
-  const curtos = verbos.length > 2 ? verbos.filter((verbo) => verbo !== "corre") : verbos;
+  // Dois bastam. Com três, a corrida é o que menos falta faz: a seta já mostra.
+  const curtos =
+    verbos.length > 2 ? verbos.filter((verbo) => verbo !== "corre" && verbo !== "aperta") : verbos;
   return `Você ${curtos.join(" e ") || "fica parado"}`;
 }
 
