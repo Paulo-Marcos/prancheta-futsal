@@ -47,14 +47,18 @@ function criarCaches() {
       };
     },
     keys: async () => [...guardados.keys()],
-    delete: async (nome) => guardados.delete(nome),
+    async delete(nome) {
+      if (criado.naoApaga) throw new DOMException("não deu", "UnknownError");
+      return guardados.delete(nome);
+    },
   };
   return criado;
 }
 
 /**
  * `rede` é "boa", "fora", "pendurada" ou um objeto que estraga só um arquivo: `corta`, `pendura`,
- * `segura` (com `ate`, uma promessa) ou `recusa` (com `status`; sem nome, recusa tudo).
+ * `segura` (com `ate`, uma promessa), `recusa` (com `status`; sem nome, recusa tudo) ou `goteja`,
+ * que manda um pedaço a cada `intervalo`; sem ele, manda o primeiro e para, sem erro nem fim.
  */
 export function ligar(entrega, codigo = "public/sw.js") {
   const caches = criarCaches();
@@ -86,7 +90,11 @@ export function ligar(entrega, codigo = "public/sw.js") {
     const modo = opcoes.cache ?? alvo.cache ?? "default";
     if (modo === "default" && nome in mundo.comum) return new Response(mundo.comum[nome]);
     mundo.pedidos.push(nome);
-    if (rede === "pendurada" || rede.pendura === nome) return new Promise(() => {});
+    if (rede === "pendurada" || rede.pendura === nome) {
+      return new Promise((_, recusar) => {
+        opcoes.signal?.addEventListener("abort", () => recusar(opcoes.signal.reason));
+      });
+    }
     if (rede === "fora" || rede.corta === nome) throw new TypeError("sem rede");
     if (rede.segura === nome) await rede.ate;
     if (rede.status && (rede.recusa ?? nome) === nome) {
@@ -101,6 +109,7 @@ export function ligar(entrega, codigo = "public/sw.js") {
       return resposta;
     }
     const corpo = mundo.site[nome];
+    if (rede.goteja === nome) return new Response(gotejar(corpo, rede.intervalo, opcoes.signal));
     return new Response(corpo ?? "não achei", { status: corpo === undefined ? 404 : 200 });
   }
   class Pedido {
@@ -148,4 +157,19 @@ export async function visitar() {
   await mundo.instalar();
   mundo.pedidos.length = 0;
   return mundo;
+}
+
+function gotejar(texto, intervalo, corte) {
+  const letras = [...new TextEncoder().encode(texto)].map((byte) => Uint8Array.of(byte));
+  return new ReadableStream({
+    async start(saida) {
+      corte?.addEventListener("abort", () => saida.error(corte.reason));
+      for (const [i, letra] of letras.entries()) {
+        if (i > 0) await (intervalo ? dormir(intervalo) : new Promise(() => {}));
+        if (corte?.aborted) return;
+        saida.enqueue(letra);
+      }
+      saida.close();
+    },
+  });
 }

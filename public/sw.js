@@ -11,6 +11,11 @@ const LISTA = `${SITE}versao.json`;
 /** Quanto a abertura espera, em milissegundos: pela resposta sobre a versão e, ao todo, pela nova. */
 const PRAZO_DA_PERGUNTA = 1500;
 const PRAZO = 4000;
+/**
+ * Quanto um arquivo pode ficar sem receber nada. É pela falta de avanço, e não pelo tempo todo, para
+ * não cortar quem baixa devagar. Sem isto, um que parasse no meio seguraria toda versão nova.
+ */
+const PRAZO_SEM_AVANCO = 60_000;
 const DEMOROU = Symbol("demorou");
 
 self.addEventListener("install", (evento) => {
@@ -138,14 +143,31 @@ async function copiarArquivos({ versao, arquivos }, emUso) {
 /** Aproveita o que o navegador acabou de baixar para a página, desde que seja desta versão. */
 async function baixar(nome, soma) {
   for (const cache of ["default", "reload"]) {
-    const resposta = await buscar(SITE + nome, { cache });
-    if (resposta.ok && (await somar(resposta.clone())) === soma) return resposta;
+    const corte = new AbortController();
+    let relogio;
+    const avancou = () => {
+      clearTimeout(relogio);
+      relogio = setTimeout(() => corte.abort(), PRAZO_SEM_AVANCO);
+    };
+    try {
+      avancou();
+      const resposta = await buscar(SITE + nome, { cache, signal: corte.signal });
+      if (resposta.ok && (await somar(resposta.clone(), avancou)) === soma) return resposta;
+    } finally {
+      clearTimeout(relogio);
+    }
   }
   throw new Error(`${nome} não é o desta versão`);
 }
 
-async function somar(resposta) {
-  const soma = await crypto.subtle.digest("SHA-256", await resposta.arrayBuffer());
+async function somar(resposta, avancou) {
+  const partes = [];
+  const leitor = resposta.body.getReader();
+  for (let parte = await leitor.read(); !parte.done; parte = await leitor.read()) {
+    partes.push(parte.value);
+    avancou();
+  }
+  const soma = await crypto.subtle.digest("SHA-256", await new Blob(partes).arrayBuffer());
   return btoa(String.fromCharCode(...new Uint8Array(soma)));
 }
 
@@ -232,9 +254,12 @@ async function buscar(alvo, opcoes) {
   throw new TypeError(`o site respondeu ${status}`);
 }
 
-/** Sem rede, o `fetch` falha com TypeError, e `buscar` faz o mesmo quando o site não atende. */
+/**
+ * Sem rede, o `fetch` falha com TypeError, e `buscar` faz o mesmo quando o site não atende. AbortError
+ * é o arquivo que parou de chegar: o que já foi guardado fica, e a próxima abertura continua.
+ */
 function semSite(erro) {
-  return erro instanceof TypeError;
+  return erro instanceof TypeError || erro.name === "AbortError";
 }
 
 function esgotar(prazo) {

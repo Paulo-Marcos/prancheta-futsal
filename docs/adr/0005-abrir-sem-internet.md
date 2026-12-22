@@ -18,6 +18,10 @@ abertura sai do que está guardado, e antes disso ele pergunta ao site qual é a
 
 Os 4 s são o limite de toda a espera, contado do início da abertura.
 
+Em segundo plano, um arquivo que fique 1 minuto sem receber nada é cortado, e a abertura seguinte baixa só o que
+falta. Sem esse prazo, um que parasse no meio sem dar erro prenderia a pessoa na versão antiga. Ele conta a falta
+de avanço, e não o tempo todo, para não cortar quem baixa devagar.
+
 **Por quê.** Guardar primeiro e atualizar depois, o comum, mostraria a versão velha em toda entrega. Buscar a
 página no site primeiro mostraria a nova, mas com o código dela ainda por baixar: se o sinal caísse ali, a tela
 ficaria em branco com um app inteiro no aparelho. Por isso só se abre versão guardada por inteiro.
@@ -37,7 +41,7 @@ ficaria em branco com um app inteiro no aparelho. Por isso só se abre versão g
 - Uma entrega baixa de 427 a 648 KB nas que foram medidas: o que muda sempre é o arquivo de entrada.
 - O `sw.js` antigo lê o `versao.json` novo. Mudar o formato da lista exige que o antigo ainda a entenda.
 - Voltar ao app que ficou em segundo plano não é abrir: para ver a versão nova é preciso fechá-lo e abrir.
-- O domínio é dividido com outros sites: só se mexe em cache que começa por `prancheta:`. As táticas ficam em
+- O domínio é dividido com outros sites: só se mexe em cache que começa por `prancheta:`. As táticas e os treinos ficam em
   outro lugar, o `localStorage`, que este arquivo não alcança.
 
 **Limites.**

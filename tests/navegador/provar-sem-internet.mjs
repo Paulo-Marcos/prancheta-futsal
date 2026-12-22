@@ -162,6 +162,37 @@ function criarTaticaGrande() {
   };
 }
 
+const TREINO = {
+  versao: 1,
+  id: "mbq1x2y3-d4e5f6",
+  foco: "Saída de pressão",
+  dia: "2027-01-12",
+  comeca: "20:00",
+  termina: "21:30",
+  local: "Ginásio do bairro",
+  roteiro: [
+    { id: "i1", tipo: "atividade", minutos: 15, nome: "Aquecimento" },
+    {
+      id: "i2",
+      tipo: "tatica",
+      minutos: 25,
+      tatica: { id: "diagonal", nome: "Diagonal" },
+      variante: { id: "nas-costas", nome: "Nas costas" },
+    },
+  ],
+};
+
+/** Põe um treino no aparelho e devolve o texto exato, para conferir se alguém mexeu nele. */
+async function guardarTreino(pagina) {
+  const guardado = [`prancheta:treino:${TREINO.id}`, JSON.stringify(TREINO)];
+  await pagina.evaluate(([chave, valor]) => localStorage.setItem(chave, valor), guardado);
+  return async (outra) =>
+    assert.equal(
+      await outra.evaluate((chave) => localStorage.getItem(chave), guardado[0]),
+      guardado[1],
+    );
+}
+
 const casos = {
   async "sem rede, toda tela abre e recarrega, com fonte e desenho"() {
     const { contexto, erros } = await novoAparelho();
@@ -172,6 +203,7 @@ const casos = {
       [`prancheta:tatica:${grande.id}`, JSON.stringify(grande)],
     );
     await primeira.evaluate(() => localStorage.setItem("prancheta:posicao", "P"));
+    const conferirTreino = await guardarTreino(primeira);
     await servidor.mudarRede({ fora: true });
 
     const telas = {
@@ -187,6 +219,10 @@ const casos = {
       [`/tatica/${grande.id}`]: "Tática grande",
       [`/tatica/${grande.id}/editar`]: "Tática grande",
       [`/tatica/${grande.id}/detalhes`]: "Detalhes",
+      "/treinos": "Treinos",
+      "/treinos/novo?dia=2027-01-12": "",
+      [`/treinos/${TREINO.id}`]: "Ginásio do bairro",
+      [`/treinos/${TREINO.id}/editar`]: "",
       "/tatica/nao-tenho": "",
       "/endereco/que/nao/existe": "",
       "/constructor": "",
@@ -215,6 +251,7 @@ const casos = {
       }
       await pagina.close();
     }
+    await conferirTreino(primeira);
     assert.deepEqual(erros, []);
   },
 
@@ -452,18 +489,20 @@ const casos = {
     assert.deepEqual(erros, []);
   },
 
-  async "não mexe em cache nem em página de outro site do domínio, nem nas táticas"() {
+  async "não mexe em cache nem em página de outro site do domínio, nem nas táticas e nos treinos"() {
     const { contexto } = await novoAparelho();
     const pagina = await visitar(contexto);
     await pagina.evaluate(async () => {
       await (await caches.open("outro-site")).put("/outro/a", new Response("a"));
       localStorage.setItem("prancheta:tatica:x", "guardada");
     });
+    const conferirTreino = await guardarTreino(pagina);
     await pagina.close();
     servidor.publicar(pastaB);
     const nova = (await abrir(contexto)).pagina;
     assert.ok((await listarCaches(nova)).includes("outro-site"));
     assert.equal(await nova.evaluate(() => localStorage.getItem("prancheta:tatica:x")), "guardada");
+    await conferirTreino(nova);
     const escopos = await nova.evaluate(async () =>
       (await navigator.serviceWorker.getRegistrations()).map(({ scope }) => scope),
     );
@@ -547,6 +586,29 @@ const casos = {
     await servidor.mudarRede({});
     servidor.publicar(pastaB);
     assert.equal((await abrir(contexto)).versao, B);
+  },
+
+  async "arquivo que para no meio não prende a pessoa na versão antiga"() {
+    // O prazo de verdade é de um minuto sem receber nada; aqui, três segundos.
+    const apressar = (pasta) => {
+      const codigo = readFileSync(join(pasta, "sw.js"), "utf8");
+      assert.ok(codigo.includes("PRAZO_SEM_AVANCO = 60_000"));
+      writeFileSync(join(pasta, "sw.js"), codigo.replace("AVANCO = 60_000", "AVANCO = 3_000"));
+    };
+    const { contexto } = await novoAparelho();
+    servidor.publicar(variar(pastaA, "a-apressada", apressar));
+    await (await visitar(contexto)).close();
+    servidor.publicar(variar(pastaB, "b-apressada", apressar));
+    await servidor.mudarRede({ paraNoMeio: /entry-/ });
+    const presa = await abrir(contexto);
+    assert.equal(presa.versao, A);
+    await presa.pagina.waitForTimeout(500);
+    await servidor.mudarRede({});
+    servidor.pedidos.length = 0;
+    assert.equal((await abrir(contexto)).versao, B);
+    const baixados = servidor.pedidos.filter(({ caminho }) => !caminho.endsWith("versao.json"));
+    assert.equal(baixados.length, 1, "só o que faltava");
+    return `${presa.demora} ms na presa`;
   },
 
   async "publicação pela metade, sem o código da nova: abre a antiga"() {

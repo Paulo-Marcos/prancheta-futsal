@@ -1,4 +1,4 @@
-// Imita o GitHub Pages, com a rede que se quiser: boa, fora, pendurada, lenta ou cortada no meio.
+// Imita o GitHub Pages, com a rede que se quiser: boa, fora, pendurada, lenta, cortada ou parada no meio.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -47,6 +47,9 @@ export async function subirServidor(porta) {
       "content-type": TIPOS[extname(arquivo)] ?? "application/octet-stream",
       ...(comprime && { "content-encoding": "gzip" }),
     });
+    if (rede.paraNoMeio?.test(caminho)) {
+      return resposta.write(corpo.subarray(0, corpo.length / 2));
+    }
     const pedaco = rede.bytesPorDecimo ?? corpo.length;
     for (let i = 0; i < corpo.length; i += pedaco) {
       if (i > 0) await esperar(100);

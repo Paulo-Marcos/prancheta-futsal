@@ -126,6 +126,42 @@ test("primeira visita sem espaço: tudo vem do site, sem erro", async () => {
   assert.equal((await mundo.abrir("fonte.ttf", "cors")).texto, "a mesma fonte");
 });
 
+/** Prazo de cada arquivo em segundo plano, que não faz a abertura esperar. */
+const SEM_AVANCO = 60_000;
+
+test("arquivo que para no meio, sem erro: solta, e a abertura seguinte só baixa o que falta", async () => {
+  const mundo = await visitar();
+  mundo.site = criarEntrega("v2");
+  mundo.rede = { goteja: "js/v2/criar.js" };
+  const { texto, terminar } = await mundo.abrir();
+  assert.equal(texto, "lista v1");
+  await terminar();
+  mundo.rede = "boa";
+  mundo.pedidos.length = 0;
+  assert.equal((await mundo.abrir()).texto, "lista v2");
+  assert.deepEqual(mundo.pedidos, ["versao.json", "js/v2/criar.js"]);
+});
+
+test("arquivo que nem começa a responder também solta", async () => {
+  const mundo = await visitar();
+  mundo.site = criarEntrega("v2");
+  mundo.rede = { pendura: "js/v2/criar.js" };
+  await (await mundo.abrir()).terminar();
+  mundo.rede = "boa";
+  assert.equal((await mundo.abrir()).texto, "lista v2");
+});
+
+test("arquivo que chega devagar, mas chega, não é cortado pelo prazo", async () => {
+  const mundo = await visitar();
+  mundo.site = criarEntrega("v2");
+  // Dez pedaços, um a cada 15 s dos de verdade: mais que o dobro do prazo, ao todo.
+  mundo.rede = { goteja: "js/v2/criar.js", intervalo: 150 };
+  const { terminar } = await mundo.abrir();
+  await terminar();
+  mundo.rede = "fora";
+  assert.equal((await mundo.abrir()).texto, "lista v2");
+});
+
 /** Abre com a v2 no ar e um arquivo dela que só chega quando o teste soltar. */
 async function deixarBaixando() {
   const mundo = await visitar();
@@ -188,6 +224,24 @@ test("a versão apagada por fora enquanto baixava nunca passa a valer", async ()
   await terminar();
   mundo.rede = "fora";
   assert.equal((await mundo.abrir()).texto, "lista v1");
+  // Recusar uma vez não pode travar as seguintes.
+  mundo.rede = "boa";
+  await (await mundo.abrir()).terminar();
+  mundo.rede = "fora";
+  assert.equal((await mundo.abrir()).texto, "lista v2");
+});
+
+test("não conseguir apagar a versão velha uma vez não impede a seguinte de valer", async () => {
+  const mundo = await visitar();
+  mundo.site = criarEntrega("v2");
+  await (await mundo.abrir()).terminar();
+  mundo.caches.naoApaga = true;
+  await (await mundo.abrir()).terminar();
+  mundo.caches.naoApaga = false;
+  mundo.site = criarEntrega("v3");
+  await (await mundo.abrir()).terminar();
+  mundo.rede = "fora";
+  assert.equal((await mundo.abrir()).texto, "lista v3");
 });
 
 test("se o navegador apagar a versão guardada, a abertura seguinte a guarda de novo", async () => {
@@ -246,7 +300,8 @@ test("a espera toda tem um limite só, de 4 segundos, mesmo com a página do sit
   mundo.caches.semEspaco = true;
   mundo.rede = { pendura: "index.html" };
   assert.equal((await mundo.abrir()).texto, "lista v1");
-  assert.deepEqual(mundo.prazos, [1500, 4000]);
+  const daAbertura = mundo.prazos.filter((prazo) => prazo !== SEM_AVANCO);
+  assert.deepEqual(daAbertura, [1500, 4000]);
 });
 
 test("cópia recente do cache comum não esconde a entrega nova", async () => {
@@ -325,4 +380,26 @@ test("emergência sem página antiga: apaga só o que é do app e sai, sem respo
   assert.equal(respondida, undefined);
   assert.deepEqual(await mundo.caches.keys(), ["outro-site"]);
   assert.deepEqual(mundo.feitos, ["unregister"]);
+});
+
+test("emergência: página que ela não controla também conta como aberta", async () => {
+  const mundo = emergencia();
+  await guardarV1(mundo);
+  mundo.janelas = [{ url: `${SITE}criar`, semControle: true }];
+  await (await mundo.abrir()).terminar();
+  assert.ok((await mundo.caches.keys()).includes("prancheta:v1"));
+  assert.deepEqual(mundo.feitos, []);
+  mundo.janelas = [{ url: "https://dono.github.io/outro-site/" }];
+  await (await mundo.abrir()).terminar();
+  assert.deepEqual(mundo.feitos, ["unregister"], "a de outro site não conta");
+});
+
+test("emergência: não responde por outro site do domínio nem por gravação", async () => {
+  const mundo = emergencia();
+  await guardarV1(mundo);
+  const request = { method: "GET", mode: "cors", url: "https://dono.github.io/outro-site/a.js" };
+  const deFora = await mundo.disparar("fetch", { request });
+  assert.equal(deFora.respondida, undefined);
+  assert.equal((await mundo.abrir("a.js", "cors", "POST")).respondida, undefined);
+  assert.deepEqual(mundo.pedidos, []);
 });
