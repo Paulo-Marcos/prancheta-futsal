@@ -341,6 +341,11 @@ describe("mudar na equipe", () => {
       await editarNome("Do Edi");
       await tocar("Salvar tática");
       conferirQueNaoAfirma();
+      expect(
+        screen.getByText(
+          "A mudança está guardada neste celular. Tente de novo. Se continuar assim, feche o app e abra outra vez.",
+        ),
+      ).toBeOnTheScreen();
       chegar();
       await tocar("Tentar de novo");
       expect(await guardado("prancheta:equipe:rascunho:")).toEqual([]);

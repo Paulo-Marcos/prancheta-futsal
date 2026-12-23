@@ -441,6 +441,28 @@ describe("a leitura das equipes, que fica no aparelho", () => {
     await dar("Sua conta");
     expect(screen.getByText("edi@exemplo.test")).toBeOnTheScreen();
   });
+
+  /** Equipes, membros e perfis. */
+  const PEDIDOS = 3;
+  it("outra pessoa entra e logo volta a primeira: lê de novo, em vez de dizer que não abriu", async () => {
+    await AsyncStorage.clear();
+    await entrar("dani");
+    abrirRede("dono", false);
+    ligarServidor(async () => servidor);
+    // A primeira leitura da sessão diz quem pede, e a seguinte assina o pedido.
+    let lidas = 0;
+    const ler = jest.mocked(AsyncStorage.getItem);
+    const deVerdade = ler.getMockImplementation()!;
+    ler.mockImplementation(async (chave, ...resto) => {
+      const lido = await deVerdade(chave, ...resto);
+      if (chave !== SESSAO || ++lidas > PEDIDOS + 1 || lidas === 1) return lido;
+      return JSON.stringify({ ...JSON.parse(lido!), user: { id: "edi" } });
+    });
+    const leitura = await criarLeitura({})();
+    ler.mockImplementation(deVerdade);
+    expect(leitura).toMatchObject({ estado: "dentro", conta: { pessoaId: "dani" } });
+    expect(lidas).toBeGreaterThan(PEDIDOS + 2);
+  });
 });
 
 describe("quem saiu porque quis, com uma leitura no ar", () => {
@@ -504,12 +526,28 @@ describe("quem saiu porque quis, com uma leitura no ar", () => {
     await semNinguem();
   });
 
+  it("o pedido de sair de uma pessoa não cala o aviso da entrada recusada de outra", async () => {
+    await abrirADaDani();
+    await AsyncStorage.setItem("prancheta:equipe:quem-sai", "edi");
+    await AsyncStorage.removeItem(SESSAO);
+    expect(await criarLeitura({})()).toEqual({ estado: "fora", falha: "entre_de_novo" });
+    expect(await conferirSaida()).toMatchObject({ motivo: "entre de novo", equipe: "Leões" });
+  });
+
   describe("enquanto o servidor não responde que soube da saída", () => {
+    const RASCUNHO = "prancheta:equipe:rascunho:leoes:dani:tatica:a1";
+    const PENDENTE = {
+      tipo: "tatica",
+      registro: criarTatica({ id: "a1", nome: "Da Dani", tipo: "Rotação", formacao: "3-1" }),
+      revisao: null,
+      pronto: true,
+    };
     /** O login já tirou a sessão, e o resto da conta ainda está no aparelho. */
-    async function comecarASair() {
+    async function comecarASair(antes = async () => {}) {
       await abrirADaDani();
+      await antes();
       const soltar = segurar("logout");
-      const saida = sair("dani");
+      const saida = sair("dani", [RASCUNHO]);
       await act(async () => jest.advanceTimersByTime(1));
       expect(await daConta()).not.toContain(SESSAO);
       expect(await daConta()).toContain("prancheta:equipe:minhas");
@@ -523,6 +561,16 @@ describe("quem saiu porque quis, com uma leitura no ar", () => {
       const terminar = await comecarASair();
       await atualizarDeNovo("leoes");
       expect(await conferirSaida()).toBeNull();
+      await terminar();
+      await semNinguem();
+    });
+
+    it("e o que ela soube que perderia não fica esperando que volte", async () => {
+      const terminar = await comecarASair(async () => {
+        await AsyncStorage.setItem(RASCUNHO, JSON.stringify(PENDENTE));
+      });
+      await atualizarDeNovo("leoes");
+      expect(await daConta()).not.toContain("prancheta:equipe:quem-caiu");
       await terminar();
       await semNinguem();
     });
