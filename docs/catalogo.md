@@ -3,15 +3,15 @@
 As sete táticas de exemplo respeitam a regra do jogo e tentam parecer jogo de verdade. **As posições, os
 tempos e as reações do adversário são proposta nossa**, não vêm de fonte: o técnico ajusta ao que a equipe faz.
 
-| Tática                 | Parte   | O que se lê no adversário                                           | Variantes                              |
-| ---------------------- | ------- | ------------------------------------------------------------------- | -------------------------------------- |
-| Escanteio com bloqueio | Ataque  | O marcador fica no bloqueio ou o larga                              | Segundo pau · Bola para trás           |
-| Lateral com paralela   | Ataque  | O goleiro espera ou sai                                             | Finaliza · Devolve para trás           |
-| Oito por trás          | Ataque  | O marcador da ala espera ou se adianta                              | Bola no pivô · Paralela na ala         |
-| Diagonal               | Ataque  | O marcador da ala olha só para a bola                               | Nas costas                             |
-| Marcação meia quadra   | Defesa  | Eles rodam a bola por fora ou acham o pivô                          | Bola de ala a ala · Bola no pivô deles |
-| Saída com o goleiro    | Inteira | Cada um segue o seu ou todos sobem para tapar os passes curtos      | Saída curta · Bola longa no pivô       |
-| Contra-ataque 3x2      | Inteira | Um marcador sai em quem conduz ou os dois recuam e fecham as pontas | Passe na ponta · Conduz e finaliza     |
+| Tática                 | Parte   | O que se lê no adversário                                                  | Variantes                              |
+| ---------------------- | ------- | -------------------------------------------------------------------------- | -------------------------------------- |
+| Escanteio com bloqueio | Ataque  | O marcador fica no bloqueio ou o larga                                     | Segundo pau · Bola para trás           |
+| Lateral com paralela   | Ataque  | O goleiro espera ou sai                                                    | Finaliza · Devolve para trás           |
+| Oito por trás          | Ataque  | O marcador da ala espera ou se adianta                                     | Bola no pivô · Paralela na ala         |
+| Diagonal               | Ataque  | O marcador da ala olha só para a bola                                      | Nas costas                             |
+| Marcação meia quadra   | Defesa  | Eles rodam a bola por fora ou acham o pivô                                 | Bola de ala a ala · Bola no pivô deles |
+| Saída com o goleiro    | Inteira | O marcador da ala segue quem corta, ou três sobem e tapam os passes curtos | Saída curta · Bola longa no pivô       |
+| Contra-ataque 3x2      | Inteira | Um marcador sai em quem conduz, ou os dois recuam e abrem para as pontas   | Passe na ponta · Conduz e finaliza     |
 
 ## Regras seguidas
 
@@ -42,10 +42,13 @@ inteira, onde peça e bola são 1,5 vez maiores, essas distâncias crescem junto
 | Saída com o goleiro  | Passar pela primeira linha com passe curto ou direto no pivô, e quem está perto chega para apoiar [4]                                                                                          | E cortando por dentro para F receber na ala. Os marcadores entre G e os nossos na outra variante. F como cobertura              |
 | Contra-ataque 3x2    | O 3 contra 2 com adversários voltando é dos contra-ataques mais comuns, e o segundo pau, um bom lugar para acabar [5]. Conduzir pelo meio abre passe para os dois lados e atrai o marcador [6] | P roubando a bola, D e E nas pontas, F como cobertura e as duas leituras do marcador                                            |
 
-O teste trava a lógica de cada uma: sempre há alguém nosso a até 3 m de quem tem a bola, entre ela e o gol, e outro
-atrás; G não toca duas vezes; são três contra dois do roubo ao chute; quem volta não alcança. Cobra também que ninguém
-corra mais do que dá no tempo da bola (corrida a 7 m/s, condução a 5, passe a 12, e 0,8 s para dominar: estimativas
-nossas) e que cada posição tenha uma corrida de mais de 2 m, que é a folga do Treinar.
+O teste trava a lógica de cada uma: sempre há alguém nosso a até 3 m de quem tem a bola, entre ela e o gol, e outro na
+cobertura, a até 7 m dele e mais perto do nosso gol do que a bola; G não toca duas vezes; são três contra dois do roubo ao chute; quem volta não alcança. Cobra também que ninguém
+corra mais do que dá no tempo da bola (corrida a 7 m/s, condução a 5, passe a 12, e 0,8 s para dominar, que quem rouba
+não tem: estimativas nossas) e que cada posição tenha uma corrida de mais de 2 m, que é a folga do Treinar.
+
+O que a frase promete também se mede, em `frases.test.ts`: passe curto tapado tem adversário na linha da bola, marcador
+que sai se aproxima de P, marcador que segue corre atrás, e o passe que roubamos ia para um deles.
 
 ## Fontes
 

@@ -30,7 +30,7 @@ de fora sozinho ([ADR 0010](0010-videos-so-por-link.md)).
 **Por quê.** A compressão é própria (`src/dominio/link/compressao.ts`) porque uma tática tem pouco texto para
 um compressor comum aprender: ela já parte de um vocabulário de futsal e sabe que campo vem a seguir. Com o
 endereço do site, os quatro exemplos de ataque dão de 270 a 524 letras; os três com os dez em quadra, na defesa e na
-inteira, de 616 a 739, porque quase todos se movem a cada passo. Uma tática de 4 variantes com 8 passos e todos os
+inteira, de 624 a 708, porque quase todos se movem a cada passo. Uma tática de 4 variantes com 8 passos e todos os
 textos cheios dá perto de 4.700. Em bytes, antes de virar letras, fica menor que deflate e brotli em todos os
 casos medidos, sem dependência nova.
 

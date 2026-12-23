@@ -17,7 +17,7 @@ const LOSANGO: Inicio = {
 const bolaNaAla = passo(
   "A bola vai para a ala. D aperta, P cobre e E fecha o meio.",
   {
-    D: [16.9, 29.2],
+    D: [16.2, 29],
     P: [12.8, 28.6],
     E: [9, 32.9],
     F: [13, 33],
@@ -57,9 +57,9 @@ export const marcacao: Tatica = {
           passo(
             "Do outro lado é igual: E aperta, P cobre e D fecha o meio.",
             {
-              E: [3.2, 29.2],
+              E: [3.8, 29],
               P: [7.2, 28.4],
-              D: [10.8, 32.9],
+              D: [11.2, 32.4],
               F: [6.9, 33.5],
               G: [9.2, 38.7],
               X4: [7.6, 30.6],
@@ -77,7 +77,7 @@ export const marcacao: Tatica = {
             },
             "X3",
           ),
-          passo("O passe cruza a quadra. D chega antes e rouba a bola.", { D: [12.6, 27.4] }, "D"),
+          passo("O passe cruza a quadra. D chega antes e rouba a bola.", { D: [13.6, 27.6] }, "D"),
         ],
         "defesa",
       ),
@@ -96,7 +96,7 @@ export const marcacao: Tatica = {
             {
               F: [15.8, 36.2],
               E: [9, 36.5],
-              P: [11.8, 31.6],
+              P: [11.2, 32],
               G: [11.4, 38.7],
               X4: [17.6, 34.6],
               X3: [3.4, 31],
@@ -105,12 +105,12 @@ export const marcacao: Tatica = {
           ),
           passo(
             "D volta e dobra com F. E não larga o segundo pau.",
-            { D: [18.5, 32.2], X1: [11.4, 25.6], X3: [5, 33.4] },
+            { D: [18.9, 31.9], X1: [11.2, 28.4], X3: [5, 33.4] },
             "X4",
           ),
           passo(
             "Sem saída, o pivô devolve. P corta o passe e rouba a bola.",
-            { P: [14.2, 29.8] },
+            { P: [13.8, 31.4] },
             "P",
           ),
         ],

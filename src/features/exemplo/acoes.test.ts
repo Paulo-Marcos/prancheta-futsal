@@ -69,19 +69,20 @@ const ACOES: Record<string, string[][]> = {
   "saida-curta": [
     ["corre", parado, "corre", parado],
     ["recebe", parado, parado, parado],
-    ["conduz", "corre", "corre", parado],
+    ["conduz", "corre", parado, parado],
     ["passa", parado, parado, "corre e recebe"],
     [parado, "corre", "corre e recebe", "passa"],
   ],
   "bola-longa-no-pivo": [
-    ["corre", "corre", "corre", parado],
-    [parado, "corre", "corre", "corre e recebe"],
+    ["corre", parado, parado, parado],
+    [parado, "corre", "corre", "recebe"],
     ["corre", "corre e recebe", "corre", "passa"],
     ["corre", "conduz", "corre", "corre"],
   ],
   "passe-na-ponta": [
     [parado, parado, parado, "corre e rouba a bola"],
     ["corre", "corre", "corre", "conduz"],
+    [parado, parado, parado, parado],
     ["corre", "corre e recebe", "corre", "passa"],
     [parado, "passa", "corre e recebe", parado],
     [parado, parado, "finaliza", parado],

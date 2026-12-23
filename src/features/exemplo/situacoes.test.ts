@@ -65,10 +65,14 @@ describe("marcação em meia quadra", () => {
   });
 
   it.each(comABolaDeles)("$nome, passo $numero: há cobertura atrás de quem aperta", (defesa) => {
-    const atras = defesa.outros.filter(
-      (ponto) => ponto[1] > defesa.bola[1] && distancia(ponto, defesa.aperta) <= 7,
-    );
-    expect(atras.length).toBeGreaterThan(0);
+    const cobrem = defesa.outros.filter((ponto) => cobre(defesa, ponto));
+    expect(cobrem.length).toBeGreaterThan(0);
+  });
+
+  it("quando a frase diz que P cobre, é P quem está lá", () => {
+    const ditas = comABolaDeles.filter(({ texto }) => texto.includes("P cobre"));
+    expect(ditas).toHaveLength(3);
+    for (const defesa of ditas) expect(cobre(defesa, defesa.pecas.P!)).toBe(true);
   });
 
   it.each(comABolaDeles)("$nome, passo $numero: a equipe fica compacta", ({ linha }) => {
@@ -196,10 +200,18 @@ function corridas(desenho: Desenho, numero: number) {
     .map(({ peca, tipo, pontos }) => ({ peca, tipo, metros: comprimento(pontos) }));
 }
 
-/** Quanto dura o passo no jogo: o que a bola leva. Com ela parada, o que leva a corrida mais longa. */
+/**
+ * Quanto dura o passo no jogo: o que a bola leva. Com ela parada, o que leva a corrida mais longa.
+ * Quem recebe ainda domina; quem rouba precisa chegar junto com a bola.
+ */
 function segundos(desenho: Desenho, numero: number): number {
   const passe = trajetoriasDoPasso(desenho, numero).find(({ peca }) => peca === "bola");
-  if (passe) return comprimento(passe.pontos) / VELOCIDADE.bola + DOMINIO_EM_SEGUNDOS;
+  if (passe) {
+    const dono = desenho.passos[numero - 1]!.bola;
+    const roubada =
+      bolaDoAdversario(desenho, numero) && typeof dono === "string" && !ehAdversario(dono);
+    return comprimento(passe.pontos) / VELOCIDADE.bola + (roubada ? 0 : DOMINIO_EM_SEGUNDOS);
+  }
   const todas = corridas(desenho, numero);
   const conducao = todas.find(({ tipo }) => tipo === "conducao");
   if (conducao) return conducao.metros / VELOCIDADE.conducao;
@@ -211,7 +223,17 @@ function lerDefesa(desenho: Desenho, numero: number) {
   const bola = pecas[dono as Peca]!;
   const linha = POSICOES.map((posicao) => pecas[posicao]!);
   const [aperta, ...outros] = linha.toSorted((a, b) => distancia(a, bola) - distancia(b, bola));
-  return { bola, linha, aperta: aperta!, outros };
+  const { texto } = desenho.passos[numero - 1]!;
+  return { texto, pecas, bola, linha, aperta: aperta!, outros };
+}
+
+/** Perto de quem aperta para chegar se a primeira marcação cair, e no caminho do nosso gol. */
+function cobre(
+  { aperta, bola }: Pick<ReturnType<typeof lerDefesa>, "aperta" | "bola">,
+  ponto: Ponto,
+) {
+  const maisPertoDoGol = distancia(ponto, NOSSO_GOL) < distancia(bola, NOSSO_GOL);
+  return maisPertoDoGol && distancia(ponto, aperta) <= 7;
 }
 
 /** Ângulo, em graus, entre o caminho do gol e o lugar de quem marca. */
