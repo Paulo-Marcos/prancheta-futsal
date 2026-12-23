@@ -2,7 +2,7 @@ import { ehAdversario, parteDe, POSICOES, type Desenho, type Peca } from "@/domi
 import { pontoDaBola, quadroApos, quadroDurante } from "@/dominio/jogada/quadro";
 import { rastrosDoPasso } from "@/dominio/jogada/rastro";
 import { bolaDoAdversario, comprimento } from "@/dominio/jogada/trajetoria";
-import { distancia, QUADRA, type Ponto } from "@/dominio/quadra/medidas";
+import { distancia, QUADRA, RECORTES, type Ponto } from "@/dominio/quadra/medidas";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { contraAtaque } from "./contraAtaque";
 import { marcacao } from "./marcacao";
@@ -11,6 +11,9 @@ import { saidaDePressao } from "./saidaDePressao";
 // O que a frase promete tem de estar no desenho: cada teste mede uma promessa.
 
 type Variante = Tatica["variantes"][number];
+
+/** Mais curta, `Setas.tsx` não a desenha: a ponta não deixa sobrar corpo. Em meia quadra; na inteira cresce. */
+const SETA_VISIVEL_EM_METROS = 0.8;
 
 const DE_LINHA = ["X1", "X2", "X3", "X4"] as const;
 const [deAlaAAla, noPivoDeles] = marcacao.variantes as [Variante, Variante];
@@ -24,7 +27,10 @@ describe.each([deAlaAAla, noPivoDeles, saidaCurta, bolaLonga, passeNaPonta, cond
       const escondidas = passosDe(desenho).flatMap((numero) =>
         POSICOES.filter((voce) => {
           const corrida = rastrosDoPasso(desenho, numero, voce).find(({ peca }) => peca === voce);
-          return corrida && comprimento(corrida.pontos) < 0.2;
+          return (
+            corrida &&
+            comprimento(corrida.pontos) < SETA_VISIVEL_EM_METROS * RECORTES[parteDe(desenho)].escala
+          );
         }).map((voce) => `passo ${numero}: ${voce}`),
       );
       expect(escondidas).toEqual([]);
@@ -105,6 +111,14 @@ describe("Bola longa no pivô", () => {
   });
 });
 
+it.each([saidaCurta, bolaLonga])("$nome: D e E sobem desde que a bola vai a P", ({ desenho }) => {
+  const recebe = desenho.passos.findIndex(({ bola }) => bola === "P") + 1;
+  expect(recebe).toBeGreaterThan(0);
+  for (const numero of passosDe(desenho).slice(recebe - 1)) {
+    expect(paramNoPasso(desenho, numero)).toEqual([]);
+  }
+});
+
 it.each([saidaCurta, bolaLonga])(
   "$nome: quem pressionava fica para trás da bola",
   ({ desenho }) => {
@@ -117,11 +131,25 @@ it.each([saidaCurta, bolaLonga])(
 );
 
 describe("Contra-ataque: o que o marcador faz decide a variante", () => {
+  it.each([passeNaPonta, conduz])(
+    "$nome: D e E correm do roubo ao passe ou chute",
+    ({ desenho }) => {
+      const soltura = desenho.passos.findIndex(({ bola }, i) => i > 0 && bola !== "P") + 1;
+      expect(soltura).toBeGreaterThan(2);
+      for (let numero = 2; numero < soltura; numero++)
+        expect(paramNoPasso(desenho, numero)).toEqual([]);
+    },
+  );
+
   it("em Passe na ponta, um sai em P e deixa D livre", () => {
     const [antes, depois, passe] = [2, 3, 4].map((n) => quadroApos(passeNaPonta.desenho, n).pecas);
     expect(depois!.P).toEqual(antes!.P);
     const aproximou = distancia(antes!.X4!, antes!.P!) - distancia(depois!.X4!, depois!.P!);
     expect(aproximou).toBeGreaterThan(2);
+    for (const nossa of POSICOES) {
+      const maior = distancia(antes!.X4!, depois!.X4!) > distancia(antes![nossa]!, depois![nossa]!);
+      expect([nossa, maior]).toEqual([nossa, true]);
+    }
     expect(distancia(depois!.X4!, depois!.P!)).toBeLessThan(4);
     for (const peca of DE_LINHA) {
       expect([peca, distancia(depois![peca]!, depois!.D!) > 4]).toEqual([peca, true]);
@@ -149,6 +177,14 @@ describe("Contra-ataque: o que o marcador faz decide a variante", () => {
 
 function passosDe(desenho: Desenho): number[] {
   return desenho.passos.map((_, i) => i + 1);
+}
+
+/** De D e E, quem não sobe mais de 2 m no passo: na transição, quem apoia não para. */
+function paramNoPasso(desenho: Desenho, numero: number): string[] {
+  const [antes, depois] = [numero - 1, numero].map((n) => quadroApos(desenho, n).pecas);
+  return (["D", "E"] as const)
+    .filter((peca) => antes![peca]![1] - depois![peca]![1] <= 2)
+    .map((peca) => `passo ${numero}: ${peca}`);
 }
 
 function bolaEm(desenho: Desenho, passos: number): Ponto {

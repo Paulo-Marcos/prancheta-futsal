@@ -48,7 +48,8 @@ corra mais do que dá no tempo da bola (corrida a 7 m/s, condução a 5, passe a
 não tem: estimativas nossas) e que cada posição tenha uma corrida de mais de 2 m, que é a folga do Treinar.
 
 O que a frase promete também se mede, em `frases.test.ts`: passe curto tapado tem adversário na linha da bola, marcador
-que sai se aproxima de P, marcador que segue corre atrás, e o passe que roubamos ia para um deles.
+que sai se aproxima de P, marcador que segue corre atrás, e o passe que roubamos ia para um deles. Na transição, D e E
+não param: do roubo ao passe ou chute no contra-ataque, e desde que a bola vai a P na saída.
 
 ## Fontes
 

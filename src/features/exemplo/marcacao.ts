@@ -46,7 +46,7 @@ export const marcacao: Tatica = {
             "A bola volta ao meio. P sai para apertar e os outros voltam.",
             {
               P: [10.6, 25.6],
-              D: [13.8, 31.4],
+              D: [14, 31.4],
               E: [6, 31.2],
               F: [10, 34.6],
               G: [10, 38.7],
@@ -59,7 +59,7 @@ export const marcacao: Tatica = {
             {
               E: [3.8, 29],
               P: [7.2, 28.4],
-              D: [11.2, 32.4],
+              D: [11, 32.6],
               F: [6.9, 33.5],
               G: [9.2, 38.7],
               X4: [7.6, 30.6],
@@ -96,7 +96,7 @@ export const marcacao: Tatica = {
             {
               F: [15.8, 36.2],
               E: [9, 36.5],
-              P: [11.2, 32],
+              P: [10.6, 32.2],
               G: [11.4, 38.7],
               X4: [17.6, 34.6],
               X3: [3.4, 31],
@@ -110,7 +110,7 @@ export const marcacao: Tatica = {
           ),
           passo(
             "Sem saída, o pivô devolve. P corta o passe e rouba a bola.",
-            { P: [13.8, 31.4] },
+            { P: [13.6, 31.2] },
             "P",
           ),
         ],
