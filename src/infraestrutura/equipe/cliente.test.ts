@@ -15,12 +15,13 @@ jest.mock("./navegador", () => ({ estaSemSinal: jest.fn(() => false), irPara: je
 
 const TATICA = criarTatica({ id: "a1", nome: "Saída", tipo: "Rotação", formacao: "3-1" });
 const rede = jest.fn<Promise<Response>, [URL | string, RequestInit]>();
+let entradas = 0;
 const entrar = (id: string, validade = 3600) =>
   AsyncStorage.setItem(
     "prancheta:equipe:sessao",
     JSON.stringify({
       access_token: `chave-de-${id}`,
-      refresh_token: "renovar",
+      refresh_token: `renovar-${++entradas}`,
       token_type: "bearer",
       expires_in: validade,
       expires_at: Math.floor(Date.now() / 1000) + validade,

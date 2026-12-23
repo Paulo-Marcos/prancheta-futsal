@@ -15,16 +15,23 @@ export async function subirServicoFalso(porta, site) {
   /** Endereço de cada pedido, para provar o que nunca passou por eles. */
   const pedidos = [];
   let atraso = 0;
-  let atrasados = /./;
+  /** As respostas que só saem quando a prova soltar. */
+  let presas = null;
+  /** De quem é cada chave de renovar. A usada ainda serve, como no servidor por alguns segundos. */
+  const renovacoes = new Map();
+  let renova = false;
 
   const servidor = createServer(async (pedido, resposta) => {
     const url = new URL(pedido.url, `http://127.0.0.1:${porta}`);
     pedidos.push(`${pedido.method} ${pedido.url} ${pedido.headers.referer ?? ""}`);
     let texto = "";
     for await (const pedaco of pedido) texto += pedaco;
-    // A pergunta que o navegador faz antes do pedido não conta: as duas somadas passariam do prazo do app.
-    if (atraso && pedido.method !== "OPTIONS" && atrasados.test(url.pathname)) {
-      await new Promise((pronto) => setTimeout(pronto, atraso));
+    if (atraso) await new Promise((pronto) => setTimeout(pronto, atraso));
+    // A pergunta que o navegador faz antes do pedido passa: preso fica o pedido.
+    if (pedido.method !== "OPTIONS" && presas?.quais.test(url.pathname)) {
+      const { pathname } = url;
+      const noAr = () => !resposta.destroyed;
+      await new Promise((soltar) => presas.respostas.push({ pathname, noAr, soltar }));
     }
     const responder = (status, corpo, cabecalhos) => {
       resposta.writeHead(status, {
@@ -84,6 +91,8 @@ export async function subirServicoFalso(porta, site) {
 
   function darSessao(url, corpo, responder) {
     if (url.searchParams.get("grant_type") !== "pkce") {
+      const pessoa = renova ? renovacoes.get(corpo.refresh_token) : undefined;
+      if (pessoa) return responder(200, montarSessao(pessoa));
       return responder(400, {
         error_code: "refresh_token_not_found",
         msg: "Refresh Token Not Found",
@@ -94,12 +103,18 @@ export async function subirServicoFalso(porta, site) {
     const desafio = createHash("sha256").update(corpo.code_verifier).digest("base64url");
     if (ida?.desafio !== desafio)
       return responder(400, { error_code: "bad_code_verifier", msg: "não" });
-    const { id, nome, email, chave } = ida.pessoa;
-    return responder(200, {
+    return responder(200, montarSessao(ida.pessoa));
+  }
+
+  function montarSessao(pessoa) {
+    const { id, nome, email, chave } = pessoa;
+    const renovacao = randomUUID();
+    renovacoes.set(renovacao, pessoa);
+    return {
       access_token: chave,
       token_type: "bearer",
       expires_in: 3600,
-      refresh_token: "renovar",
+      refresh_token: renovacao,
       provider_token: "segredo-do-google",
       user: {
         id,
@@ -108,7 +123,7 @@ export async function subirServicoFalso(porta, site) {
         user_metadata: { full_name: nome },
         app_metadata: {},
       },
-    });
+    };
   }
 
   await new Promise((pronto) => servidor.listen(porta, "127.0.0.1", pronto));
@@ -121,10 +136,28 @@ export async function subirServicoFalso(porta, site) {
       pessoas.set(nome, pessoa);
       return pessoa;
     },
-    /** Cada resposta, ou só as dos endereços pedidos. */
-    demorar(ms, quais = /./) {
+    /** Cada resposta. */
+    demorar(ms) {
       atraso = ms;
-      atrasados = quais;
+    },
+    /**
+     * As respostas destes endereços esperam, em vez de demorar um tempo fixo: a prova anda no passo da
+     * máquina. `noAr` diz de quais o app ainda espera a resposta; ele desiste depois de 15 s.
+     */
+    segurar(quais) {
+      const respostas = [];
+      presas = { quais, respostas };
+      return {
+        noAr: () => respostas.filter((presa) => presa.noAr()).map(({ pathname }) => pathname),
+        soltar() {
+          if (presas?.respostas === respostas) presas = null;
+          for (const { soltar } of respostas.splice(0)) soltar();
+        },
+      };
+    },
+    /** Sem isto, toda sessão vencida é recusada. */
+    renovar(sim) {
+      renova = sim;
     },
     /** Endereços em que um código de convite apareceu: tem de ser nenhum. */
     acharVazamentos: () => pedidos.filter((pedido) => CODIGO_DO_CONVITE.test(pedido)),

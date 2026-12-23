@@ -106,8 +106,22 @@ async function conferirTela({ pagina }, nome, { rola = false } = {}) {
 
 const novoLink = (tatica) =>
   new URL(escreverLink(tatica), "http://x").href.slice("http://x".length);
-/** Rede ruim, e ainda dentro do prazo em que o app espera uma resposta. */
-const DEMORA_EM_MS = 9000;
+/** Esperas com folga: a máquina pode estar carregada, e quem diz se demorou é o que ainda está no ar. */
+const COM_FOLGA_EM_MS = 20_000;
+/** O que estava preso chega, e o app faz o que faria com ele. */
+const soltarTudo = async (aparelho, presas) => {
+  presas.soltar();
+  await pausar(aparelho, 1500);
+};
+const irParaAba = ({ pagina }, nome) =>
+  pagina.getByText(nome, { exact: true }).locator("visible=true").last().click();
+/** Como se o tempo dela tivesse passado: o próximo pedido precisa renovar. */
+const vencerSessao = ({ pagina }) =>
+  pagina.evaluate(() => {
+    const chave = "prancheta:equipe:sessao";
+    const sessao = JSON.parse(localStorage.getItem(chave));
+    localStorage.setItem(chave, JSON.stringify({ ...sessao, expires_at: 1 }));
+  });
 const LISTA = { rola: true };
 const pausar = ({ pagina }, ms) => pagina.waitForTimeout(ms);
 const plantar = ({ pagina }, registros) =>
@@ -649,34 +663,123 @@ for (const tamanho of TAMANHOS) {
       await aparelho.pagina.getByLabel("Nome da equipe").fill(equipe);
       await aparelho.tocar("Criar equipe");
       await aparelho.ver("Quem está aqui");
-      const irParaAba = (nome) =>
-        aparelho.pagina.getByText(nome, { exact: true }).locator("visible=true").last().click();
+      aparelho.contexto.setDefaultTimeout(COM_FOLGA_EM_MS);
       const daConta = async () =>
         Object.keys(await lerAparelho(aparelho)).filter((chave) =>
           chave.startsWith("prancheta:equipe:"),
         );
       // A aba Equipe abre logo, com a leitura da lista ainda no ar. O aviso da saída também demora.
-      servico.demorar(DEMORA_EM_MS, /(ler_taticas|logout)$/);
+      const presas = servico.segurar(/(ler_taticas|logout)$/);
       try {
-        await irParaAba("Táticas");
+        await irParaAba(aparelho, "Táticas");
         await aparelho.ver(new RegExp(`^${equipe}`));
-        await irParaAba("Equipe");
+        await irParaAba(aparelho, "Equipe");
         await aparelho.tocar("Sua conta");
         await aparelho.tocar("Sair da conta");
         await aparelho.achar("Entrar com o Google").waitFor();
         assert.deepEqual(await daConta(), []);
-        // O que estava no ar chega agora.
-        await pausar(aparelho, DEMORA_EM_MS + 1500);
+        // Ela saiu sem esperar por nenhuma das duas, e as duas ainda vão chegar.
+        const noAr = presas.noAr().map((endereco) => endereco.split("/").at(-1));
+        assert.deepEqual(new Set(noAr), new Set(["ler_taticas", "logout"]));
+        await soltarTudo(aparelho, presas);
         assert.deepEqual(await daConta(), []);
         await aparelho.naoHa("Entre de novo", "heading");
-        await irParaAba("Táticas");
+        await irParaAba(aparelho, "Táticas");
         await aparelho.ver("Escanteio com bloqueio");
         await aparelho.naoHa(/Trocar$/);
         assert.equal(await aparelho.pagina.getByText(/não vale mais/).count(), 0);
         assert.deepEqual(await daConta(), []);
         assert.deepEqual(aparelho.erros, []);
       } finally {
-        servico.demorar(0);
+        presas.soltar();
+      }
+    };
+
+  provas[`fechar o app no meio de sair não cala a recusa que vem depois, em ${marca}`] =
+    async () => {
+      servidor.publicar(comEquipe);
+      const pessoa = await servico.cadastrar(`Caio ${tamanho.width}`);
+      const aparelho = await novoAparelho(tamanho);
+      await aparelho.irPara("/equipe");
+      await entrarComo(aparelho, pessoa.nome);
+      await aparelho.pagina.getByLabel("Nome da equipe").fill(`Meio ${tamanho.width}`);
+      await aparelho.tocar("Criar equipe");
+      await aparelho.ver("Quem está aqui");
+      await aparelho.irPara(novoLink(montarTatica("s1", { nome: "Já é da equipe" })));
+      await aparelho.tocar("Guardar");
+      await aparelho.tocar(/^Meio/);
+      await aparelho.pagina.waitForURL(/\/tatica\/.+/);
+      const id = aparelho.pagina.url().split("/tatica/")[1];
+      await aparelho.irPara("/equipe");
+      await aparelho.tocar("Sua conta");
+      await vencerSessao(aparelho);
+      const presas = servico.segurar(/token$/);
+      let reaberto;
+      try {
+        await aparelho.tocar("Sair da conta");
+        await pausar(aparelho, 500);
+        assert.equal(presas.noAr().length, 1, "sair espera a sessão se renovar");
+        reaberto = await outraAba(aparelho);
+        await aparelho.pagina.close();
+      } finally {
+        presas.soltar();
+      }
+
+      // A pessoa segue dentro: a sessão se renova e o que ela tem na equipe abre.
+      servico.renovar(true);
+      await reaberto.irPara("/");
+      await reaberto.ver("Já é da equipe");
+      await reaberto.irPara(`/tatica/${id}/detalhes`);
+      await reaberto.pagina.getByLabel("Nome", { exact: true }).fill("Mudei depois");
+      await pausar(reaberto, 1500);
+      await vencerSessao(reaberto);
+      servico.renovar(false);
+      await reaberto.irPara("/");
+      await reaberto.ver("Entre de novo");
+      await reaberto.ver(/A equipe ainda não viu: Mudei depois/);
+      const guardadas = Object.keys(await lerAparelho(reaberto));
+      assert.ok(!guardadas.some((chave) => chave.startsWith("prancheta:tatica:")));
+      assert.ok(guardadas.some((chave) => chave.startsWith("prancheta:equipe:rascunho:")));
+      assert.deepEqual(reaberto.erros, []);
+    };
+
+  provas[`criar outra equipe com a lista ainda no ar deixa a pessoa nela, em ${marca}`] =
+    async () => {
+      servidor.publicar(comEquipe);
+      const pessoa = await servico.cadastrar(`Ivo ${tamanho.width}`);
+      const [primeira, segunda] = [`Uma ${tamanho.width}`, `Outra ${tamanho.width}`];
+      const aparelho = await novoAparelho(tamanho);
+      await aparelho.irPara("/equipe");
+      await entrarComo(aparelho, pessoa.nome);
+      await aparelho.pagina.getByLabel("Nome da equipe").fill(primeira);
+      await aparelho.tocar("Criar equipe");
+      await aparelho.ver("Quem está aqui");
+      aparelho.contexto.setDefaultTimeout(COM_FOLGA_EM_MS);
+      const presas = servico.segurar(/ler_taticas$/);
+      try {
+        await irParaAba(aparelho, "Táticas");
+        await aparelho.ver(new RegExp(`^${primeira}`));
+        await irParaAba(aparelho, "Equipe");
+        await aparelho.tocar(/Trocar$/);
+        await aparelho.tocar("Criar outra equipe");
+        await aparelho.pagina.getByLabel("Nome da equipe").last().fill(segunda);
+        await aparelho.tocar("Criar equipe");
+        await aparelho
+          .achar(new RegExp(`${segunda}.*Trocar$`))
+          .last()
+          .waitFor();
+        assert.ok(presas.noAr().length > 0, "a leitura de antes ainda vai chegar");
+        await soltarTudo(aparelho, presas);
+        await irParaAba(aparelho, "Táticas");
+        await aparelho
+          .achar(new RegExp(`${segunda}.*Trocar$`))
+          .last()
+          .waitFor();
+        await aparelho.ver("A equipe ainda não tem táticas");
+        assert.equal(await aparelho.pagina.getByText(/Você não está mais em/).count(), 0);
+        assert.deepEqual(aparelho.erros, []);
+      } finally {
+        presas.soltar();
       }
     };
 
