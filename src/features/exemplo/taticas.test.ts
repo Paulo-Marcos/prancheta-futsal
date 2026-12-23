@@ -1,15 +1,17 @@
 import { problemasDaCobranca, type Cobranca } from "@/dominio/jogada/bolaParada";
-import { ehAdversario, POSICOES, type Desenho, type Peca } from "@/dominio/jogada/jogada";
+import { ehAdversario, parteDe, POSICOES, type Desenho, type Peca } from "@/dominio/jogada/jogada";
 import { pontoDaBola, quadroApos, quadroDurante } from "@/dominio/jogada/quadro";
 import { barraDoBloqueio, rastrosDoPasso } from "@/dominio/jogada/rastro";
-import { comprimento } from "@/dominio/jogada/trajetoria";
+import { bolaDoAdversario, comprimento } from "@/dominio/jogada/trajetoria";
 import { problemasDoDesenho } from "@/dominio/jogada/validarDesenho";
-import { distancia, QUADRA, type Ponto } from "@/dominio/quadra/medidas";
+import { distancia, QUADRA, RECORTES, type Ponto } from "@/dominio/quadra/medidas";
 import { TATICAS_DE_EXEMPLO } from "./taticas";
 
+/** Medidas de meia quadra. Na inteira a peça e a bola são maiores, e tudo cresce junto: ver `escalaDe`. */
 const ESPACO_MINIMO_EM_METROS = 1.6;
-/** Mais perto do que isto, o marcador corta a bola com o pé. */
+/** Mais perto do que isto, o adversário de quem passa corta a bola com o pé. */
 const ALCANCE_EM_METROS = 1;
+const SETA_MINIMA_EM_METROS = 1.4;
 /** Medidas de quem desenha: a barra e o anel mudam quando a peça é você. */
 const BARRA = { nossa: 1.1, voce: 1.4, grossura: 0.4, meiaLargura: 1.15 };
 const RAIO_DO_DESENHO = { adversario: 0.78, nossa: 1, voce: 1.43 };
@@ -35,7 +37,7 @@ describe.each(variantes)("$nome", ({ desenho, quandoUsar }) => {
     expect(atropelos(desenho)).toEqual([]);
   });
 
-  it("passa e chuta fora do alcance dos marcadores", () => {
+  it("passa e chuta fora do alcance de quem está sem a bola, menos de quem a rouba", () => {
     expect(cortes(desenho)).toEqual([]);
   });
 
@@ -52,7 +54,9 @@ describe.each(variantes)("$nome", ({ desenho, quandoUsar }) => {
       rastrosDoPasso(desenho, i + 1, "E").filter((rastro) => rastro.peca === "bola"),
     );
     expect(caminhos.length).toBeGreaterThan(0);
-    for (const { pontos } of caminhos) expect(comprimento(pontos)).toBeGreaterThan(1.4);
+    for (const { pontos } of caminhos) {
+      expect(comprimento(pontos)).toBeGreaterThan(SETA_MINIMA_EM_METROS * escalaDe(desenho));
+    }
   });
 
   it("diz quando usar e explica cada passo", () => {
@@ -61,13 +65,18 @@ describe.each(variantes)("$nome", ({ desenho, quandoUsar }) => {
   });
 });
 
-it("leva as três táticas principais até a finalização, cada uma com duas variantes", () => {
+/** Onde a tática não é de finalizar, ela acaba quando a situação se resolve. */
+const SEM_FINALIZACAO = ["Marcação", "Saída de pressão"];
+
+it("leva as táticas principais até o fim, cada uma com duas variantes", () => {
   const principais = TATICAS_DE_EXEMPLO.filter((tatica) => tatica.tipo !== "Movimentação");
-  expect(principais).toHaveLength(3);
-  for (const { variantes: opcoes } of principais) {
+  expect(principais).toHaveLength(6);
+  for (const { tipo, variantes: opcoes } of principais) {
     expect(opcoes).toHaveLength(2);
     for (const { desenho } of opcoes) {
-      expect(Array.isArray(desenho.passos.at(-1)!.bola)).toBe(true);
+      const { bola } = desenho.passos.at(-1)!;
+      if (SEM_FINALIZACAO.includes(tipo)) expect(POSICOES).toContain(bola);
+      else expect(Array.isArray(bola)).toBe(true);
     }
   }
 });
@@ -115,14 +124,19 @@ it("não repete identificador, que vira endereço da página", () => {
   expect(new Set(ids).size).toBe(ids.length);
 });
 
+function escalaDe(desenho: Desenho): number {
+  return RECORTES[parteDe(desenho)].escala;
+}
+
 function encostos(desenho: Desenho): string[] {
   const achados: string[] = [];
+  const espaco = ESPACO_MINIMO_EM_METROS * escalaDe(desenho);
   for (let passos = 0; passos <= desenho.passos.length; passos++) {
     const pecas = Object.entries(quadroApos(desenho, passos).pecas) as [Peca, Ponto][];
     for (const [nossa, ponto] of pecas.filter(([peca]) => !ehAdversario(peca))) {
       for (const [outra, dela] of pecas) {
         const metros = distancia(ponto, dela);
-        if (outra !== nossa && metros < ESPACO_MINIMO_EM_METROS) {
+        if (outra !== nossa && metros < espaco) {
           achados.push(`passo ${passos}: ${nossa} a ${metros.toFixed(2)} m de ${outra}`);
         }
       }
@@ -132,6 +146,7 @@ function encostos(desenho: Desenho): string[] {
 }
 
 function atropelos(desenho: Desenho): string[] {
+  const espaco = ESPACO_MINIMO_EM_METROS * escalaDe(desenho);
   return cadaPasso(desenho, (numero) => {
     const mexidas = Object.keys(desenho.passos[numero - 1]!.movimentos) as Peca[];
     const pares = mexidas.flatMap((peca) =>
@@ -143,7 +158,7 @@ function atropelos(desenho: Desenho): string[] {
       .filter(([peca, outra]) =>
         INSTANTES.some((t) => {
           const { pecas } = quadroDurante(desenho, numero, t);
-          return distancia(pecas[peca]!, pecas[outra]!) < ESPACO_MINIMO_EM_METROS;
+          return distancia(pecas[peca]!, pecas[outra]!) < espaco;
         }),
       )
       .map(([peca, outra]) => `${peca} passa por cima de ${outra}`);
@@ -162,7 +177,8 @@ function barrasCobertas(desenho: Desenho): string[] {
           const raio = ehAdversario(peca) ? "adversario" : peca === voce ? "voce" : "nossa";
           return INSTANTES.some((t) => {
             const ponto = quadroDurante(desenho, numero, t).pecas[peca]!;
-            return distanciaDaBarra(barra, barra.quem === voce, ponto) < RAIO_DO_DESENHO[raio];
+            const perto = distanciaDaBarra(barra, barra.quem === voce, ponto, escalaDe(desenho));
+            return perto < RAIO_DO_DESENHO[raio];
           });
         })
         .map((peca) => `a barra de ${barra.quem} cobre ${peca} quando você é ${voce}`),
@@ -174,9 +190,10 @@ function distanciaDaBarra(
   { centro, angulo }: NonNullable<ReturnType<typeof barraDoBloqueio>>,
   ehVoce: boolean,
   [x, y]: Ponto,
+  escala: number,
 ): number {
   const radianos = (angulo * Math.PI) / 180;
-  const [dx, dy] = [x - centro[0], y - centro[1]];
+  const [dx, dy] = [(x - centro[0]) / escala, (y - centro[1]) / escala];
   const aFrente = dx * Math.cos(radianos) + dy * Math.sin(radianos);
   const aoLado = Math.abs(dy * Math.cos(radianos) - dx * Math.sin(radianos));
   const perto = ehVoce ? BARRA.voce : BARRA.nossa;
@@ -186,25 +203,30 @@ function distanciaDaBarra(
   );
 }
 
+/** Quem toma a bola é o único do outro lado que a alcança: outro no caminho a teria cortado antes. */
 function cortes(desenho: Desenho): string[] {
+  const alcance = ALCANCE_EM_METROS * escalaDe(desenho);
   return cadaPasso(desenho, (numero) => {
-    const conduzida = quadroApos(desenho, numero - 1).bola === quadroApos(desenho, numero).bola;
-    if (conduzida) return [];
+    const { bola: recebedor } = quadroApos(desenho, numero);
+    if (quadroApos(desenho, numero - 1).bola === recebedor) return [];
+    const deles = bolaDoAdversario(desenho, numero);
     return (Object.keys(desenho.inicio.pecas) as Peca[])
-      .filter(ehAdversario)
-      .filter((marcador) =>
+      .filter((peca) => ehAdversario(peca) !== deles && peca !== recebedor)
+      .filter((peca) =>
         INSTANTES.some((t) => {
           const { pecas, bola } = quadroDurante(desenho, numero, t);
-          return distancia(pecas[marcador]!, bola) < ALCANCE_EM_METROS;
+          return distancia(pecas[peca]!, bola) < alcance;
         }),
       )
-      .map((marcador) => `${marcador} alcança a bola`);
+      .map((peca) => `${peca} alcança a bola`);
   });
 }
 
 function saidasDaQuadra(desenho: Desenho): string[] {
   return cadaPasso(desenho, (numero) => {
-    const antes = pontoDaBola(quadroApos(desenho, numero - 1));
+    const parte = parteDe(desenho);
+    const foraDaQuadra = foraDasLinhas(RECORTES[parte].linhas);
+    const antes = pontoDaBola(quadroApos(desenho, numero - 1), parte);
     const { bola } = quadroApos(desenho, numero);
     const instantes = INSTANTES.map((t) => quadroDurante(desenho, numero, t));
     const pecas = (Object.keys(desenho.inicio.pecas) as Peca[])
@@ -222,9 +244,10 @@ function saidasDaQuadra(desenho: Desenho): string[] {
 }
 
 /** A linha faz parte da quadra. A folga é só do arredondamento da conta. */
-function foraDaQuadra([x, y]: Ponto): boolean {
+function foraDasLinhas([de, ate]: readonly [number, number]) {
   const folga = 0.001;
-  return x < -folga || x > QUADRA.largura + folga || y < -folga;
+  return ([x, y]: Ponto) =>
+    x < -folga || x > QUADRA.largura + folga || y < de - folga || y > ate + folga;
 }
 
 function cadaPasso(desenho: Desenho, conferir: (numero: number) => string[]): string[] {
