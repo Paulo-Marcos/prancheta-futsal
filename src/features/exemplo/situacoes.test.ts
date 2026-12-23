@@ -3,6 +3,7 @@ import { pontoDaBola, quadroApos } from "@/dominio/jogada/quadro";
 import { bolaDoAdversario, comprimento, trajetoriasDoPasso } from "@/dominio/jogada/trajetoria";
 import { TOLERANCIA_EM_METROS } from "@/dominio/jogada/treinarPosicao";
 import { distancia, QUADRA, type Ponto } from "@/dominio/quadra/medidas";
+import { contraAtaque } from "./contraAtaque";
 import { marcacao } from "./marcacao";
 import { saidaDePressao } from "./saidaDePressao";
 
@@ -13,7 +14,7 @@ const DOMINIO_EM_SEGUNDOS = 0.8;
 const NOSSO_GOL: Ponto = [QUADRA.largura / 2, QUADRA.comprimento];
 const LINHA_DO_MEIO = QUADRA.meioCampo;
 
-const variantes = [marcacao, saidaDePressao].flatMap(({ nome, variantes: opcoes }) =>
+const variantes = [marcacao, saidaDePressao, contraAtaque].flatMap(({ nome, variantes: opcoes }) =>
   opcoes.map((variante) => ({ ...variante, nome: `${nome}, ${variante.nome}` })),
 );
 
@@ -142,6 +143,46 @@ describe.each(saidaDePressao.variantes)("saída com o goleiro: $nome", ({ desenh
       (peca) => inicio[peca]![1] > LINHA_DO_MEIO && fim.pecas[peca]![1] > bola,
     );
     expect(batidos.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe.each(contraAtaque.variantes)("contra-ataque: $nome", ({ desenho }) => {
+  it("começa com a bola roubada no nosso campo", () => {
+    expect(bolaDoAdversario(desenho, 1)).toBe(true);
+    const roubada = quadroApos(desenho, 1);
+    expect(roubada.bola).toBe("P");
+    expect(pontoDaBola(roubada, "inteira")[1]).toBeGreaterThan(LINHA_DO_MEIO);
+  });
+
+  it("são três nossos contra dois do roubo até a finalização, com F na cobertura", () => {
+    for (let passos = 1; passos < desenho.passos.length; passos++) {
+      const quadro = quadroApos(desenho, passos);
+      const [, bola] = pontoDaBola(quadro, "inteira");
+      const naFrente = (["X1", "X2", "X3", "X4"] as const).filter(
+        (peca) => quadro.pecas[peca]![1] < bola,
+      );
+      expect(naFrente.every((peca) => peca === "X3" || peca === "X4")).toBe(true);
+      expect(quadro.pecas.F![1]).toBeGreaterThan(bola + 5);
+    }
+  });
+
+  it("quem conduz vai pelo meio, com um de cada lado", () => {
+    const { P, D, E } = quadroApos(desenho, 2).pecas;
+    expect(Math.abs(P![0] - NOSSO_GOL[0])).toBeLessThan(2);
+    expect(D![0] - P![0]).toBeGreaterThan(5);
+    expect(P![0] - E![0]).toBeGreaterThan(5);
+  });
+
+  it("quem ficou para trás volta correndo e não alcança", () => {
+    for (let passos = 2; passos < desenho.passos.length; passos++) {
+      const antes = quadroApos(desenho, passos - 1).pecas;
+      const quadro = quadroApos(desenho, passos);
+      const bola = pontoDaBola(quadro, "inteira");
+      for (const peca of ["X1", "X2"] as const) {
+        expect(quadro.pecas[peca]![1]).toBeLessThanOrEqual(antes[peca]![1]);
+        expect(distancia(quadro.pecas[peca]!, bola)).toBeGreaterThan(4);
+      }
+    }
   });
 });
 

@@ -70,7 +70,7 @@ const SEM_FINALIZACAO = ["Marcação", "Saída de pressão"];
 
 it("leva as táticas principais até o fim, cada uma com duas variantes", () => {
   const principais = TATICAS_DE_EXEMPLO.filter((tatica) => tatica.tipo !== "Movimentação");
-  expect(principais).toHaveLength(5);
+  expect(principais).toHaveLength(6);
   for (const { tipo, variantes: opcoes } of principais) {
     expect(opcoes).toHaveLength(2);
     for (const { desenho } of opcoes) {

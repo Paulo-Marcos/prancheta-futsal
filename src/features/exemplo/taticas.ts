@@ -1,5 +1,6 @@
 import type { Ponto } from "@/dominio/quadra/medidas";
 import type { Tatica } from "@/dominio/tatica/tatica";
+import { contraAtaque } from "./contraAtaque";
 import { marcacao } from "./marcacao";
 import { desenho, passo, type Inicio, type Rota } from "./montar";
 import { saidaDePressao } from "./saidaDePressao";
@@ -326,4 +327,5 @@ export const TATICAS_DE_EXEMPLO: readonly Tatica[] = [
   diagonal,
   marcacao,
   saidaDePressao,
+  contraAtaque,
 ];
