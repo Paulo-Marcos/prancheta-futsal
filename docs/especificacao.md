@@ -28,7 +28,9 @@ acesso para todos e sem desculpa.
   sido treinada.
 - Quem está numa equipe escolhe onde está: na equipe ou em "Só neste celular". Os exemplos ficam só no celular.
 - Levar do celular para a equipe é copiar: a tática daqui fica onde está, e o treino leva junto as que cita.
+  O que a equipe não aceitar não segura o resto, e a tela diz qual foi e por quê.
 - Duas pessoas editando a mesma tática, ou o mesmo treino: quem grava depois é avisado, e nada se perde.
+- O que uma pessoa mudou nunca vai para a equipe em nome de outra, mesmo com as duas no mesmo celular.
 - Limites de tamanho, com aviso na tela: 20 variantes por tática e 100 itens por treino.
 - Tetos contra abuso, bem acima do uso normal: 10 equipes por dono, 500 táticas e 2000 treinos por equipe.
 - Catálogo de movimentos prontos para copiar e ajustar.

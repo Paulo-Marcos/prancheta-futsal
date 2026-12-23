@@ -253,15 +253,21 @@ o que muda é o lugar, escolhido no topo de Táticas e de Treinos. Sem equipe, o
 - **Faixa** é uma linha acima da lista, e a lista encolhe para ela caber. A de algo que espera envio é um botão.
 - **"Estudaram 3 de 5"** conta todas as pessoas da equipe, também técnico e editores. Sem leitura nesta abertura não há
   número, nem uma estimativa: a linha vira "Quem estudou".
+- **O painel do seletor** diz o que troca: "Ver táticas de" em Táticas, "Ver treinos de" em Treinos.
+- **Um aviso de cada vez:** com faixa, mudança por enviar ou equipe vazia, "Deixe na tela inicial" espera.
 - **Quem estudou** começa por quem falta.
 - **Em Levar**, vem marcado o que não pede escolha. Treino que já passou e tática que a equipe apagou vêm sem marca, com
   o motivo embaixo do nome.
 - **A janela de quem não conseguiu gravar** diz em cada botão para onde vai o que a pessoa fez. Fechá-la volta à edição
   ou, na lista, deixa a mudança esperando na faixa.
+- **Voltar a editar com mudança por enviar** pergunta antes: "Continuar a minha" ou "Descartar a minha", e descartar pede
+  confirmação. Quem vem da faixa já escolheu, e segue direto.
 
 Estados sem desenho, montados com as mesmas peças: equipe nunca aberta neste celular e sem internet; servidor com
 defeito; tática apagada, permissão perdida, equipe cheia ou documento recusado na hora de gravar; sessão vencida; nada
-a levar; treinos vazios; edição interrompida; quem mudou antes foi a própria pessoa; sair com mudança pendente.
+a levar; treinos vazios; edição interrompida; quem mudou antes foi a própria pessoa; sair com mudança pendente;
+continuar ou descartar a mudança; outra pessoa entrou no celular; treino cancelado por alguém; nome comprido em Levar; o que
+não coube no celular; "A equipe não abriu", quando o código dela não chega.
 
 ## Capturas
 
