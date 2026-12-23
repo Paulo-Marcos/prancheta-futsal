@@ -389,6 +389,51 @@ for (const tamanho of TAMANHOS) {
     assert.deepEqual([tecnico.erros, atleta.erros], [[], []]);
   };
 
+  provas[`tática com vídeo: a equipe fica com a orientação, e quem leva sabe, em ${marca}`] =
+    async () => {
+      servidor.publicar(comEquipe);
+      const nome = `Vera ${tamanho.width}`;
+      const equipe = `Vídeo ${tamanho.width}`;
+      await servico.cadastrar(nome);
+      const videos = [{ url: "https://youtu.be/dQw4w9WgXcQ", nome: "Final" }];
+      const texto = "Sem pressa.\nEspere o D.";
+      const minha = { ...montarTatica("v1", { nome: "Com vídeo" }), texto, videos };
+      const pessoa = await novoAparelho(tamanho);
+      await pessoa.irPara("/");
+      await plantar(pessoa, { "prancheta:tatica:v1": minha });
+      await pessoa.irPara("/equipe");
+      await entrarComo(pessoa, nome);
+      await pessoa.pagina.getByLabel("Nome da equipe").fill(equipe);
+      await pessoa.tocar("Criar equipe");
+      await verNoTopo(pessoa, `Levar para ${equipe}`);
+      await pessoa.ver(/Os vídeos ainda não vão: eles ficam só neste celular\./);
+      await conferirTela(pessoa, "levar-com-video", LISTA);
+      // O banco recusaria a tática inteira por causa do campo que não conhece.
+      await pessoa.tocar("Levar 1 tática");
+      await pessoa.ver("Pronto, a equipe já vê");
+      await pessoa.tocar("Ver táticas da equipe");
+      await pessoa.ver("Com vídeo");
+      const daMinha = JSON.parse((await lerAparelho(pessoa))["prancheta:tatica:v1"]);
+      assert.deepEqual(daMinha.videos, videos);
+
+      const outra = { ...minha, id: "v2", nome: "Outra com vídeo" };
+      await pessoa.irPara(novoLink(outra));
+      await pessoa.tocar("Guardar");
+      await pessoa.ver("A equipe toda vê, mas sem os vídeos");
+      await conferirTela(pessoa, "guardar-onde-com-video");
+      await pessoa.tocar(new RegExp(`^${equipe}`));
+      await pessoa.pagina.waitForURL(/\/tatica\//);
+      await pessoa.naoHa(/vídeo/i);
+      await pessoa.tocar(/^Dicas/);
+      await pessoa.ver("Espere o D.");
+      await conferirTela(pessoa, "dicas-na-equipe");
+      await pessoa.tocar("Mudar orientação");
+      await pessoa.ver("Orientação para a equipe");
+      await pessoa.naoHa(/vídeo/i);
+      await conferirTela(pessoa, "detalhes-na-equipe");
+      assert.deepEqual(pessoa.erros, []);
+    };
+
   provas[`mudar a mesma tática e ficar sem internet, em ${marca}`] = async () => {
     servidor.publicar(comEquipe);
     const nomes = { tecnico: `Bia ${tamanho.width}`, editor: `Gil ${tamanho.width}` };
