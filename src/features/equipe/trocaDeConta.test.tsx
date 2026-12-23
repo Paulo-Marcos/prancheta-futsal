@@ -547,15 +547,21 @@ describe("a pessoa muda de equipe com uma leitura no ar", () => {
     },
   ];
 
+  /** Com as equipes de antes já no aparelho, a um passo do gesto. */
+  async function chegarAoGesto(gesto: string, antes: readonly EquipeNoBanco[]) {
+    ligarServidor(async () => servidor);
+    const gravar = await chegarAoUltimoPasso(GRAVACOES.find(({ nome }) => nome === gesto)!);
+    mudarEquipes(antes);
+    await guardarEscolhida(antes[0]!.id);
+    await atualizarDeNovo(antes[0]!.id);
+    expect(await daPessoa()).toEqual(antes.map(({ nome }) => nome));
+    return gravar;
+  }
+
   describe.each(MUDANCAS)("$gesto", ({ gesto, antes, depois, ativa }) => {
     /** A leitura começa antes do gesto, e a resposta dela só chega depois dele. */
     async function mudarComLeituraNoAr(tabela: string, ler: () => Promise<unknown>) {
-      ligarServidor(async () => servidor);
-      const gravar = await chegarAoUltimoPasso(GRAVACOES.find(({ nome }) => nome === gesto)!);
-      mudarEquipes(antes);
-      await guardarEscolhida(antes[0]!.id);
-      await atualizarDeNovo(antes[0]!.id);
-      expect(await daPessoa()).toEqual(antes.map(({ nome }) => nome));
+      const gravar = await chegarAoGesto(gesto, antes);
       const soltar = segurar(tabela);
       const lendo = ler();
       await passar();
@@ -581,6 +587,49 @@ describe("a pessoa muda de equipe com uma leitura no ar", () => {
       const lida = await mudarComLeituraNoAr("perfil", criarLeitura({}));
       expect(lida).toMatchObject({ equipes: depois.map(({ nome }) => ({ nome })) });
       await conferir();
+    });
+  });
+
+  describe.each([
+    ["da lista", "ler_taticas", () => atualizarDeNovo("leoes")],
+    ["da aba Equipe", "perfil", () => criarLeitura({})()],
+  ])("a leitura %s", (_, tabela, ler) => {
+    const conferirAsDuas = async () => {
+      expect(await daPessoa()).toEqual(["Azul", "Leões"]);
+      expect(await conferirSaida()).toBeNull();
+    };
+
+    it("não desfaz a equipe criada quando a resposta do servidor se perdeu", async () => {
+      const criar = await chegarAoGesto("criar equipe", [LEOES]);
+      const soltar = segurar(tabela);
+      const lendo = ler();
+      await passar();
+      aoGravar = () => {
+        mudarEquipes([NOVA, LEOES]);
+        throw new TypeError("Failed to fetch");
+      };
+      await criar();
+      // Para o app, falhou: ele não a levou para a nova.
+      expect((await lerEquipeAtiva())?.nome).toBe("Leões");
+      await soltar();
+      await lendo;
+      await conferirAsDuas();
+    });
+
+    it("nem a que começa com o pedido já no ar", async () => {
+      const criar = await chegarAoGesto("criar equipe", [LEOES]);
+      aoGravar = () => mudarEquipes([NOVA, LEOES]);
+      const soltarPedido = segurar("criar_equipe");
+      await criar();
+      const soltar = segurar(tabela);
+      const lendo = ler();
+      await passar();
+      expect(gravacoes).toEqual([]);
+      await soltarPedido();
+      expect(gravacoes).toHaveLength(1);
+      await soltar();
+      await lendo;
+      await conferirAsDuas();
     });
   });
 });
@@ -623,6 +672,34 @@ describe("quem saiu porque quis, com uma leitura no ar", () => {
     await soltar();
     expect(await leitura).toEqual({ estado: "fora", falha: null });
     await semNinguem();
+  });
+
+  /** Outra aba não conta as gravações desta: aqui só a conferência de quem está dentro protege. */
+  describe("a sessão sai por outra aba", () => {
+    it.each(["equipe", "ler_taticas", "ler_treinos"])(
+      "a da lista (%s) não traz a equipe de volta ao aparelho",
+      async (tabela) => {
+        await abrirADaDani();
+        const soltar = segurar(tabela);
+        const lista = atualizarDeNovo("leoes");
+        await passar();
+        expect(await sair("dani")).toEqual({ valor: null });
+        await soltar();
+        await lista;
+        await semNinguem();
+      },
+    );
+
+    it("a da aba Equipe também não", async () => {
+      await abrirADaDani();
+      const soltar = segurar("perfil");
+      const leitura = criarLeitura({})();
+      await passar();
+      expect(await sair("dani")).toEqual({ valor: null });
+      await soltar();
+      expect(await leitura).toEqual({ estado: "fora", falha: null });
+      await semNinguem();
+    });
   });
 
   it("a que ia pedir as equipes quando a sessão saiu não diz que a entrada deixou de valer", async () => {
