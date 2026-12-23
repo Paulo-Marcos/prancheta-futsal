@@ -273,9 +273,9 @@ describe("mudar na equipe", () => {
   });
 
   it("outra pessoa entrou em outra aba: não grava em nome dela, e diz", async () => {
-    const { estado } = await comEquipe("dono");
+    const { estado, porDentro } = await comEquipe("dono");
     await abrir("/tatica/a1/detalhes");
-    estado.eu = "Edi";
+    await porDentro("Edi");
     await fireEvent.changeText(screen.getByLabelText("Nome"), "Da Dani");
     await tocar("Salvar tática");
     expect(estado.gravadas).toEqual([]);
@@ -297,7 +297,11 @@ describe("mudar na equipe", () => {
     afterEach(() => void (global.fetch = deVerdade));
 
     it.each([
-      ["o site responde: o app mudou", () => Promise.resolve({ ok: true }), "O app foi atualizado"],
+      [
+        "o site responde: não é a internet",
+        () => Promise.resolve({ ok: true }),
+        "Faltou baixar uma parte do app",
+      ],
       ["nada responde", () => Promise.reject(new TypeError()), "Sem internet para salvar"],
       ["a resposta não serve", () => Promise.resolve({ ok: false }), "Sem internet para salvar"],
     ])("%s, e a mudança fica guardada", async (_, responder, titulo) => {
@@ -310,6 +314,68 @@ describe("mudar na equipe", () => {
       expect(rede).toHaveBeenCalledWith("/", expect.objectContaining({ method: "HEAD" }));
       expect(await guardado("prancheta:equipe:rascunho:")).toHaveLength(1);
     });
+
+    /** O site responde, e o código não vem até o teste deixar. Ninguém sabe se saiu versão nova. */
+    async function semOCodigo({ comCopia = true } = {}) {
+      const { servidor } = await comEquipe("editor");
+      await plantarLocal("m1", "Só minha");
+      if (comCopia) {
+        await abrir("/");
+        await screen.unmount();
+      }
+      contarGravacao();
+      rede.mockReset().mockResolvedValue({ ok: true });
+      ligarServidor(() => Promise.reject(new Error("o arquivo não veio")));
+      return () => ligarServidor(async () => servidor);
+    }
+    const FECHE = /feche o app e abra outra vez/;
+    const conferirQueNaoAfirma = () => {
+      expect(screen.getByText(FECHE)).toBeOnTheScreen();
+      expect(screen.queryByText(/foi atualizado|problema é nosso|Sem internet/)).toBeNull();
+    };
+
+    it("ao salvar, tenta de novo primeiro, e a que falhou só uma vez sobe", async () => {
+      const chegar = await semOCodigo();
+      await editarNome("Do Edi");
+      await tocar("Salvar tática");
+      conferirQueNaoAfirma();
+      expect(
+        screen.getByText(
+          "A mudança está guardada neste celular. Tente de novo. Se continuar assim, feche o app e abra outra vez.",
+        ),
+      ).toBeOnTheScreen();
+      chegar();
+      await tocar("Tentar de novo");
+      expect(await guardado("prancheta:equipe:rascunho:")).toEqual([]);
+      expect(screen.getByText("Do Edi")).toBeOnTheScreen();
+    });
+
+    it.each(["/", "/treinos"])(
+      "a faixa de %s diz o que fazer, com a lista embaixo",
+      async (rota) => {
+        await semOCodigo();
+        await abrir(rota);
+        expect(
+          screen.getByText(
+            "Não deu para atualizar. Se continuar assim, feche o app e abra outra vez.",
+          ),
+        ).toBeOnTheScreen();
+        conferirQueNaoAfirma();
+      },
+    );
+
+    it.each(["/", "/treinos", "/tatica/a1", "/treinos/t1"])(
+      "sem cópia, %s diz que a equipe não abriu, e tentar de novo a abre",
+      async (rota) => {
+        const chegar = await semOCodigo({ comCopia: false });
+        await abrir(rota);
+        expect(screen.getByText("A equipe não abriu")).toBeOnTheScreen();
+        conferirQueNaoAfirma();
+        chegar();
+        await tocar("Tentar de novo");
+        expect(screen.queryByText("A equipe não abriu")).toBeNull();
+      },
+    );
   });
 
   it("o papel mudou no meio: diz isso", async () => {

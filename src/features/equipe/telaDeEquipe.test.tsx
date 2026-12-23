@@ -7,9 +7,9 @@ import {
   entrarCom,
   esperarAVolta,
   EU,
-  guardarSessaoDe,
   montarEquipe,
   OUTRA,
+  porDentro,
   rotas,
   valor,
 } from "./equipeDeTeste";
@@ -43,15 +43,15 @@ function sozinho() {
 }
 const DICA = /^Toque em quem vai ficar no seu lugar/;
 async function abrir(...equipes: Parameters<typeof entrarCom>) {
-  entrarCom(...equipes);
+  await entrarCom(...equipes);
   await render(<TelaDeEquipe />);
 }
 beforeEach(() => AsyncStorage.clear());
 
 describe("antes de entrar", () => {
-  beforeEach(() => {
-    entrarCom();
-    conta.lerConta.mockResolvedValue(valor(null));
+  beforeEach(async () => {
+    await entrarCom();
+    await porDentro(null);
   });
 
   it("diz para que serve, o que guarda, e leva ao Google de volta para cá", async () => {
@@ -162,7 +162,7 @@ describe("sem equipe", () => {
     await abrir();
     banco.criar.mockResolvedValue({ falha: "entre_de_novo" });
     conta.encerrarSessao.mockImplementation(async () => {
-      conta.lerConta.mockResolvedValue(valor(null));
+      await porDentro(null);
       return true;
     });
     await fireEvent.changeText(screen.getByLabelText("Nome da equipe"), "Leões");
@@ -338,7 +338,7 @@ describe("convidar", () => {
     banco.convidar.mockResolvedValue(valor(CONVITE));
     pedido.mockResolvedValue({ falha: "entre_de_novo" });
     conta.encerrarSessao.mockImplementation(async () => {
-      conta.lerConta.mockResolvedValue(valor(null));
+      await porDentro(null);
       return true;
     });
     for (const passo of ["Convidar", ...passos]) await tocar(passo);
@@ -401,7 +401,7 @@ describe("a conta", () => {
     await abrir(montarEquipe("atleta"));
     await tocar("Sua conta");
     expect(screen.getByText(EU.email)).toBeOnTheScreen();
-    conta.lerConta.mockResolvedValue(valor(null));
+    await porDentro(null);
     await tocar("Sair da conta");
     expect(conta.sair).toHaveBeenCalledTimes(1);
     expect(temBotao("Entrar com o Google")).toBe(true);
@@ -479,7 +479,7 @@ describe("a conta", () => {
     ).toBeOnTheScreen();
     expect(screen.getByText(/^A conta dani@exemplo.test é excluída: nome, foto/)).toBeOnTheScreen();
     banco.excluirConta.mockImplementation(async () => {
-      conta.lerConta.mockResolvedValue(valor(null));
+      await porDentro(null);
       return valor(null);
     });
     await tocar("Excluir minha conta");
@@ -527,8 +527,8 @@ describe("outra aba trocou de conta", () => {
   beforeEach(() => {
     voltarParaAFrente = esperarAVolta();
   });
-  const trocarDeConta = (...equipes: Parameters<typeof entrarCom>) => {
-    conta.lerConta.mockResolvedValue(valor(OUTRA));
+  const trocarDeConta = async (...equipes: Parameters<typeof entrarCom>) => {
+    await porDentro(OUTRA);
     banco.ler.mockResolvedValue(valor(equipes));
   };
   const SO_ATLETA = montarEquipe("atleta");
@@ -541,7 +541,7 @@ describe("outra aba trocou de conta", () => {
     await abrir(SO_ATLETA);
     for (const passo of passos) await tocar(passo);
     expect(temBotao(nome)).toBe(true);
-    trocarDeConta(SO_ATLETA);
+    await trocarDeConta(SO_ATLETA);
     await voltarParaAFrente();
     expect(temBotao(nome)).toBe(false);
     expect(temBotao("Sua conta")).toBe(true);
@@ -557,7 +557,7 @@ describe("outra aba trocou de conta", () => {
     await abrir(montarEquipe("dono"));
     for (const passo of passos) await tocar(passo);
     expect(screen.getByRole("heading", { name: titulo })).toBeOnTheScreen();
-    trocarDeConta(montarEquipe("dono"));
+    await trocarDeConta(montarEquipe("dono"));
     await voltarParaAFrente();
     expect(screen.queryByRole("heading", { name: titulo })).toBeNull();
   });
@@ -566,7 +566,7 @@ describe("outra aba trocou de conta", () => {
     await abrir(SO_ATLETA);
     await tocar("Sua conta");
     await tocar("Excluir minha conta");
-    trocarDeConta(SO_ATLETA);
+    await trocarDeConta(SO_ATLETA);
     await tocar("Excluir minha conta");
     expect(banco.excluirConta).not.toHaveBeenCalled();
     expect(conta.sair).not.toHaveBeenCalled();
@@ -577,7 +577,7 @@ describe("outra aba trocou de conta", () => {
     await abrir();
     conta.encerrarSessao.mockResolvedValue(false);
     banco.criar.mockImplementation(async () => {
-      trocarDeConta(SO_ATLETA);
+      await trocarDeConta(SO_ATLETA);
       return { falha: "entre_de_novo" };
     });
     await fireEvent.changeText(screen.getByLabelText("Nome da equipe"), "Leões");
@@ -585,13 +585,13 @@ describe("outra aba trocou de conta", () => {
     expect(conta.encerrarSessao).toHaveBeenCalledWith(EU.pessoaId);
     expect(screen.getByText("Quem está aqui")).toBeOnTheScreen();
     // A conta nova sai por vontade dela: ninguém foi recusado.
-    conta.lerConta.mockResolvedValue(valor(null));
+    await porDentro(null);
     await voltarParaAFrente();
     expect(screen.getByText("Todo mundo vendo a mesma tática")).toBeOnTheScreen();
   });
 
   it("recusa atrasada ao abrir: lê de novo, com a conta que ficou", async () => {
-    entrarCom(SO_ATLETA);
+    await entrarCom(SO_ATLETA);
     banco.ler.mockResolvedValueOnce({ falha: "entre_de_novo" });
     conta.encerrarSessao.mockResolvedValue(false);
     await render(<TelaDeEquipe />);
@@ -600,13 +600,11 @@ describe("outra aba trocou de conta", () => {
   });
 
   it("sem internet, a equipe de uma não aparece para a outra", async () => {
-    await guardarSessaoDe(EU.pessoaId);
     await abrir(SO_ATLETA);
-    trocarDeConta();
     banco.ler.mockResolvedValue({ falha: "sem_internet" });
     await voltarParaAFrente();
     expect(screen.getByText("Quem está aqui")).toBeOnTheScreen();
-    await guardarSessaoDe(OUTRA.pessoaId);
+    await porDentro(OUTRA);
     await voltarParaAFrente();
     expect(screen.queryByText("Quem está aqui")).toBeNull();
     expect(screen.getByText("Sem internet")).toBeOnTheScreen();
@@ -651,7 +649,7 @@ describe("excluir a equipe", () => {
   });
 
   it("sem mais ninguém, só confirma", async () => {
-    entrarCom(sozinho());
+    await entrarCom(sozinho());
     banco.contarOQueTem.mockResolvedValue(valor({ taticas: 1, treinos: 0, pessoas: 1 }));
     await render(<TelaDeEquipe />);
     await tocar(/Trocar$/);
@@ -675,7 +673,7 @@ describe("excluir a equipe", () => {
   });
 
   it("sem a contagem não inventa número, e ainda pede o nome", async () => {
-    entrarCom(montarEquipe("dono"));
+    await entrarCom(montarEquipe("dono"));
     banco.contarOQueTem.mockResolvedValue({ falha: "defeito" });
     await render(<TelaDeEquipe />);
     await tocar(/Trocar$/);
@@ -714,7 +712,7 @@ describe("o que se apaga, em palavras", () => {
 
 describe("o servidor", () => {
   it("sem internet diz, e tentar de novo mostra a equipe", async () => {
-    entrarCom(montarEquipe("dono"));
+    await entrarCom(montarEquipe("dono"));
     banco.ler.mockResolvedValueOnce({ falha: "sem_internet" });
     await render(<TelaDeEquipe />);
     expect(screen.getByText("Sem internet")).toBeOnTheScreen();
@@ -724,7 +722,6 @@ describe("o servidor", () => {
   });
 
   it("cair o sinal depois não apaga o que já está na tela", async () => {
-    await guardarSessaoDe(EU.pessoaId);
     await abrir(montarEquipe("dono"));
     banco.ler.mockResolvedValue({ falha: "sem_internet" });
     banco.definirPosicao.mockResolvedValue({ falha: "sem_internet" });
@@ -735,7 +732,7 @@ describe("o servidor", () => {
   });
 
   it("sessão que não vale mais apaga a conta do aparelho e pede para entrar", async () => {
-    entrarCom();
+    await entrarCom();
     banco.ler.mockResolvedValue({ falha: "entre_de_novo" });
     await render(<TelaDeEquipe />);
     expect(screen.getByText("Entre de novo")).toBeOnTheScreen();

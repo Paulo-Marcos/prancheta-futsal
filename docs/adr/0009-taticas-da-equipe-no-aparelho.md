@@ -23,14 +23,19 @@ A regra acima das outras: ninguém perde o que desenhou.
    - **Duas abas da mesma conta dividem um rascunho por tática.** Largar a edição numa não apaga o que outra guardou.
      Antes de escrever a primeira vez por cima do que outra deixou e esta não viu, o app o põe em "Só neste celular".
      É uma vez por edição, para as duas abertas não encherem o celular de cópias.
-   - **App atualizado não é falta de internet.** Se o código que fala com o banco não chega e o site responde, saiu uma
-     versão nova: a tela pede para fechar e abrir de novo, e a mudança espera no rascunho.
+   - **App atualizado não é falta de internet.** Se o código que fala com o banco não chega e o site responde, pode ter
+     saído uma versão nova, ou ele só falhou desta vez. Daqui não se sabe qual: a tela diz que faltou uma parte do app,
+     oferece tentar de novo e, se continuar assim, fechar e abrir. A mudança espera no rascunho.
 4. **Conflito é escolha de gente.** Na tática, a dela vira cópia; no treino, ela pode trocar pela dela, com a revisão lida
    de novo. Se quem mudou antes foi ela mesma, em outro celular ou num envio sem resposta, pode trocar também na tática.
    Trocar não descancela o treino que alguém cancelou, e a janela diz que ele foi cancelado.
 5. **Sair não apaga trabalho de surpresa.** Só duas saídas apagam rascunho, a da conta e a da equipe. As duas avisam
    antes o que se perde e apagam só o que o aviso citou. A da conta avisa também do "Já estudei" por enviar, e deixa o
-   de outra pessoa. Nas outras a cópia some e o rascunho não:
+   de outra pessoa. Se outra entrou enquanto o servidor respondia, só sai o que é de quem saiu. Quem pediu para sair não
+   lê que a entrada deixou de valer, e a leitura que estava no ar não traz a equipe de volta: só se guarda o que se leu
+   de quem ainda está dentro. No aparelho, esse pedido só existe no lugar da sessão: se o app fechar antes de ela sair, a
+   pessoa segue dentro como se não tivesse pedido. Toda gravação, também criar, aceitar convite, sair da equipe e
+   excluí-la, descarta a leitura que começou antes dela; vale para a aba aberta, e não entre duas. Nas outras a cópia some e o rascunho não:
    - **Sessão recusada ou vencida**, pelo banco ou pelo próprio pacote de login: ele espera a pessoa entrar de novo e sobe com a revisão de onde partiu. O aviso diz
      o que falta enviar e deixa, em vez disso, guardar só no celular ou ver o que é só da pessoa sem mexer no que espera.
      O estudo pendente espera junto. Se quem entrar for outra pessoa, ou não der para

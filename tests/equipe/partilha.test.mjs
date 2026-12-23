@@ -515,3 +515,16 @@ test("a leitura que começou antes de gravar não traz de volta o que já mudou"
   assert.ok(gravou);
   assert.deepEqual(nomesDe(await tecnico.app.leitura.lerTaticasDoLugar()), ["Nova"]);
 });
+
+test("ir de uma tela a outra não busca a equipe de novo, e gravar faz buscar", async () => {
+  const { tecnico } = cena;
+  const { tecnico: partida } = await comUma();
+  const buscas = () => tecnico.app.pedidos.filter((pedido) => pedido === "ler_taticas").length;
+  await tecnico.app.verTaticas();
+  const antes = buscas();
+  await tecnico.app.leitura.atualizarOLugar();
+  assert.equal(buscas(), antes);
+  await daEquipe(tecnico).guardar(montarTatica("a1", { nome: "Nova" }), partida);
+  await tecnico.app.leitura.atualizarOLugar();
+  assert.equal(buscas(), antes + 1);
+});

@@ -220,7 +220,7 @@ test("sair de uma equipe só apaga o que estava no aviso dela", async () => {
   );
   const avisados = (await app.resgate.listarPendentes(pessoa.id)).filter(({ id }) => id === "a1");
   valorDe(await app.servidor.equipes.excluir(azul));
-  await app.lugar.deixarEquipe(azul, avisados);
+  await app.lugar.deixarEquipe({ equipeId: azul, pessoaId: pessoa.id }, avisados);
   const restam = await app.rascunhos.acharRascunhos();
   assert.deepEqual(
     restam.map(({ equipeId, id }) => [equipeId, id]).sort(),
@@ -239,6 +239,18 @@ test("sair de uma equipe só apaga o que estava no aviso dela", async () => {
     (await app.rascunhos.acharRascunhos()).map(({ id }) => id),
     ["v1"],
   );
+});
+
+test("sair de uma equipe sem ninguém mais dentro também esquece tudo dela", async () => {
+  valorDe(await app.servidor.conteudoDe(pessoa.id).gravarTatica(equipe, montarTatica("a1"), null));
+  await app.verTaticas();
+  await app.memoria.porDireto(`prancheta:equipe:levadas:${equipe}`, '["a1"]');
+  const daEquipe = () => app.memoria.chaves().filter((chave) => chave.includes(equipe));
+  assert.equal(daEquipe().length, 2);
+  // A sessão saiu enquanto o servidor respondia.
+  await app.memoria.removeItem("prancheta:equipe:sessao");
+  await app.lugar.deixarEquipe(dela(), []);
+  assert.deepEqual(daEquipe(), []);
 });
 
 describe("o que não coube no celular", () => {
@@ -311,7 +323,7 @@ describe("o que não coube no celular", () => {
       [["uma tática que não abre", chave]],
     );
     valorDe(await app.servidor.equipes.excluir(equipe));
-    await app.lugar.deixarEquipe(equipe, []);
+    await app.lugar.deixarEquipe({ equipeId: equipe, pessoaId: pessoa.id }, []);
     await app.leitura.lerTaticasDoLugar();
     assert.equal(await app.memoria.getItem(chave), "não abre");
   });

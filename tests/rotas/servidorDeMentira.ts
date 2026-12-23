@@ -5,7 +5,7 @@ import type { Papel } from "@/dominio/equipe/papeis";
 import { criarTatica } from "@/dominio/tatica/criar";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import type { Treino } from "@/dominio/treino/treino";
-import { apagarDaSessao } from "@/infraestrutura/equipe/oQueFicaNoAparelho";
+import { apagarDaSessao, lerDonoDaSessao } from "@/infraestrutura/equipe/oQueFicaNoAparelho";
 import type { Copia, Linha } from "@/infraestrutura/equipe/copia";
 import { ligarServidor } from "@/infraestrutura/equipe/ligacao";
 import type { Servidor } from "@/infraestrutura/equipe/servidor";
@@ -41,8 +41,8 @@ export function montarServidor(meuPapel: Papel) {
       posicao: null,
     })),
   };
+  const eu = meuPapel === "dono" ? "Dani" : meuPapel === "editor" ? "Edi" : "Ale";
   const estado = {
-    eu: meuPapel === "dono" ? "Dani" : meuPapel === "editor" ? "Edi" : "Ale",
     equipes: [equipe] as Equipe[],
     copia: { taticas: [], treinos: [], estudos: [] } as Copia,
     /** Por que o próximo pedido, de qualquer tipo, não dá certo. */
@@ -51,10 +51,13 @@ export function montarServidor(meuPapel: Papel) {
     recusa: null as Falha | null,
     gravadas: [] as { documento: Tatica | Treino; revisao: string | null }[],
   };
+  /** Quem está dentro é quem a sessão do aparelho diz, como no login de verdade. */
+  const porDentro = (quem: string) =>
+    AsyncStorage.setItem("prancheta:equipe:sessao", JSON.stringify({ user: { id: quem } }));
   const responder = async <T>(fazer: () => T) =>
     estado.falha ? { falha: estado.falha } : { valor: fazer() };
   const gravar = async (de: string, documento: Tatica | Treino, revisao: string | null) => {
-    if (de !== estado.eu) return { falha: "outra_conta" as const };
+    if (de !== (await lerDonoDaSessao())) return { falha: "outra_conta" as const };
     if (estado.falha ?? estado.recusa) return { falha: (estado.falha ?? estado.recusa)! };
     estado.gravadas.push({ documento, revisao });
     const nova = linha(documento);
@@ -70,7 +73,10 @@ export function montarServidor(meuPapel: Papel) {
     return { valor: nova.revisao };
   };
   const servidor: Servidor = {
-    lerConta: async () => ({ valor: { pessoaId: estado.eu, nome: estado.eu, email: "" } }),
+    async lerConta() {
+      const dono = await lerDonoDaSessao();
+      return { valor: dono === null ? null : { pessoaId: dono, nome: dono, email: "" } };
+    },
     encerrarSessao: async () => {
       await apagarDaSessao();
       return true;
@@ -88,6 +94,7 @@ export function montarServidor(meuPapel: Papel) {
   ligarServidor(async () => servidor);
   return {
     estado,
+    servidor,
     por(...documentos: (Tatica | Treino)[]) {
       for (const documento of documentos) {
         if ("roteiro" in documento) estado.copia.treinos.push(linha(documento));
@@ -95,10 +102,13 @@ export function montarServidor(meuPapel: Papel) {
       }
     },
     /** Como quem já abriu a equipe neste celular alguma vez. */
-    entrar: () =>
-      AsyncStorage.setItem(
+    async entrar() {
+      await porDentro(eu);
+      await AsyncStorage.setItem(
         "prancheta:equipe:minhas",
-        JSON.stringify({ pessoaId: estado.eu, equipes: estado.equipes }),
-      ),
+        JSON.stringify({ pessoaId: eu, equipes: estado.equipes }),
+      );
+    },
+    porDentro,
   };
 }

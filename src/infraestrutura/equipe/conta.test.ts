@@ -43,9 +43,11 @@ const DA_PESSOA = {
 const rede = jest.fn<Promise<Response>, [URL | string, RequestInit]>();
 const responder = (corpo: unknown, status = 200) =>
   rede.mockResolvedValueOnce(new Response(JSON.stringify(corpo), { status }));
+let entradas = 0;
+/** Cada uma com a sua chave de renovar, como as do servidor: é por ela que o login sabe se já mudou. */
 const sessao = (validade = 3600) => ({
   access_token: "chave-de-acesso",
-  refresh_token: "renovar",
+  refresh_token: `renovar-${++entradas}`,
   token_type: "bearer",
   expires_in: validade,
   expires_at: Math.floor(Date.now() / 1000) + validade,
@@ -258,7 +260,7 @@ describe("sair quando outra pessoa já entrou neste aparelho", () => {
 
   it("entrando enquanto a sessão vencida da primeira se renova, também", async () => {
     await entrarComGoogle("/equipe");
-    responder({ ...sessao(-10), refresh_token: "de-p1" });
+    responder(sessao(-10));
     await concluirEntrada({ code: "codigo" });
     await AsyncStorage.setItem(DE_P1, "avisado");
     rede.mockImplementationOnce(async () => {

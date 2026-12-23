@@ -60,7 +60,7 @@ function Confirmacao(props: Props & { tem: OQueTem | null }) {
     void envio.enviar(
       () => (sozinho ? excluirSozinho : excluir)(equipe.id),
       async () => {
-        await (await buscarPacote()).deixarEquipe(equipe.id, alvos);
+        await (await buscarPacote()).deixarEquipe({ equipeId: equipe.id, pessoaId }, alvos);
         aoFechar();
       },
     );

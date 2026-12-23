@@ -64,7 +64,8 @@ export function FolhaDaConta(props: Props) {
   }
   /** Sem isto, a leitura seguinte trataria a saída como surpresa e avisaria a pessoa dela. */
   const deixar = (esta: Equipe) => async () => {
-    await (await buscarPacote()).deixarEquipe(esta.id, acharPendentes(esta).alvos);
+    const deQuem = { equipeId: esta.id, pessoaId: conta.pessoaId };
+    await (await buscarPacote()).deixarEquipe(deQuem, acharPendentes(esta).alvos);
     aoFechar();
   };
   if (saida === "da equipe" && equipe) {

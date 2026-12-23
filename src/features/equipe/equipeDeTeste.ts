@@ -70,9 +70,16 @@ export function esperarAVolta(): () => Promise<void> {
   return () => act(async () => ouvir.mock.lastCall![1]("active"));
 }
 
+const SESSAO = "prancheta:equipe:sessao";
 /** O que o pacote de login guarda no aparelho de alguém. */
 export const guardarSessaoDe = (pessoaId: string) =>
-  AsyncStorage.setItem("prancheta:equipe:sessao", JSON.stringify({ user: { id: pessoaId } }));
+  AsyncStorage.setItem(SESSAO, JSON.stringify({ user: { id: pessoaId } }));
+
+/** Quem está dentro, ou ninguém: o que o login responde e a sessão que ele guarda no aparelho. */
+export async function porDentro(quem: Conta | null) {
+  conta.lerConta.mockResolvedValue(valor(quem));
+  await (quem ? guardarSessaoDe(quem.pessoaId) : AsyncStorage.removeItem(SESSAO));
+}
 
 export const EU: Conta = { pessoaId: "eu", nome: "Dani Prado", email: "dani@exemplo.test" };
 const membro = (pessoaId: string, nome: string, papel: Papel): Membro => ({
@@ -99,7 +106,7 @@ export function montarEquipe(meuPapel: Papel, mudanca: Partial<Equipe> = {}): Eq
 export const valor = <T>(este: T) => ({ valor: este });
 
 /** Uma pessoa que já entrou, com estas equipes, e um servidor que aceita tudo. */
-export function entrarCom(...equipes: Equipe[]) {
+export async function entrarCom(...equipes: Equipe[]) {
   jest.clearAllMocks();
   rotas.parametros = {};
   for (const pedido of [...Object.values(banco), conta.sair]) {
@@ -112,8 +119,9 @@ export function entrarCom(...equipes: Equipe[]) {
   banco.ler.mockResolvedValue(valor(equipes));
   banco.contarConvites.mockResolvedValue(valor(0));
   banco.contarOQueTem.mockResolvedValue(valor({ taticas: 12, treinos: 8, pessoas: 3 }));
-  conta.lerConta.mockReset().mockResolvedValue(valor(EU));
+  conta.lerConta.mockReset();
   conta.encerrarSessao.mockReset().mockImplementation(() => apagarDaSessao().then(() => true));
   conta.concluirEntrada.mockReset().mockResolvedValue(null);
   conta.entrarComGoogle.mockReset().mockResolvedValue(null);
+  await porDentro(EU);
 }

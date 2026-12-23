@@ -106,8 +106,10 @@ describe("outra aba deixou um rascunho da mesma tática", () => {
 
   it("sem espaço para a cópia, o que está na tela ainda se guarda", async () => {
     await daOutraAba("Da outra aba");
-    jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error("cheio"));
+    const semEspaco = Object.assign(new Error("cheio"), { name: "QuotaExceededError" });
+    jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(semEspaco);
     await (await montar(lugar())).rascunhoDe("a1")!.guardar(nomear("Minha"));
+    expect(await noCelular()).toEqual([]);
     expect(await AsyncStorage.getItem(CHAVE)).toContain('"nome":"Minha"');
   });
 });

@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { criarTatica } from "@/dominio/tatica/criar";
 import { bancoDe } from "./cliente";
 import { criarConteudo } from "./conteudo";
 import { estaSemSinal } from "./navegador";
@@ -12,13 +13,15 @@ jest.mock("./configuracao", () => ({
 
 jest.mock("./navegador", () => ({ estaSemSinal: jest.fn(() => false), irPara: jest.fn() }));
 
+const TATICA = criarTatica({ id: "a1", nome: "Saída", tipo: "Rotação", formacao: "3-1" });
 const rede = jest.fn<Promise<Response>, [URL | string, RequestInit]>();
+let entradas = 0;
 const entrar = (id: string, validade = 3600) =>
   AsyncStorage.setItem(
     "prancheta:equipe:sessao",
     JSON.stringify({
       access_token: `chave-de-${id}`,
-      refresh_token: "renovar",
+      refresh_token: `renovar-${++entradas}`,
       token_type: "bearer",
       expires_in: validade,
       expires_at: Math.floor(Date.now() / 1000) + validade,
@@ -82,5 +85,28 @@ it("as equipes que ficam no aparelho são lidas só com a chave de quem as pediu
   rede.mockClear();
   await entrar("edi");
   expect(await servidor.equipes.ler("dani")).toEqual({ falha: "outra_conta" });
+  expect(rede).not.toHaveBeenCalled();
+});
+
+it("as táticas e os treinos também: com outra pessoa dentro, nada sai em nome dela", async () => {
+  const semLinhas = { headers: { "content-range": "*/0" } };
+  rede.mockImplementation(async () => new Response("[]", semLinhas));
+  await entrar("dani");
+  const daDani = servidor.conteudoDe("dani");
+  expect(await daDani.ler("leoes")).toEqual({
+    valor: { taticas: [], treinos: [], estudos: [] },
+  });
+  expect(new Set(chaves())).toEqual(new Set(["Bearer chave-de-dani"]));
+  rede.mockClear();
+  await entrar("edi");
+  const estudo = { taticaId: "a1", pessoaId: "dani" };
+  for (const pedir of [
+    () => daDani.ler("leoes"),
+    () => daDani.gravarTatica("leoes", TATICA, null),
+    () => daDani.apagarTatica("leoes", "a1", "r1"),
+    () => daDani.marcarEstudo("leoes", estudo, true),
+  ]) {
+    expect(await pedir()).toEqual({ falha: "outra_conta" });
+  }
   expect(rede).not.toHaveBeenCalled();
 });

@@ -11,6 +11,7 @@ import {
   guardarSessaoDe,
   montarEquipe,
   OUTRA,
+  porDentro,
   rotas,
   valor,
 } from "./equipeDeTeste";
@@ -44,8 +45,7 @@ const rascunhos = () => comComeco("prancheta:equipe:rascunho:");
 
 async function abrirComPendente() {
   const equipe = montarEquipe("editor");
-  entrarCom(equipe);
-  await guardarSessaoDe(EU.pessoaId);
+  await entrarCom(equipe);
   await guardarMinhas({ pessoaId: EU.pessoaId, equipes: [equipe] });
   await guardarRascunho(
     { equipeId: "leoes", pessoaId: EU.pessoaId },
@@ -71,7 +71,7 @@ it("sair da conta com mudança pendente pergunta antes, e voltar não perde nada
   expect(await rascunhos()).toHaveLength(1);
 
   await tocar("Sair da conta");
-  conta.lerConta.mockResolvedValue(valor(null));
+  await porDentro(null);
   await tocar("Sair mesmo assim");
   expect(await comComeco("prancheta:equipe:")).toEqual([]);
   expect(await comComeco("prancheta:tatica:")).toEqual([]);
@@ -91,7 +91,7 @@ it("sair da conta com “Já estudei” por enviar avisa, e só apaga o dela", a
   expect(
     screen.getByText(/^O “Já estudei” de uma tática ainda não chegou à equipe\. Se sair agora/),
   ).toBeOnTheScreen();
-  conta.lerConta.mockResolvedValue(valor(null));
+  await porDentro(null);
   await tocar("Sair mesmo assim");
   expect(await comComeco("prancheta:equipe:")).toEqual([estudo(OUTRA.pessoaId)]);
 });
@@ -130,7 +130,7 @@ it("a entrada que venceu não leva o que a equipe não viu: espera a pessoa entr
   // Como o login faz sozinho: tira a sessão que não se renova mais, e a equipe escolhida junto.
   await AsyncStorage.multiRemove(["prancheta:equipe:sessao", "prancheta:equipe:escolhida"]);
   conta.encerrarSessao.mockResolvedValue(true);
-  conta.lerConta.mockResolvedValue(valor(null));
+  await porDentro(null);
   await render(<TelaDeEquipe />);
   await act(async () => jest.advanceTimersByTime(500));
   expect(await rascunhos()).toHaveLength(1);
@@ -160,7 +160,7 @@ it("o banco recusou a sessão no meio de um pedido: o que a equipe não viu espe
   await tocar("Sua conta");
   await tocar("Sair de Leões");
   banco.remover.mockResolvedValue({ falha: "entre_de_novo" });
-  conta.lerConta.mockResolvedValue(valor(null));
+  await porDentro(null);
   await tocar("Sair da equipe");
   await act(async () => jest.advanceTimersByTime(500));
   expect(await rascunhos()).toHaveLength(1);
@@ -179,7 +179,7 @@ it("abrir um convite com a sessão recusada também não perde o que a equipe n�
 
 describe("quem cria uma equipe passa a estar nela", () => {
   async function criar() {
-    entrarCom();
+    await entrarCom();
     await AsyncStorage.setItem("prancheta:equipe:no-celular", "sim");
     banco.criar.mockResolvedValue(valor("leoes"));
     await render(<TelaDeEquipe />);
@@ -205,7 +205,7 @@ describe("quem cria uma equipe passa a estar nela", () => {
 });
 
 it("quem pediu outra equipe na lista chega com a folha de criar aberta, uma vez só", async () => {
-  entrarCom(montarEquipe("dono"));
+  await entrarCom(montarEquipe("dono"));
   rotas.parametros = { criar: "1" };
   await render(<TelaDeEquipe />);
   await act(async () => jest.advanceTimersByTime(500));
