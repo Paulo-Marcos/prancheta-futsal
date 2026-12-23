@@ -2,7 +2,13 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, render, screen, userEvent } from "@testing-library/react-native";
 import type { Papel } from "@/dominio/equipe/papeis";
 import { criarTatica } from "@/dominio/tatica/criar";
+import { atualizarDeNovo } from "@/infraestrutura/equipe/atualizar";
+import { sair } from "@/infraestrutura/equipe/conta";
+import { ligarServidor } from "@/infraestrutura/equipe/ligacao";
+import { conferirSaida } from "@/infraestrutura/equipe/lugar";
+import { servidor } from "@/infraestrutura/equipe/servidor";
 import { rotas } from "./equipeDeTeste";
+import { criarLeitura } from "./lerMinhaEquipe";
 import { TelaDeConvite } from "./TelaDeConvite";
 import { TelaDeEquipe } from "./TelaDeEquipe";
 
@@ -59,6 +65,16 @@ let gravacoes: Pedido[] = [];
 let leituras: Pedido[] = [];
 /** O que acontece neste celular enquanto o banco responde ao próximo pedido desta tabela. */
 let noAr: { tabela: string; fazer: () => Promise<unknown> } | null = null;
+/** A resposta ao próximo pedido desta tabela só chega quando o teste soltar. */
+function segurar(tabela: string): () => Promise<void> {
+  let soltar = () => {};
+  const espera = new Promise<void>((pronto) => (soltar = pronto));
+  noAr = { tabela, fazer: () => espera };
+  return async () => {
+    soltar();
+    await passar();
+  };
+}
 
 /** O banco: aceita tudo de qualquer pessoa, e anota quem pediu para gravar. */
 function abrirRede(papelDeDani: Papel, sozinha: boolean) {
@@ -83,7 +99,6 @@ function abrirRede(papelDeDani: Papel, sozinha: boolean) {
   global.fetch = (async (alvo: URL | string, opcoes: RequestInit = {}) => {
     const { pathname } = new URL(String(alvo));
     const metodo = opcoes.method ?? "GET";
-    if (!pathname.startsWith("/rest/v1/")) return new Response("{}");
     const tabela = pathname.split("/").at(-1)!;
     const linhas = tabelas[tabela] ?? [];
     const quem = new Headers(opcoes.headers).get("Authorization");
@@ -91,6 +106,10 @@ function abrirRede(papelDeDani: Papel, sozinha: boolean) {
       const { fazer } = noAr;
       noAr = null;
       await fazer();
+    }
+    if (!pathname.startsWith("/rest/v1/")) return new Response("{}");
+    if (tabela.startsWith("ler_") || tabela === "estudo") {
+      return new Response("[]", { headers: { "content-range": "*/0" } });
     }
     if (metodo === "HEAD") {
       return new Response(null, { headers: { "content-range": `*/${linhas.length}` } });
@@ -355,5 +374,98 @@ describe("a leitura das equipes, que fica no aparelho", () => {
     expect((await minhas()).equipes[0].meuPapel).toBe("editor");
     await dar("Sua conta");
     expect(screen.getByText("edi@exemplo.test")).toBeOnTheScreen();
+  });
+});
+
+describe("quem saiu porque quis, com uma leitura no ar", () => {
+  const daConta = async () =>
+    (await AsyncStorage.getAllKeys()).filter((chave) => chave.startsWith("prancheta:equipe:"));
+  async function abrirADaDani() {
+    await AsyncStorage.clear();
+    await entrar("dani");
+    abrirRede("dono", false);
+    rotas.parametros = {};
+    ligarServidor(async () => servidor);
+    await render(<TelaDeEquipe />);
+    await passar();
+  }
+  const semNinguem = async () => {
+    expect(await daConta()).toEqual([]);
+    expect(await conferirSaida()).toBeNull();
+  };
+
+  it.each(["equipe", "ler_taticas", "ler_treinos"])(
+    "a da lista (%s) não traz a equipe de volta ao aparelho",
+    async (tabela) => {
+      await abrirADaDani();
+      const soltar = segurar(tabela);
+      const lista = atualizarDeNovo("leoes");
+      await passar();
+      await dar("Sua conta");
+      await dar("Sair da conta");
+      await passar();
+      expect(await daConta()).toEqual([]);
+      await soltar();
+      await lista;
+      await semNinguem();
+      expect(screen.getByRole("button", { name: "Entrar com o Google" })).toBeOnTheScreen();
+      expect(screen.queryByText("Entre de novo")).toBeNull();
+    },
+  );
+
+  it("a da aba Equipe também não, e ela sabe que não há ninguém dentro", async () => {
+    await abrirADaDani();
+    const soltar = segurar("perfil");
+    const leitura = criarLeitura({})();
+    await passar();
+    await dar("Sua conta");
+    await dar("Sair da conta");
+    await passar();
+    await soltar();
+    expect(await leitura).toEqual({ estado: "fora", falha: null });
+    await semNinguem();
+  });
+
+  it("a que ia pedir as equipes quando a sessão saiu não diz que a entrada deixou de valer", async () => {
+    await abrirADaDani();
+    jest.mocked(AsyncStorage.getItem).mockImplementationOnce(async (chave) => {
+      const lido = await AsyncStorage.getItem(chave);
+      expect(chave).toBe(SESSAO);
+      await sair("dani");
+      return lido;
+    });
+    expect(await criarLeitura({})()).toEqual({ estado: "fora", falha: null });
+    await semNinguem();
+  });
+
+  describe("enquanto o servidor não responde que soube da saída", () => {
+    /** O login já tirou a sessão, e o resto da conta ainda está no aparelho. */
+    async function comecarASair() {
+      await abrirADaDani();
+      const soltar = segurar("logout");
+      const saida = sair("dani");
+      await act(async () => jest.advanceTimersByTime(1));
+      expect(await daConta()).not.toContain(SESSAO);
+      expect(await daConta()).toContain("prancheta:equipe:minhas");
+      return async () => {
+        await soltar();
+        expect(await saida).toEqual({ valor: null });
+      };
+    }
+
+    it("a leitura da lista não avisa de uma saída que a pessoa pediu", async () => {
+      const terminar = await comecarASair();
+      await atualizarDeNovo("leoes");
+      expect(await conferirSaida()).toBeNull();
+      await terminar();
+      await semNinguem();
+    });
+
+    it("nem a da aba Equipe", async () => {
+      const terminar = await comecarASair();
+      expect(await criarLeitura({})()).toEqual({ estado: "fora", falha: null });
+      await terminar();
+      await semNinguem();
+    });
   });
 });

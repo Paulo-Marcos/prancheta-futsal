@@ -96,12 +96,11 @@ async function lerDoServidor(
     servidor.conteudoDe(pessoaId).ler(equipeId),
   ]);
   const falha = "falha" in equipes ? equipes.falha : "falha" in copia ? copia.falha : null;
-  if (falha === "entre_de_novo") return cair(pessoaId);
-  const dentro = await lerDonoDaSessao();
-  // Metade da resposta seria de uma conta e metade da outra.
-  if (falha === "outra_conta" || (dentro !== null && dentro !== pessoaId)) {
+  // Outra pessoa entrou, ou esta saiu: o que se leu não é de quem está dentro agora.
+  if (falha === "outra_conta" || (await lerDonoDaSessao()) !== pessoaId) {
     return lerDoServidor(servidor, equipeId, trocas + 1);
   }
+  if (falha === "entre_de_novo") return cair(pessoaId);
   if ("falha" in equipes) return equipes;
   if ("falha" in copia) return copia;
   return { valor: { conta: conta.valor, equipes: equipes.valor, copia: copia.valor } };

@@ -6,8 +6,8 @@ import {
   entrarCom,
   esperarAVolta,
   EU,
-  guardarSessaoDe,
   OUTRA,
+  porDentro,
   rotas,
   valor,
 } from "./equipeDeTeste";
@@ -31,10 +31,10 @@ const tocar = (name: string) => usuario.press(screen.getByRole("button", { name 
 
 /** Abre com o que veio no endereço, com ou sem alguém já dentro. */
 async function abrir(parametros: object, { dentro = false, visto = valor<object>(VISTO) } = {}) {
-  entrarCom();
+  await entrarCom();
   rotas.parametros = parametros;
   banco.verConvite.mockResolvedValue(visto);
-  if (!dentro) conta.lerConta.mockResolvedValue(valor(null));
+  if (!dentro) await porDentro(null);
   await render(<TelaDeConvite capa={null} />);
 }
 beforeEach(() => AsyncStorage.clear());
@@ -125,14 +125,13 @@ function recusarSessao(pedido: jest.Mock, depois: object) {
   pedido.mockResolvedValue({ falha: "entre_de_novo" });
   conta.encerrarSessao.mockImplementation(async () => {
     pedido.mockResolvedValue(depois);
-    conta.lerConta.mockResolvedValue(valor(null));
+    await porDentro(null);
     return true;
   });
 }
 
 it("sessão recusada ao abrir: o convite aparece, com o Google e o código ainda guardado", async () => {
-  entrarCom();
-  await guardarSessaoDe(EU.pessoaId);
+  await entrarCom();
   rotas.parametros = { "#": CODIGO };
   recusarSessao(banco.verConvite, valor(VISTO));
   await render(<TelaDeConvite capa={null} />);
@@ -167,7 +166,7 @@ describe("outra aba trocou de conta", () => {
   it("aceitar antes de a tela perceber não põe a conta nova: mostra-a, e só o toque seguinte aceita", async () => {
     await abrir({ "#": CODIGO }, { dentro: true });
     banco.aceitarConvite.mockResolvedValue(valor("leoes"));
-    conta.lerConta.mockResolvedValue(valor(OUTRA));
+    await porDentro(OUTRA);
     await tocar("Entrar na equipe");
     expect(banco.aceitarConvite).not.toHaveBeenCalled();
     expect(screen.getByText(COM_A_OUTRA)).toBeOnTheScreen();
@@ -178,7 +177,7 @@ describe("outra aba trocou de conta", () => {
 
   it("e se ela só saiu, o Google aparece", async () => {
     await abrir({ "#": CODIGO }, { dentro: true });
-    conta.lerConta.mockResolvedValue(valor(null));
+    await porDentro(null);
     await tocar("Entrar na equipe");
     expect(banco.aceitarConvite).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Entrar com o Google" })).toBeOnTheScreen();
@@ -190,15 +189,14 @@ describe("outra aba trocou de conta", () => {
     banco.aceitarConvite.mockResolvedValue({ falha: "equipe_cheia" });
     await tocar("Entrar na equipe");
     expect(screen.getByText("A equipe está cheia")).toBeOnTheScreen();
-    conta.lerConta.mockResolvedValue(valor(OUTRA));
+    await porDentro(OUTRA);
     await voltarParaAFrente();
     expect(screen.queryByText("A equipe está cheia")).toBeNull();
     expect(screen.getByText(COM_A_OUTRA)).toBeOnTheScreen();
   });
 
   it("recusa atrasada não tira a conta nova, nem ao abrir nem ao aceitar", async () => {
-    entrarCom();
-    await guardarSessaoDe(EU.pessoaId);
+    await entrarCom();
     rotas.parametros = { "#": CODIGO };
     conta.encerrarSessao.mockResolvedValue(false);
     banco.verConvite.mockResolvedValue(valor(VISTO));
@@ -206,7 +204,7 @@ describe("outra aba trocou de conta", () => {
     await render(<TelaDeConvite capa={null} />);
     expect(conta.encerrarSessao).toHaveBeenLastCalledWith(EU.pessoaId);
     banco.aceitarConvite.mockImplementation(async () => {
-      conta.lerConta.mockResolvedValue(valor(OUTRA));
+      await porDentro(OUTRA);
       return { falha: "entre_de_novo" };
     });
     await tocar("Entrar na equipe");

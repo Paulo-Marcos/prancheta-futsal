@@ -275,9 +275,9 @@ describe("mudar na equipe", () => {
   });
 
   it("outra pessoa entrou em outra aba: não grava em nome dela, e diz", async () => {
-    const { estado } = await comEquipe("dono");
+    const { estado, porDentro } = await comEquipe("dono");
     await abrir("/tatica/a1/detalhes");
-    estado.eu = "Edi";
+    await porDentro("Edi");
     await fireEvent.changeText(screen.getByLabelText("Nome"), "Da Dani");
     await tocar("Salvar tática");
     expect(estado.gravadas).toEqual([]);

@@ -15,13 +15,17 @@ export async function subirServicoFalso(porta, site) {
   /** Endereço de cada pedido, para provar o que nunca passou por eles. */
   const pedidos = [];
   let atraso = 0;
+  let atrasados = /./;
 
   const servidor = createServer(async (pedido, resposta) => {
     const url = new URL(pedido.url, `http://127.0.0.1:${porta}`);
     pedidos.push(`${pedido.method} ${pedido.url} ${pedido.headers.referer ?? ""}`);
     let texto = "";
     for await (const pedaco of pedido) texto += pedaco;
-    if (atraso) await new Promise((pronto) => setTimeout(pronto, atraso));
+    // A pergunta que o navegador faz antes do pedido não conta: as duas somadas passariam do prazo do app.
+    if (atraso && pedido.method !== "OPTIONS" && atrasados.test(url.pathname)) {
+      await new Promise((pronto) => setTimeout(pronto, atraso));
+    }
     const responder = (status, corpo, cabecalhos) => {
       resposta.writeHead(status, {
         "content-type": "application/json",
@@ -117,7 +121,11 @@ export async function subirServicoFalso(porta, site) {
       pessoas.set(nome, pessoa);
       return pessoa;
     },
-    demorar: (ms) => void (atraso = ms),
+    /** Cada resposta, ou só as dos endereços pedidos. */
+    demorar(ms, quais = /./) {
+      atraso = ms;
+      atrasados = quais;
+    },
     /** Endereços em que um código de convite apareceu: tem de ser nenhum. */
     acharVazamentos: () => pedidos.filter((pedido) => CODIGO_DO_CONVITE.test(pedido)),
     async parar() {

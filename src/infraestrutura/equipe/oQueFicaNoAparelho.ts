@@ -4,7 +4,14 @@ import { guardar, ler } from "../aparelho/memoria";
 import { acharDaConta } from "./daConta";
 import { CHAVE_DA_ESCOLHIDA, CHAVE_DA_SESSAO, CHAVE_DO_CONVITE, espera } from "./lembrado";
 
-export { CHAVE_DA_SESSAO, guardarEscolhida, lerDonoDaSessao, lerEscolhida } from "./lembrado";
+export {
+  CHAVE_DA_SESSAO,
+  CHAVE_DE_QUEM_SAI,
+  guardarEscolhida,
+  lerDonoDaSessao,
+  lerEscolhida,
+  lerQuemSai,
+} from "./lembrado";
 
 /** O código do convite aberto espera aqui a ida ao Google: nem o Google nem o endereço o levam. */
 export const guardarConvite = (codigo: string): Promise<boolean> =>

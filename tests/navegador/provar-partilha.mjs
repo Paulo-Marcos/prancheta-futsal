@@ -106,6 +106,8 @@ async function conferirTela({ pagina }, nome, { rola = false } = {}) {
 
 const novoLink = (tatica) =>
   new URL(escreverLink(tatica), "http://x").href.slice("http://x".length);
+/** Rede ruim, e ainda dentro do prazo em que o app espera uma resposta. */
+const DEMORA_EM_MS = 9000;
 const LISTA = { rola: true };
 const pausar = ({ pagina }, ms) => pagina.waitForTimeout(ms);
 const plantar = ({ pagina }, registros) =>
@@ -636,6 +638,48 @@ for (const tamanho of TAMANHOS) {
       assert.deepEqual(aparelho.erros, []);
     };
 
+  provas[`sair da conta com as respostas demorando não traz a equipe de volta, em ${marca}`] =
+    async () => {
+      servidor.publicar(comEquipe);
+      const pessoa = await servico.cadastrar(`Lia ${tamanho.width}`);
+      const equipe = `Demora ${tamanho.width}`;
+      const aparelho = await novoAparelho(tamanho);
+      await aparelho.irPara("/equipe");
+      await entrarComo(aparelho, pessoa.nome);
+      await aparelho.pagina.getByLabel("Nome da equipe").fill(equipe);
+      await aparelho.tocar("Criar equipe");
+      await aparelho.ver("Quem está aqui");
+      const irParaAba = (nome) =>
+        aparelho.pagina.getByText(nome, { exact: true }).locator("visible=true").last().click();
+      const daConta = async () =>
+        Object.keys(await lerAparelho(aparelho)).filter((chave) =>
+          chave.startsWith("prancheta:equipe:"),
+        );
+      // A aba Equipe abre logo, com a leitura da lista ainda no ar. O aviso da saída também demora.
+      servico.demorar(DEMORA_EM_MS, /(ler_taticas|logout)$/);
+      try {
+        await irParaAba("Táticas");
+        await aparelho.ver(new RegExp(`^${equipe}`));
+        await irParaAba("Equipe");
+        await aparelho.tocar("Sua conta");
+        await aparelho.tocar("Sair da conta");
+        await aparelho.achar("Entrar com o Google").waitFor();
+        assert.deepEqual(await daConta(), []);
+        // O que estava no ar chega agora.
+        await pausar(aparelho, DEMORA_EM_MS + 1500);
+        assert.deepEqual(await daConta(), []);
+        await aparelho.naoHa("Entre de novo", "heading");
+        await irParaAba("Táticas");
+        await aparelho.ver("Escanteio com bloqueio");
+        await aparelho.naoHa(/Trocar$/);
+        assert.equal(await aparelho.pagina.getByText(/não vale mais/).count(), 0);
+        assert.deepEqual(await daConta(), []);
+        assert.deepEqual(aparelho.erros, []);
+      } finally {
+        servico.demorar(0);
+      }
+    };
+
   provas[`o código da equipe que não chega não esconde nada, em ${marca}`] = async () => {
     servidor.publicar(comEquipe);
     const pessoa = await servico.cadastrar(`Ravi ${tamanho.width}`);
@@ -670,7 +714,7 @@ for (const tamanho of TAMANHOS) {
     const antes = await doAparelho();
     assert.equal(antes.length, 2);
 
-    // O código que fala com o banco saiu do site numa publicação nova: não é a internet.
+    // O código que fala com o banco não veio, com o site no ar: não é a internet.
     const queFala = /\/telas-/;
     const semResposta = (rota) => rota.abort();
     for (const [falhar, titulo] of [

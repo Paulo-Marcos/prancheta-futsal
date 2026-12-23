@@ -24,5 +24,7 @@ export default {
     lotado = quais;
     nomeDoErro = nome;
   },
+  /** Mesmo sem espaço: o que já estava lá quando o aparelho lotou. */
+  porDireto: (chave, valor) => void guardado.set(chave, valor),
   chaves: () => [...guardado.keys()].sort(),
 };

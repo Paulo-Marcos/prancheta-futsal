@@ -31,7 +31,9 @@ A regra acima das outras: ninguém perde o que desenhou.
    Trocar não descancela o treino que alguém cancelou, e a janela diz que ele foi cancelado.
 5. **Sair não apaga trabalho de surpresa.** Só duas saídas apagam rascunho, a da conta e a da equipe. As duas avisam
    antes o que se perde e apagam só o que o aviso citou. A da conta avisa também do "Já estudei" por enviar, e deixa o
-   de outra pessoa. Nas outras a cópia some e o rascunho não:
+   de outra pessoa. Se outra entrou enquanto o servidor respondia, só sai o que é de quem saiu. Quem pediu para sair não
+   lê que a entrada deixou de valer, e a leitura que estava no ar não traz a equipe de volta: só se guarda o que se leu
+   de quem ainda está dentro. Nas outras a cópia some e o rascunho não:
    - **Sessão recusada ou vencida**, pelo banco ou pelo próprio pacote de login: ele espera a pessoa entrar de novo e sobe com a revisão de onde partiu. O aviso diz
      o que falta enviar e deixa, em vez disso, guardar só no celular ou ver o que é só da pessoa sem mexer no que espera.
      O estudo pendente espera junto. Se quem entrar for outra pessoa, ou não der para

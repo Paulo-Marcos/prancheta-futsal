@@ -4,12 +4,13 @@ import type { Conta } from "@/dominio/equipe/equipe";
 import type { Falha, Resposta } from "@/dominio/equipe/falhas";
 import { limparLinha } from "@/dominio/tatica/textos";
 import { enderecoCompleto } from "../aparelho/compartilhar";
+import { guardar } from "../aparelho/memoria";
 import { lerSessao, login } from "./cliente";
 import { esquecerCopias } from "./copiasSemLugar";
 import { esperarAte } from "./esperarAte";
 import { estaSemSinal, irPara } from "./navegador";
 import { apagarDaConta } from "./daConta";
-import { apagarDaSessao, lerDonoDaSessao } from "./oQueFicaNoAparelho";
+import { apagarDaSessao, CHAVE_DE_QUEM_SAI, lerDonoDaSessao } from "./oQueFicaNoAparelho";
 
 const AVISO_DE_SAIDA_EM_MS = 2000;
 
@@ -80,12 +81,17 @@ export async function lerConta(): Promise<Resposta<Conta | null>> {
  * marcas da pessoa ficam, e também o que ela mudou na equipe sem ter sido avisada de que se perderia.
  * Se outra pessoa já entrou, o que é dela fica como está: só sai o que `dono` soube que perderia.
  */
-export const sair = (dono: string, avisados: readonly string[] = []): Promise<Resposta<null>> =>
-  encerrar(dono, async () => {
+export async function sair(
+  dono: string,
+  avisados: readonly string[] = [],
+): Promise<Resposta<null>> {
+  await guardar(CHAVE_DE_QUEM_SAI, dono);
+  return encerrar(dono, async () => {
     const agora = await lerDonoDaSessao();
     if (agora === null || agora === dono) await apagarDaConta(avisados);
-    else await AsyncStorage.multiRemove([...avisados]);
+    else await AsyncStorage.multiRemove([...avisados, CHAVE_DE_QUEM_SAI]);
   });
+}
 
 /**
  * O banco não aceitou a sessão de `dono`: ela sai do aparelho para a pessoa entrar de novo, e o que

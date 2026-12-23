@@ -163,7 +163,7 @@ test("a conta trocou no meio da subida dos estudos: o segundo não vai em nome d
   app.entrarNoMeio(async (pedido) => {
     if (pedido !== "estudo" || trocou) return;
     trocou = true;
-    app.trocarSessao(edi);
+    await app.trocarSessao(edi);
   });
   await app.leitura.atualizarOLugar();
   assert.ok(trocou);
@@ -249,7 +249,8 @@ test("o Edi entra enquanto a sessão recusada da Dani se encerra: a dele fica, e
     return true;
   });
   assert.equal(caiu, false);
-  assert.deepEqual(app.memoria.chaves(), [...antes, SESSAO].sort());
+  assert.deepEqual(app.memoria.chaves(), antes);
+  assert.equal(JSON.parse(await app.memoria.getItem(SESSAO)).user.id, edi.id);
   assert.deepEqual(await rascunhosDe(dani), ["a1"]);
 });
 
@@ -294,12 +295,12 @@ test("sair da conta apaga só o “Já estudei” de que a pessoa foi avisada", 
 });
 
 test("conta que não para de trocar não prende o app: a leitura desiste e a cópia continua", async () => {
-  app.trocarSessao(dani);
-  await app.memoria.setItem(
-    "prancheta:equipe:sessao",
-    JSON.stringify({ user: { id: "sempre-outra" } }),
-  );
+  let trocas = 0;
+  app.entrarNoMeio((pedido) => {
+    if (pedido === "ler_taticas") return app.trocarSessao(trocas++ % 2 === 0 ? edi : dani);
+  });
   assert.equal(await app.atualizacao.atualizarDeNovo(equipe), "defeito");
+  assert.equal(trocas, 4);
   assert.deepEqual(
     (await app.verTaticas()).taticas.map(({ id }) => id),
     ["a1"],
@@ -386,4 +387,27 @@ test("o Edi entra enquanto a Dani resolve o conflito: ela ouve isso, e não que 
   const recusa = await recusar(app.gravacao.enviarRascunho(alvo), "outra_conta");
   assert.equal(recusa.rascunho.nome, "Da Dani");
   assert.equal((await noBanco("tatica"))[0].documento?.nome ?? "Do Edi", "Do Edi");
+});
+
+test("o Edi entra depois de a Dani escolher a dela: também ouve isso, e a do Edi não muda", async () => {
+  const doEdi = await montarAparelho(api, edi);
+  await doEdi.entrar(edi);
+  await doEdi.verTaticas();
+  await doEdi.porLugar
+    .taticasDoLugar(emNomeDe(edi))
+    .guardar(montarTatica("a1", { nome: "Do Edi" }), revisoes.a1);
+  const minha = montarTatica("a1", { nome: "Da Dani" });
+  await recusar(taticasDe(dani).guardar(minha, revisoes.a1), "mudou_no_servidor");
+  const antes = await noBanco("tatica");
+  app.entrarNoMeio((pedido) => pedido === "ler_taticas" && app.trocarSessao(edi));
+  const recusa = await recusar(
+    app.gravacao.trocarPelaMinha({ ...emNomeDe(dani), tipo: "tatica", id: "a1" }),
+    "outra_conta",
+  );
+  assert.equal(recusa.rascunho.nome, "Da Dani");
+  assert.deepEqual(await noBanco("tatica"), antes);
+  assert.deepEqual(
+    (await app.taticas.taticasNoAparelho.ler()).taticas.map(({ nome }) => nome),
+    ["Da Dani"],
+  );
 });

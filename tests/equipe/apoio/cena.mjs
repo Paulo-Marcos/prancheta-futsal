@@ -9,6 +9,8 @@ import { criarEquipes, ligarAparelho, recusar as recusarPedido } from "./doApp.m
 process.env.EXPO_PUBLIC_SUPABASE_URL = "https://banco.test";
 process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "teste";
 
+const SESSAO = "prancheta:equipe:sessao";
+
 export const valorDe = (resposta) => {
   assert.ok("valor" in resposta, `falhou: ${resposta.falha}`);
   return resposta.valor;
@@ -16,7 +18,17 @@ export const valorDe = (resposta) => {
 
 export async function montarAparelho(api, pessoaInicial) {
   const app = await ligarAparelho();
-  let pessoa = pessoaInicial;
+  /** Quem está dentro é quem a sessão do aparelho diz, como no login de verdade. */
+  const conhecidas = new Map();
+  async function porASessao(pessoa) {
+    conhecidas.set(pessoa.id, pessoa);
+    app.memoria.porDireto(SESSAO, JSON.stringify({ user: { id: pessoa.id } }));
+  }
+  async function lerQuemEstaDentro() {
+    const sessao = JSON.parse((await app.memoria.getItem(SESSAO)) ?? "null");
+    return conhecidas.get(sessao?.user.id) ?? null;
+  }
+  await porASessao(pessoaInicial);
   /** "nada" chega; "sem resposta" chega e grava, mas o aparelho não fica sabendo. */
   let rede = "boa";
   const pedidos = [];
@@ -24,6 +36,7 @@ export async function montarAparelho(api, pessoaInicial) {
 
   const buscarComo = (esperada) => async (alvo, opcoes) => {
     // Como `buscarComoAPessoa`, que cliente.test.ts prova com o login de verdade.
+    const pessoa = await lerQuemEstaDentro();
     if (esperada && pessoa?.id !== esperada) {
       return recusarPedido(pessoa ? "outra_conta" : "entre_de_novo");
     }
@@ -41,12 +54,12 @@ export async function montarAparelho(api, pessoaInicial) {
       retry: false,
     });
   const servidor = {
-    lerConta: async () => ({
-      valor: pessoa && { pessoaId: pessoa.id, nome: pessoa.nome, email: pessoa.email },
-    }),
+    async lerConta() {
+      const pessoa = await lerQuemEstaDentro();
+      return { valor: pessoa && { pessoaId: pessoa.id, nome: pessoa.nome, email: pessoa.email } };
+    },
     async encerrarSessao() {
       await app.doAparelho.apagarDaSessao();
-      pessoa = null;
       return true;
     },
     equipes: {
@@ -66,9 +79,9 @@ export async function montarAparelho(api, pessoaInicial) {
     /** Roda antes de cada pedido chegar ao banco. */
     entrarNoMeio: (fazer) => void (noMeio = fazer),
     /** Outra aba trocou de conta, e esta ainda não sabe. */
-    trocarSessao: (outra) => void (pessoa = outra),
-    async entrar(outra) {
-      pessoa = outra;
+    trocarSessao: porASessao,
+    async entrar(pessoa) {
+      await porASessao(pessoa);
       const equipes = valorDe(await servidor.equipes.ler(pessoa.id));
       await app.lugar.guardarMinhas({ pessoaId: pessoa.id, equipes });
     },

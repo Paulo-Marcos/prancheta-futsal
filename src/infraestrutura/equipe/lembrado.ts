@@ -10,6 +10,12 @@ export const CHAVE_DA_ESCOLHIDA = `${PREFIXO_DA_CONTA}escolhida`;
 export const CHAVE_DO_CONVITE = `${PREFIXO_DA_CONTA}convite`;
 /** De quem é o que espera por uma entrada nova, e de quais equipes. */
 export const CHAVE_DE_QUEM_CAIU = `${PREFIXO_DA_CONTA}quem-caiu`;
+/**
+ * De quem pediu para sair da conta. O login tira a sessão antes de o resto sair do aparelho, e avisar o
+ * servidor leva segundos: sem isto, quem lesse no meio diria que a entrada dela deixou de valer.
+ */
+export const CHAVE_DE_QUEM_SAI = `${PREFIXO_DA_CONTA}quem-sai`;
+export const lerQuemSai = (): Promise<string | null> => ler(CHAVE_DE_QUEM_SAI);
 /** Ela escolheu ver só o que é dela. */
 export const CHAVE_DO_CELULAR = `${PREFIXO_DA_CONTA}no-celular`;
 export const SIM = "sim";
