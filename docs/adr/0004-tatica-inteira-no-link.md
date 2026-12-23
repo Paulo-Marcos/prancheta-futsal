@@ -20,10 +20,12 @@ As três primeiras partes são iguais em toda versão.
 | ------ | ---------------------------- | ------------------------------ |
 | 1      | A tática, sempre de ataque   | Tática de ataque               |
 | 2      | O mesmo, e a parte da quadra | Tática de defesa ou de inteira |
+| 3      | O mesmo, e os vídeos         | Tática com vídeo               |
 
-A de ataque continua na versão 1: o link fica igual, letra por letra, e abre em qualquer app já instalado.
-Quem recebe um link da versão 2 num app antigo lê "Seu app é mais antigo que o link" e o pedido para
-atualizar. O app novo lê as duas.
+Escreve-se sempre a mais antiga em que a tática cabe inteira. A de ataque sem vídeo continua na versão 1: o link
+fica igual, letra por letra, e abre em qualquer app já instalado. Quem recebe um link de versão mais nova num app
+antigo lê "Seu app é mais antigo que o link" e o pedido para atualizar. O app novo lê todas. O vídeo que não vale fica
+de fora sozinho ([ADR 0010](0010-videos-so-por-link.md)).
 
 **Por quê.** A compressão é própria (`src/dominio/link/compressao.ts`) porque uma tática tem pouco texto para
 um compressor comum aprender: ela já parte de um vocabulário de futsal e sabe que campo vem a seguir. Com o

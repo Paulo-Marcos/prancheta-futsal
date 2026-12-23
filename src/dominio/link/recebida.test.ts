@@ -35,6 +35,27 @@ describe("procurar entre as da pessoa", () => {
   });
 });
 
+describe("com vídeo", () => {
+  const comVideo: Tatica = { ...COMPLETA, videos: [{ url: "https://youtu.be/a", nome: "Final" }] };
+
+  it.each([
+    ["sem ele", COMPLETA],
+    ["com outro", { ...COMPLETA, videos: [{ url: "https://youtu.be/b", nome: "Final" }] }],
+    ["com outro nome nele", { ...COMPLETA, videos: [{ url: "https://youtu.be/a" }] }],
+    ["com mais um", { ...comVideo, videos: [...comVideo.videos!, { url: "https://vimeo.com/1" }] }],
+  ])("a que ela tem %s é outra versão", (_, minha) => {
+    expect(procurarRecebida(comVideo, [minha])).toEqual({ id: COMPLETA.id, igual: false });
+  });
+
+  it("guardada ou copiada, leva os vídeos, e é reconhecida como igual", () => {
+    for (const comoCopia of [false, true]) {
+      const guardada = adotarRecebida(comVideo, "minha", comoCopia);
+      expect(guardada.videos).toEqual(comVideo.videos);
+      expect(procurarRecebida(comVideo, [guardada])).toEqual({ id: "minha", igual: true });
+    }
+  });
+});
+
 describe("guardar", () => {
   it("dá id novo e lembra de onde veio, sem tocar no resto", () => {
     expect(adotarRecebida(COMPLETA, "minha", false)).toEqual({

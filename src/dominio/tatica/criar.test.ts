@@ -52,6 +52,15 @@ describe("criar tática", () => {
   });
 });
 
+it("copia também a orientação e os vídeos", () => {
+  const completa = { ...comPassos, texto: "Calma.", videos: [{ url: "https://youtu.be/a" }] };
+  expect(copiarTatica(completa, { id: "b", nome: "B" })).toEqual({
+    ...completa,
+    id: "b",
+    nome: "B",
+  });
+});
+
 describe("criar variante", () => {
   const pedido = { de: "variante-1", passo: 1, nome: "Fundo", quandoUsar: "Use quando fecha." };
 

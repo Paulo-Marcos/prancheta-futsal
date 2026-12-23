@@ -2,8 +2,12 @@ import { parteDe, VERSAO_DO_DESENHO, type Variante } from "../jogada/jogada";
 import { lerDesenho } from "../jogada/validarDesenho";
 import type { Tatica } from "./tatica";
 import { limparTipo, TAMANHO_DO_TIPO } from "./tipos";
+import { lerVideos } from "./videos";
 
-/** Lê uma tática de fora ou falha dizendo por quê. Todo desenho dela passa por `lerDesenho`. */
+/**
+ * Lê uma tática de fora ou falha dizendo por quê. Todo desenho dela passa por `lerDesenho`. Só o vídeo ruim não
+ * a reprova: ele fica de fora.
+ */
 export function lerTatica(valor: unknown): Tatica {
   if (!ehObjeto(valor)) throw new Error("A tática não é um objeto.");
   const { id, nome, tipo, sistema, texto, capa, variantes } = valor;
@@ -25,7 +29,10 @@ export function lerTatica(valor: unknown): Tatica {
   if (new Set(variantes.map(({ id: deVariante }) => deVariante)).size < variantes.length) {
     throw new Error("Duas variantes têm o mesmo id.");
   }
-  return valor as Tatica;
+  if (valor.videos === undefined) return valor as Tatica;
+  const { videos, ...semVideos } = valor;
+  const bons = lerVideos(videos);
+  return { ...semVideos, ...(bons.length > 0 && { videos: bons }) } as Tatica;
 }
 
 /** Feita por um app mais novo: este não sabe ler, mas ela não está estragada. */

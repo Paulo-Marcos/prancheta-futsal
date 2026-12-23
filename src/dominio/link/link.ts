@@ -11,8 +11,12 @@ import { percorrerTatica } from "./formato";
 import { VOCABULARIO } from "./vocabulario";
 
 /** Sobe quando muda o formato, a compressão, o vocabulário ou a `VERSAO_DO_DESENHO`. */
-export const VERSAO_DO_LINK = 2;
-/** A versão 1 não diz a parte da quadra. A tática de ataque segue nela: todo app instalado a abre. */
+export const VERSAO_DO_LINK = 3;
+/**
+ * A versão 2 não leva vídeo, e a 1 também não diz a parte da quadra. A tática que não tem o que falta nelas segue
+ * nelas: todo app já instalado a abre.
+ */
+const VERSAO_SEM_VIDEOS = 2;
 const VERSAO_SEM_PARTE = 1;
 /** Endereço da tela que abre o link. O código vem depois de `#`, que o navegador não manda ao site. */
 export const CAMINHO_DO_LINK = "/recebida";
@@ -31,17 +35,24 @@ export type LinkLido = { tatica: Tatica } | { problema: Problema };
 export function escreverLink(tatica: Tatica): string {
   // A guardada por um app antigo pode ter o que a leitura do link recusa.
   const limpa = limparTatica(tatica);
-  const versao = ehDeAtaque(limpa) ? VERSAO_SEM_PARTE : VERSAO_DO_LINK;
-  const percorrer = (fio: Fio) => void percorrerTatica(fio, limpa, versao > VERSAO_SEM_PARTE);
+  const versao = escolherVersao(limpa);
+  const percorrer = (fio: Fio) => void percorrerTatica(fio, limpa, oQueLeva(versao));
   const codigo = emoldurar(versao, emLetras(comprimir(conhecer, percorrer)));
   // O que não se consegue ler de volta não se manda para ninguém.
   if ("problema" in lerLink(codigo)) throw new Error("A tática não passa na conferência.");
   return `${CAMINHO_DO_LINK}#${codigo}`;
 }
 
-function ehDeAtaque({ variantes }: Tatica): boolean {
-  return parteDe(variantes[0].desenho) === "ataque";
+/** A mais antiga em que ela cabe inteira. */
+function escolherVersao({ videos = [], variantes }: Tatica): number {
+  if (videos.length > 0) return VERSAO_DO_LINK;
+  return parteDe(variantes[0].desenho) === "ataque" ? VERSAO_SEM_PARTE : VERSAO_SEM_VIDEOS;
 }
+
+const oQueLeva = (versao: number) => ({
+  comParte: versao > VERSAO_SEM_PARTE,
+  comVideos: versao > VERSAO_SEM_VIDEOS,
+});
 
 export function emoldurar(versao: number, miolo: string): string {
   const inicio = numeroEmLetras(versao, CASAS.versao) + numeroEmLetras(miolo.length, CASAS.tamanho);
@@ -57,7 +68,7 @@ export function lerLink(texto: string): LinkLido {
   if (versao === 0 || codigo !== emoldurar(versao, miolo)) return { problema: "alterado" };
   if (versao > VERSAO_DO_LINK) return { problema: "futuro" };
   try {
-    const ler = (fio: Fio) => percorrerTatica(fio, undefined, versao > VERSAO_SEM_PARTE);
+    const ler = (fio: Fio) => percorrerTatica(fio, undefined, oQueLeva(versao));
     const recebida = descomprimir(emBytes(miolo), conhecer, ler);
     // Quem escreveu pode não ter usado o app: o texto se limpa aqui, antes da conferência de sempre.
     const tatica = lerTatica(limparTextos(recebida));
