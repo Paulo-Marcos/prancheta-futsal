@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useEffectEvent, useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { buscarPacote } from "@/compartilhado/lugar/pacote";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { Carregando } from "@/compartilhado/controles/Carregando";
 import { Gaveta } from "@/compartilhado/controles/Gaveta";
@@ -16,7 +18,7 @@ import { FolhaDaPessoa } from "./FolhaDaPessoa";
 import { FolhaDeConvidar } from "./FolhaDeConvidar";
 import { FolhaDeExcluir } from "./FolhaDeExcluir";
 import { fraseDaAbertura } from "./frases";
-import { criarLeitura, equipesNoBanco } from "./lerMinhaEquipe";
+import { criarLeitura, equipesDe } from "./lerMinhaEquipe";
 import { Membros } from "./Membros";
 import { NaoAbriu } from "./NaoAbriu";
 import { Pagina } from "./Pagina";
@@ -88,6 +90,7 @@ type Props = {
 function Dentro({ conta, equipes, escolhida, reler, aoExcluir }: Props) {
   const [tocada, setTocada] = useState(escolhida);
   const [aberta, setAberta] = useState<{ folha: Folha; equipeId?: string } | null>(null);
+  useCriarPedido(() => abrir("criar"));
   /** Quem é dono veio à lista para passar a posse. */
   const [passando, setPassando] = useState(false);
   const nome = useEnvio(reler);
@@ -112,14 +115,22 @@ function Dentro({ conta, equipes, escolhida, reler, aoExcluir }: Props) {
     setPassando(true);
     fechar();
   }
-  const criar = (novo: string) =>
-    void nome.enviar(
-      () => equipesNoBanco.criar(novo),
-      (id) => {
+  async function criar(novo: string) {
+    let criada: string | null = null;
+    await nome.enviar(
+      () => equipesDe(conta.pessoaId).criar(novo),
+      async (id) => {
+        criada = id;
+        await (await buscarPacote()).mudarDeLugar(id);
         escolher(id);
         fechar();
       },
     );
+    // Só com a equipe nova já lida: é nela que o que a pessoa tem no celular pode entrar.
+    if (criada && (await (await buscarPacote()).temOQueLevar())) {
+      router.push({ pathname: "/levar", params: { equipe: criada } });
+    }
+  }
 
   const suaConta = (
     <Botao
@@ -175,11 +186,11 @@ function Dentro({ conta, equipes, escolhida, reler, aoExcluir }: Props) {
           />
         </View>
       ) : (
-        <CriarEquipe pessoa={conta.nome} envio={nome} aoCriar={criar} />
+        <CriarEquipe pessoa={conta.nome} envio={nome} aoCriar={(novo) => void criar(novo)} />
       )}
 
       {folha === "convidar" && equipe && (
-        <FolhaDeConvidar equipe={equipe} reler={reler} aoFechar={fechar} />
+        <FolhaDeConvidar eu={conta.pessoaId} equipe={equipe} reler={reler} aoFechar={fechar} />
       )}
       {folha === "conta" && (
         <FolhaDaConta
@@ -196,6 +207,7 @@ function Dentro({ conta, equipes, escolhida, reler, aoExcluir }: Props) {
         // Alguém entrou ou saiu com a folha aberta: conta de novo e pergunta de novo.
         <FolhaDeExcluir
           key={equipe.membros.length}
+          pessoaId={conta.pessoaId}
           equipe={equipe}
           reler={reler}
           aoFechar={fechar}
@@ -213,7 +225,7 @@ function Dentro({ conta, equipes, escolhida, reler, aoExcluir }: Props) {
                 acao="Criar equipe"
                 fazendo="Criando…"
                 envio={nome}
-                aoConfirmar={criar}
+                aoConfirmar={(novo) => void criar(novo)}
               />
             ) : (
               <NomeDaEquipe
@@ -222,7 +234,10 @@ function Dentro({ conta, equipes, escolhida, reler, aoExcluir }: Props) {
                 fazendo="Salvando…"
                 envio={nome}
                 aoConfirmar={(novo) =>
-                  void nome.enviar(() => equipesNoBanco.renomear(equipe.id, novo), fechar)
+                  void nome.enviar(
+                    () => equipesDe(conta.pessoaId).renomear(equipe.id, novo),
+                    fechar,
+                  )
                 }
               />
             )}
@@ -234,13 +249,24 @@ function Dentro({ conta, equipes, escolhida, reler, aoExcluir }: Props) {
           key={membro.pessoaId}
           equipe={equipe}
           membro={membro}
-          ehVoce={membro.pessoaId === conta.pessoaId}
+          eu={conta.pessoaId}
           reler={reler}
           aoFechar={fechar}
         />
       )}
     </Pagina>
   );
+}
+
+/** Quem tocou em "Criar outra equipe" fora daqui chega com o pedido no endereço, que vale uma vez. */
+function useCriarPedido(aoPedir: () => void) {
+  const { criar } = useLocalSearchParams<{ criar?: string }>();
+  const pedir = useEffectEvent(aoPedir);
+  useEffect(() => {
+    if (criar === undefined) return;
+    router.setParams({ criar: undefined });
+    pedir();
+  }, [criar]);
 }
 
 const estilos = StyleSheet.create({

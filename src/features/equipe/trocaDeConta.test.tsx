@@ -1,0 +1,359 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { act, fireEvent, render, screen, userEvent } from "@testing-library/react-native";
+import type { Papel } from "@/dominio/equipe/papeis";
+import { criarTatica } from "@/dominio/tatica/criar";
+import { rotas } from "./equipeDeTeste";
+import { TelaDeConvite } from "./TelaDeConvite";
+import { TelaDeEquipe } from "./TelaDeEquipe";
+
+/**
+ * As telas com o login e o cliente de verdade, e só a rede de mentira: em nome de quem cada gravação da
+ * equipe sai quando outra pessoa entra neste celular, por outra aba, enquanto a tela mostra a primeira.
+ */
+jest.mock("@/infraestrutura/equipe/configuracao", () => ({
+  ENDERECO_DO_BANCO: "https://banco.test",
+  CHAVE_PUBLICA: "chave-publica",
+}));
+jest.mock("@/infraestrutura/equipe/navegador", () => ({
+  irPara: jest.fn(),
+  estaSemSinal: () => false,
+}));
+jest.mock("expo-router", () => jest.requireActual("./equipeDeTeste").simularRotas());
+jest.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+
+const SESSAO = "prancheta:equipe:sessao";
+const CODIGO = "0123456789abcdef".repeat(4);
+const NOMES = { dani: "Dani Prado", edi: "Edi Souza", cris: "Cris Lima", rafa: "Rafa Dias" };
+
+function entrar(id: "dani" | "edi") {
+  const sessao = {
+    access_token: `chave-de-${id}`,
+    refresh_token: "renovar",
+    token_type: "bearer",
+    expires_in: 3600,
+    expires_at: Math.floor(Date.now() / 1000) + 3600,
+    user: { id, email: `${id}@exemplo.test`, user_metadata: { full_name: NOMES[id] } },
+  };
+  return AsyncStorage.setItem(SESSAO, JSON.stringify(sessao));
+}
+
+let trocou = false;
+/** Edi entra logo depois de o app ler que quem está dentro é Dani. */
+function trocarNoMeio() {
+  jest.mocked(AsyncStorage.getItem).mockImplementationOnce(async (chave) => {
+    const lido = await AsyncStorage.getItem(chave);
+    if (chave !== SESSAO) {
+      trocarNoMeio();
+      return lido;
+    }
+    await entrar("edi");
+    trocou = true;
+    return lido;
+  });
+}
+
+type Pedido = { tabela: string; metodo: string; quem: string | null };
+let gravacoes: Pedido[] = [];
+let leituras: Pedido[] = [];
+/** O que acontece neste celular enquanto o banco responde ao próximo pedido desta tabela. */
+let noAr: { tabela: string; fazer: () => Promise<unknown> } | null = null;
+
+/** O banco: aceita tudo de qualquer pessoa, e anota quem pediu para gravar. */
+function abrirRede(papelDeDani: Papel, sozinha: boolean) {
+  const membros = [
+    { pessoa_id: "dani", papel: papelDeDani },
+    ...(sozinha ? [] : [{ pessoa_id: "edi", papel: "editor" }]),
+    ...(sozinha ? [] : [{ pessoa_id: "cris", papel: "atleta" }]),
+    ...(papelDeDani === "dono" ? [] : [{ pessoa_id: "rafa", papel: "dono" }]),
+  ].map((este) => ({ ...este, equipe_id: "leoes", posicao: null }));
+  const tabelas: Record<string, unknown[]> = {
+    equipe: [{ id: "leoes", nome: "Leões" }],
+    membro: membros,
+    perfil: Object.entries(NOMES).map(([id, nome]) => ({ id, nome })),
+    convite: [{ id: "c1" }],
+  };
+  const funcoes: Record<string, unknown> = {
+    criar_equipe: "nova",
+    aceitar_convite: "leoes",
+    criar_convite: [{ id: "c2", token: CODIGO }],
+    ver_convite: [{ convidou: "Rafa", equipe: "Leões", papel: "atleta" }],
+  };
+  global.fetch = (async (alvo: URL | string, opcoes: RequestInit = {}) => {
+    const { pathname } = new URL(String(alvo));
+    const metodo = opcoes.method ?? "GET";
+    if (!pathname.startsWith("/rest/v1/")) return new Response("{}");
+    const tabela = pathname.split("/").at(-1)!;
+    const linhas = tabelas[tabela] ?? [];
+    const quem = new Headers(opcoes.headers).get("Authorization");
+    if (noAr?.tabela === tabela) {
+      const { fazer } = noAr;
+      noAr = null;
+      await fazer();
+    }
+    if (metodo === "HEAD") {
+      return new Response(null, { headers: { "content-range": `*/${linhas.length}` } });
+    }
+    if (metodo === "GET") leituras.push({ tabela, metodo, quem });
+    if (metodo === "GET") return new Response(JSON.stringify(linhas));
+    if (tabela !== "ver_convite") gravacoes.push({ tabela, metodo, quem });
+    const resposta = pathname.includes("/rpc/") ? (funcoes[tabela] ?? null) : [{ id: "x" }];
+    return new Response(JSON.stringify(resposta));
+  }) as typeof fetch;
+}
+
+jest.useFakeTimers();
+const usuario = userEvent.setup();
+const passar = () => act(async () => jest.advanceTimersByTime(500));
+type Passo =
+  string | RegExp | { escrever: string; em: string | RegExp } | { opcao: string | RegExp };
+
+async function dar(passo: Passo) {
+  // Cada etapa de uma folha só ouve o toque depois do eco do anterior.
+  await passar();
+  if (typeof passo === "object" && "escrever" in passo) {
+    await fireEvent.changeText(screen.getByLabelText(passo.em), passo.escrever);
+  } else if (typeof passo === "object" && "opcao" in passo) {
+    await usuario.press(screen.getByRole("radio", { name: passo.opcao }));
+  } else {
+    await usuario.press(screen.getByRole("button", { name: passo }));
+  }
+}
+
+type Gravacao = {
+  nome: string;
+  /** O último é o que grava. */
+  passos: readonly Passo[];
+  pedido: string;
+  papel?: Papel;
+  sozinha?: boolean;
+  /** Pede mais de uma coisa: trocando no meio, a gravação, que é a última, já não sai. */
+  emDuasIdas?: boolean;
+};
+const CONVITE = "aceitar o convite";
+const escreverNome = (nome: string) => ({ escrever: nome, em: "Nome da equipe" });
+const SAIR = ["Sua conta", "Sair de Leões"];
+
+const GRAVACOES: readonly Gravacao[] = [
+  { nome: CONVITE, passos: ["Entrar na equipe"], pedido: "POST aceitar_convite" },
+  {
+    nome: "excluir a conta",
+    papel: "atleta",
+    passos: ["Sua conta", "Excluir minha conta", "Excluir minha conta"],
+    pedido: "POST excluir_conta",
+  },
+  {
+    nome: "criar equipe",
+    passos: [/Trocar$/, "Criar outra equipe", escreverNome("Azul"), "Criar equipe"],
+    pedido: "POST criar_equipe",
+  },
+  {
+    nome: "mudar o nome",
+    passos: [/Trocar$/, "Mudar o nome", escreverNome("Azul"), "Salvar"],
+    pedido: "PATCH equipe",
+  },
+  {
+    nome: "excluir a equipe",
+    passos: [
+      /Trocar$/,
+      "Excluir Leões",
+      { escrever: "Leões", em: /^Para confirmar/ },
+      "Excluir equipe",
+    ],
+    pedido: "DELETE equipe",
+  },
+  {
+    nome: "excluir a equipe em que está só, ao sair dela",
+    sozinha: true,
+    passos: [...SAIR, "Excluir equipe"],
+    pedido: "DELETE equipe",
+    emDuasIdas: true,
+  },
+  {
+    nome: "sair da equipe",
+    papel: "editor",
+    passos: [...SAIR, "Sair da equipe"],
+    pedido: "DELETE membro",
+  },
+  {
+    nome: "remover alguém",
+    passos: [/^Cris Lima/, "Remover", "Remover"],
+    pedido: "DELETE membro",
+  },
+  {
+    nome: "passar a posse",
+    passos: [/^Cris Lima/, "Passar a posse", "Passar a posse"],
+    pedido: "POST transferir_posse",
+  },
+  {
+    nome: "mudar o papel",
+    passos: [/^Cris Lima/, { opcao: /^Editor/ }],
+    pedido: "POST mudar_papel",
+  },
+  {
+    nome: "mudar a posição",
+    passos: [/^Cris Lima/, { opcao: "Goleiro" }],
+    pedido: "PATCH membro",
+  },
+  { nome: "criar um link", passos: ["Convidar", "Criar link"], pedido: "POST criar_convite" },
+  {
+    nome: "cancelar os links que valem",
+    passos: ["Convidar", /^Cancelar 1 link/],
+    pedido: "PATCH convite",
+  },
+  {
+    nome: "cancelar o link recém-criado",
+    passos: ["Convidar", "Criar link", "Cancelar este link"],
+    pedido: "PATCH convite",
+  },
+];
+
+async function chegarAoUltimoPasso({ nome, passos, papel = "dono", sozinha = false }: Gravacao) {
+  await AsyncStorage.clear();
+  await entrar("dani");
+  abrirRede(papel, sozinha);
+  rotas.parametros = nome === CONVITE ? { "#": CODIGO } : {};
+  await render(nome === CONVITE ? <TelaDeConvite capa={null} /> : <TelaDeEquipe />);
+  await passar();
+  for (const passo of passos.slice(0, -1)) await dar(passo);
+  await passar();
+  gravacoes = [];
+  trocou = false;
+  return () => dar(passos.at(-1)!).then(passar);
+}
+/** Pela frase do convite, ou por "Sua conta": aberta a folha de antes, o botão dela nem se acha. */
+async function lerQuemATelaMostra({ nome }: Gravacao) {
+  if (nome !== CONVITE) {
+    expect(screen.queryByRole("button", { name: "Fechar" })).toBeNull();
+    await dar("Sua conta");
+  }
+  return /\w+@exemplo\.test/.exec(String(screen.getByText(/@exemplo\.test/).props.children))?.[0];
+}
+const pedidos = () => gravacoes.map(({ metodo, tabela }) => `${metodo} ${tabela}`);
+
+describe.each(GRAVACOES)("$nome", (gravacao) => {
+  it("sem troca, sai em nome de quem a tela mostra", async () => {
+    const gravar = await chegarAoUltimoPasso(gravacao);
+    await gravar();
+    expect(pedidos()).toEqual([gravacao.pedido]);
+    expect(gravacoes[0]?.quem).toBe("Bearer chave-de-dani");
+  });
+
+  it("outra pessoa já entrou: nada sai, e a tela passa a ser a dela", async () => {
+    const gravar = await chegarAoUltimoPasso(gravacao);
+    await entrar("edi");
+    await gravar();
+    expect(gravacoes).toEqual([]);
+    expect(await lerQuemATelaMostra(gravacao)).toBe("edi@exemplo.test");
+  });
+
+  it("outra pessoa entra entre a conferência e o envio: nunca sai em nome dela", async () => {
+    const gravar = await chegarAoUltimoPasso(gravacao);
+    trocarNoMeio();
+    await gravar();
+    expect(trocou).toBe(true);
+    expect(pedidos()).toEqual(gravacao.emDuasIdas ? [] : [gravacao.pedido]);
+    expect(gravacoes.filter(({ quem }) => quem !== "Bearer chave-de-dani")).toEqual([]);
+  });
+});
+
+describe("o que é de quem entrou fica como está", () => {
+  const rascunhoDe = (id: string) => `prancheta:equipe:rascunho:leoes:${id}:tatica:a1`;
+  const desenhar = (nome: string) =>
+    JSON.stringify({
+      tipo: "tatica",
+      registro: criarTatica({ id: "a1", nome, tipo: "Rotação", formacao: "3-1" }),
+      revisao: null,
+      pronto: true,
+    });
+  const DO_EDI = {
+    [rascunhoDe("edi")]: desenhar("Do Edi"),
+    "prancheta:equipe:estudo:leoes:edi:a1": "sim",
+    "prancheta:equipe:copia:leoes:edi": JSON.stringify({ taticas: [], treinos: [], estudos: [] }),
+    "prancheta:equipe:escolhida": "leoes",
+    "prancheta:equipe:convite": CODIGO,
+  };
+  /** Edi entra por outra aba, e já fez coisas na equipe. */
+  async function entrarComTrabalho() {
+    await entrar("edi");
+    await AsyncStorage.multiSet(Object.entries(DO_EDI));
+  }
+  async function conferirQueFicou() {
+    const guardados = Object.fromEntries(
+      await AsyncStorage.multiGet([SESSAO, ...Object.keys(DO_EDI)]),
+    );
+    expect(guardados).toEqual({ ...DO_EDI, [SESSAO]: expect.stringContaining("chave-de-edi") });
+    expect(await AsyncStorage.getAllKeys()).not.toContain("prancheta:tatica:a1");
+  }
+  async function abrirComPendente() {
+    await AsyncStorage.clear();
+    await entrar("dani");
+    await AsyncStorage.setItem(rascunhoDe("dani"), desenhar("Da Dani"));
+    abrirRede("editor", false);
+    rotas.parametros = {};
+    await render(<TelaDeEquipe />);
+    await dar("Sua conta");
+  }
+
+  it("excluir a conta com outra pessoa entrando enquanto o pedido está no ar", async () => {
+    await abrirComPendente();
+    await dar("Excluir minha conta");
+    noAr = { tabela: "excluir_conta", fazer: entrarComTrabalho };
+    await dar("Excluir minha conta");
+    await passar();
+    await conferirQueFicou();
+    // Do que é de quem excluiu, sai o que o aviso disse que sairia.
+    expect(await AsyncStorage.getItem(rascunhoDe("dani"))).toBeNull();
+    await dar("Sua conta");
+    expect(screen.getByText("edi@exemplo.test")).toBeOnTheScreen();
+  });
+
+  it("“Sair da conta” com outra pessoa já dentro", async () => {
+    await abrirComPendente();
+    await dar("Sair da conta");
+    await entrarComTrabalho();
+    await dar("Sair mesmo assim");
+    await passar();
+    await conferirQueFicou();
+    expect(await AsyncStorage.getItem(rascunhoDe("dani"))).toBeNull();
+    await dar("Sua conta");
+    expect(screen.getByText("edi@exemplo.test")).toBeOnTheScreen();
+  });
+});
+
+describe("a leitura das equipes, que fica no aparelho", () => {
+  const minhas = async () =>
+    JSON.parse((await AsyncStorage.getItem("prancheta:equipe:minhas")) ?? "null");
+  const guardadasPara = () =>
+    jest
+      .mocked(AsyncStorage.setItem)
+      .mock.calls.filter(([chave]) => chave === "prancheta:equipe:minhas")
+      .map(([, valor]) => JSON.parse(valor).pessoaId);
+
+  it.each([
+    ["entre a conferência e o envio", ["edi"], trocarNoMeio],
+    [
+      "enquanto o banco responde",
+      ["dani", "edi"],
+      () => (noAr = { tabela: "perfil", fazer: () => entrar("edi") }),
+    ],
+  ])("outra pessoa entra %s: só se guarda a de quem ficou", async (_, leram, trocar) => {
+    await AsyncStorage.clear();
+    await entrar("dani");
+    abrirRede("dono", false);
+    rotas.parametros = {};
+    jest.mocked(AsyncStorage.setItem).mockClear();
+    leituras = [];
+    trocar();
+    await render(<TelaDeEquipe />);
+    await passar();
+    // Nenhuma leitura pedida por uma sai com a chave da outra, nem para ser jogada fora.
+    const quemLeu = leituras.filter(({ tabela }) => tabela === "equipe").map(({ quem }) => quem);
+    expect(quemLeu).toEqual(leram.map((id) => `Bearer chave-de-${id}`));
+    expect(guardadasPara()).toEqual(["edi"]);
+    expect((await minhas()).equipes[0].meuPapel).toBe("editor");
+    await dar("Sua conta");
+    expect(screen.getByText("edi@exemplo.test")).toBeOnTheScreen();
+  });
+});

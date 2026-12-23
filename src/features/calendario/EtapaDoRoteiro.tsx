@@ -32,11 +32,13 @@ type Props = {
   aoMudarFolha: (folha: Folha) => void;
   aoMudar: (treino: Treino) => void;
   aoEscolherTaticas: () => void;
+  /** O servidor ainda não respondeu. */
+  salvando: boolean;
   aoSalvar: () => void;
 };
 
 export function EtapaDoRoteiro(props: Props) {
-  const { treino, taticas, volta, aoMudar, aoEscolherTaticas, aoSalvar } = props;
+  const { treino, taticas, volta, aoMudar, aoEscolherTaticas, salvando, aoSalvar } = props;
   const { folha, aoMudarFolha: setFolha } = props;
   const { roteiro } = treino;
   const cheio = roteiro.length >= LIMITES_DO_TREINO.itens;
@@ -61,7 +63,9 @@ export function EtapaDoRoteiro(props: Props) {
     <Quadro
       titulo={limparLinha(treino.foco)}
       volta={volta}
-      acao={<BotaoDoTopo aoTocar={aoSalvar}>Salvar treino</BotaoDoTopo>}
+      acao={
+        <BotaoDoTopo aoTocar={aoSalvar}>{salvando ? "Salvando…" : "Salvar treino"}</BotaoDoTopo>
+      }
     >
       <View style={estilos.alto}>
         <View style={estilos.titulo}>

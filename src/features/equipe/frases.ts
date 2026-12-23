@@ -50,6 +50,10 @@ export const FRASES: Record<Falha, Frase> = {
     titulo: "Esta tática está num treino",
     texto: "Dá para arquivar, mas não para apagar.",
   },
+  documento_invalido: {
+    titulo: "A equipe não aceitou",
+    texto: "O problema é nosso, não seu. Tente de novo daqui a pouco.",
+  },
   sem_internet: {
     titulo: "Sem internet",
     texto: "Não deu para falar com a equipe. Confira o sinal e tente de novo.",
@@ -58,6 +62,11 @@ export const FRASES: Record<Falha, Frase> = {
     titulo: "Entre de novo",
     texto: "Sua entrada neste celular não vale mais. O que é só seu continua aqui.",
   },
+  outra_conta: {
+    titulo: "Outra pessoa entrou neste celular",
+    texto: "Nada foi feito em nome dela. Feche o app e abra de novo.",
+  },
+  app_mudou: { titulo: "O app foi atualizado", texto: "Feche o app e abra de novo." },
   nada_mudou: {
     titulo: "Nada mudou",
     texto: "Alguém mexeu na equipe antes de você. Confira como ela está agora.",

@@ -9,6 +9,7 @@ import { Texto } from "@/compartilhado/controles/Texto";
 import { Topo } from "@/compartilhado/controles/Topo";
 import { usePeloTeclado } from "@/compartilhado/controles/usePeloTeclado";
 import { JanelasDaGravacao } from "@/compartilhado/gravacao/JanelasDaGravacao";
+import type { GuardaDoRascunho } from "@/compartilhado/lugar/useGuarda";
 import { alturas, cores } from "@/compartilhado/tema/tema";
 import { parteDe } from "@/dominio/jogada/jogada";
 import { acharPassoPerdido, arrematar, semPassosEmBranco } from "@/dominio/tatica/criar";
@@ -30,6 +31,10 @@ type Props = {
   tatica: Tatica;
   /** Ainda não está guardada em lugar nenhum. */
   nova: boolean;
+  /** O que a pessoa já tinha mudado nela e não chegou à equipe: a edição continua daqui. */
+  rascunho?: Tatica;
+  /** Presente na equipe: cada mudança já fica no aparelho. */
+  guarda?: GuardaDoRascunho<Tatica>;
   /** A que abre primeiro. Sem ela, ou se ela não existe mais, a principal. */
   varianteInicial?: string;
   volta?: { para: Href; nome: string };
@@ -43,9 +48,10 @@ type Props = {
 const PAINEL_DO_EDITOR = 316;
 
 export function TelaDoEditor(props: Props) {
-  const { tatica: original, nova, varianteInicial, volta, aoSalvar, aoConcluir } = props;
+  const { tatica: original, nova, rascunho, guarda, varianteInicial, volta } = props;
+  const { aoSalvar, aoConcluir } = props;
   const margens = useSafeAreaInsets();
-  const edicao = useEdicao(original, varianteInicial);
+  const edicao = useEdicao(rascunho ?? original, varianteInicial);
   const gestos = useGestos(edicao);
   const { modo, escolhida, agir } = gestos;
   const { tatica, variante, desenho, passo, total } = edicao;
@@ -58,12 +64,13 @@ export function TelaDoEditor(props: Props) {
   // Na quadra inteira a altura vale mais para a quadra: cada metro do campo tem metade dos pixels.
   const baixo = parteDe(desenho) === "inteira";
 
-  const mudou = nova || feito(tatica) !== feito(original);
+  const mudou = nova || rascunho !== undefined || feito(tatica) !== feito(original);
   const gravacao = useGravacao({
     valor: tatica,
     mudou,
     gravar,
     aoConcluir,
+    rascunho: guarda,
     // Voltar com uma folha aberta só a fecha: ninguém está saindo, e não há o que perguntar.
     recuar: janela === null ? undefined : () => setJanela(null),
   });
@@ -134,7 +141,7 @@ export function TelaDoEditor(props: Props) {
           acao={
             <Pressable role="button" onPress={gravacao.concluir} style={estilos.concluir}>
               <Texto peso={700} cor={cores.cartao}>
-                Concluir
+                {gravacao.salvando ? "Salvando…" : "Concluir"}
               </Texto>
             </Pressable>
           }

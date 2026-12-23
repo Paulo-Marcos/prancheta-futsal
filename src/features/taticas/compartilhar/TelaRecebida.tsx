@@ -8,12 +8,16 @@ import { Painel } from "@/compartilhado/controles/Painel";
 import { PUXAVEL } from "@/compartilhado/controles/PainelLateral";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { Topo } from "@/compartilhado/controles/Topo";
+import { Gaveta } from "@/compartilhado/controles/Gaveta";
+import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
+import { CartaoDeLugar } from "@/compartilhado/lugar/pecas";
 import { usePeloTeclado } from "@/compartilhado/controles/usePeloTeclado";
 import { useMedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { Quadra } from "@/compartilhado/quadra/Quadra";
 import { cores } from "@/compartilhado/tema/tema";
 import { tentarGuardar } from "@/compartilhado/tentarGuardar";
 import { parteDe } from "@/dominio/jogada/jogada";
+import type { Equipe } from "@/dominio/equipe/equipe";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { TEXTO_DO_INICIO } from "../Aprender";
 import { Opcoes } from "../Opcoes";
@@ -24,17 +28,20 @@ import { usePosicaoEscolhida } from "../usePosicaoEscolhida";
 
 type Props = {
   tatica: Tatica;
-  /** Diz se guardou. Quem guarda também abre a guardada. */
-  aoGuardar: () => Promise<boolean>;
+  /** Numa equipe ou, com nulo, só no celular. Diz se guardou. Quem guarda também abre a guardada. */
+  aoGuardar: (equipeId: string | null) => Promise<boolean>;
+  /** As equipes em que a pessoa pode pôr táticas. Sem nenhuma, vai para o celular sem perguntar. */
+  ondeGuardar?: readonly Equipe[];
   /** Presente quando a pessoa já tem outra versão desta tática. */
   aoAbrirAMinha?: () => void;
 };
 
 /** Mostra a tática de um link antes de ela ser da pessoa. Nada é guardado sem ela pedir. */
-export function TelaRecebida({ tatica, aoGuardar, aoAbrirAMinha }: Props) {
+export function TelaRecebida({ tatica, aoGuardar, ondeGuardar = [], aoAbrirAMinha }: Props) {
   const margens = useSafeAreaInsets();
   const [soVer, setSoVer] = useState(false);
   const [falha, setFalha] = useState<string | null>(null);
+  const [perguntando, setPerguntando] = useState(false);
   const guardando = useRef(false);
   const [varianteId, setVarianteId] = useState(tatica.variantes[0].id);
   const [posicao, escolherPosicao] = usePosicaoEscolhida();
@@ -44,26 +51,42 @@ export function TelaRecebida({ tatica, aoGuardar, aoAbrirAMinha }: Props) {
   const painel = usePainelDeOpcoes();
   const variante = tatica.variantes.find(({ id }) => id === varianteId) ?? tatica.variantes[0];
 
-  async function guardar() {
+  function guardar() {
+    if (ondeGuardar.length > 0) setPerguntando(true);
+    else void guardarEm(null);
+  }
+
+  async function guardarEm(equipeId: string | null) {
     // Dois toques seguidos guardariam duas. Depois de guardar, quem recebe os toques é a outra tela.
     if (guardando.current) return;
     guardando.current = true;
-    const recusa = await tentarGuardar(aoGuardar);
+    const recusa = await tentarGuardar(() => aoGuardar(equipeId));
     if (recusa === null) return;
     guardando.current = false;
+    setPerguntando(false);
     setFalha(recusa);
     // A recusa aparece junto dos botões de tentar de novo.
     setSoVer(false);
   }
 
+  const ondePor = perguntando && (
+    <GuardarOnde
+      equipes={ondeGuardar}
+      aoEscolher={(equipeId) => void guardarEm(equipeId)}
+      aoFechar={() => setPerguntando(false)}
+    />
+  );
   if (soVer) {
     return (
-      <TelaDaTatica
-        tatica={tatica}
-        varianteInicial={varianteId}
-        comFoco={peloTeclado}
-        guardar={{ aoTocar: () => void guardar(), comoCopia: aoAbrirAMinha !== undefined }}
-      />
+      <>
+        <TelaDaTatica
+          tatica={tatica}
+          varianteInicial={varianteId}
+          comFoco={peloTeclado}
+          guardar={{ aoTocar: guardar, comoCopia: aoAbrirAMinha !== undefined }}
+        />
+        {ondePor}
+      </>
     );
   }
 
@@ -94,7 +117,7 @@ export function TelaRecebida({ tatica, aoGuardar, aoAbrirAMinha }: Props) {
                   A do link é diferente da sua. A sua não muda sem você pedir.
                 </Recado>
               </View>
-              <Botao aoTocar={() => void guardar()}>Guardar como cópia</Botao>
+              <Botao aoTocar={guardar}>Guardar como cópia</Botao>
               <Botao tipo="secundario" aoTocar={aoAbrirAMinha}>
                 Abrir a minha
               </Botao>
@@ -119,7 +142,7 @@ export function TelaRecebida({ tatica, aoGuardar, aoAbrirAMinha }: Props) {
                   posicao={posicao}
                   aoEscolherPosicao={escolherPosicao}
                   editavel={false}
-                  guardar={{ aoTocar: () => void guardar(), comoCopia: false }}
+                  guardar={{ aoTocar: guardar, comoCopia: false }}
                 />
               </View>
               <Recado falha={falha}>Guardada, ela entra na sua lista e abre sem internet.</Recado>
@@ -127,7 +150,7 @@ export function TelaRecebida({ tatica, aoGuardar, aoAbrirAMinha }: Props) {
                 <Botao tipo="secundario" aoTocar={() => setSoVer(true)} style={estilos.botao}>
                   Só ver
                 </Botao>
-                <Botao aoTocar={() => void guardar()} style={estilos.botao}>
+                <Botao aoTocar={guardar} style={estilos.botao}>
                   Guardar
                 </Botao>
               </View>
@@ -135,7 +158,33 @@ export function TelaRecebida({ tatica, aoGuardar, aoAbrirAMinha }: Props) {
           )}
         </ScrollView>
       </Coluna>
+      {ondePor}
     </View>
+  );
+}
+
+type OndeProps = {
+  equipes: readonly Equipe[];
+  aoEscolher: (equipeId: string | null) => void;
+  aoFechar: () => void;
+};
+
+/** Para quem pode pôr táticas numa equipe: quem vai ver a que chegou. */
+function GuardarOnde({ equipes, aoEscolher, aoFechar }: OndeProps) {
+  // Os cartões nascem onde estava o "Guardar".
+  const { ehEco } = useEcoDoToque(true);
+  const escolher = (equipeId: string | null) => () => {
+    if (!ehEco()) aoEscolher(equipeId);
+  };
+  return (
+    <Gaveta titulo="Guardar onde?" comFechar aoFechar={aoFechar}>
+      <View style={estilos.lugares}>
+        {equipes.map(({ id, nome }) => (
+          <CartaoDeLugar key={id} nome={nome} apoio="A equipe toda vê" aoTocar={escolher(id)} />
+        ))}
+        <CartaoDeLugar nome="Só neste celular" apoio="Ninguém mais vê" aoTocar={escolher(null)} />
+      </View>
+    </Gaveta>
   );
 }
 
@@ -157,4 +206,5 @@ const estilos = StyleSheet.create({
   dica: { flex: 1, maxHeight: LUGAR_DO_TEXTO },
   botoes: { flexDirection: "row", gap: 10 },
   botao: { flex: 1 },
+  lugares: { gap: 10 },
 });

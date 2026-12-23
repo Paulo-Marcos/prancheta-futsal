@@ -3,6 +3,7 @@ import { StatusBar } from "expo-status-bar";
 import { useState, type ReactNode } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { buscarPacote } from "@/compartilhado/lugar/pacote";
 import { Alerta } from "@/compartilhado/controles/Alerta";
 import { Aviso } from "@/compartilhado/controles/Aviso";
 import { Botao } from "@/compartilhado/controles/Botao";
@@ -15,11 +16,11 @@ import { cores } from "@/compartilhado/tema/tema";
 import type { ConviteVisto } from "@/dominio/equipe/convite";
 import { NOME_DO_PAPEL, PESSOAS_MAXIMAS, type Conta } from "@/dominio/equipe/equipe";
 import type { Falha } from "@/dominio/equipe/falhas";
-import { esquecerConvite, guardarEscolhida } from "@/infraestrutura/equipe/oQueFicaNoAparelho";
+import { esquecerConvite } from "@/infraestrutura/equipe/oQueFicaNoAparelho";
 import { BotaoDoGoogle } from "./BotaoDoGoogle";
 import { fraseDaEntrada, FRASES } from "./frases";
 import { criarLeituraDoConvite } from "./lerConvite";
-import { equipesNoBanco, pedirComo } from "./lerMinhaEquipe";
+import { equipesDe } from "./lerMinhaEquipe";
 import { NaoAbriu } from "./NaoAbriu";
 import { useChegada, type Chegada } from "./useChegada";
 import { useEntrar } from "./useEntrar";
@@ -121,9 +122,9 @@ function JaDentro({ capa, visto, conta, codigo, reler }: PropsDeDentro) {
   const papel = NOME_DO_PAPEL[visto.papel].toLowerCase();
   const aceitar = () =>
     enviar(
-      () => pedirComo(conta.pessoaId, () => equipesNoBanco.aceitarConvite(codigo)),
+      () => equipesDe(conta.pessoaId).aceitarConvite(codigo),
       async (equipeId) => {
-        await guardarEscolhida(equipeId);
+        await (await buscarPacote()).mudarDeLugar(equipeId);
         await irPara("/equipe");
       },
     );

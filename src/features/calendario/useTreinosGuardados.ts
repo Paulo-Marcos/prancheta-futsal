@@ -1,23 +1,49 @@
-import {
-  mudarTreino,
-  treinosNoAparelho,
-  type TreinosGuardados,
-} from "@/infraestrutura/aparelho/treinos";
+import { useCallback } from "react";
+import { atualizarOLugar, lerTreinosDoLugar, treinosDoLugar } from "@/compartilhado/lugar/abertura";
+import { acharDeQuem } from "@/compartilhado/lugar/lugar";
+import { useGuarda } from "@/compartilhado/lugar/useGuarda";
 import { useLeitura, type Leitura as LeituraDe } from "@/compartilhado/useLeitura";
 import type { Treino } from "@/dominio/treino/treino";
+import type { TreinosGuardados } from "@/infraestrutura/aparelho/treinos";
 
 export type Leitura = LeituraDe<TreinosGuardados>;
 
-/** Os treinos da pessoa. */
-export function useTreinosGuardados(opcoes?: Parameters<typeof useLeitura>[1]) {
-  const { leitura, relerSe, reler } = useLeitura(treinosNoAparelho.ler, opcoes);
+type Opcoes = {
+  /** Não troca por baixo o que a pessoa está editando. */
+  emEdicao?: boolean;
+  /** O treino que o endereço pede: se está em outro lugar da pessoa, ela passa para lá. */
+  id?: string;
+};
+
+/** Os treinos do lugar em que a pessoa está. */
+export function useTreinosGuardados({ emEdicao, id }: Opcoes = {}) {
+  const buscar = useCallback(
+    () => lerTreinosDoLugar(id === undefined ? undefined : { tipo: "treino", id }),
+    [id],
+  );
+  const { leitura, relerSe, reler } = useLeitura(buscar, {
+    emEdicao,
+    atualizar: emEdicao ? undefined : atualizarOLugar,
+  });
+  const lugar = typeof leitura === "string" ? null : leitura.lugar;
+  const noLugar = treinosDoLugar(acharDeQuem(lugar));
+  const { guardar, rascunhoDe } = useGuarda({
+    tipo: "treino",
+    lugar,
+    guardarNoLugar: noLugar.guardar,
+  });
   return {
     leitura,
+    /** Nulo para quem não tem equipe. */
+    lugar,
     /** Diz se guardou. */
-    guardar: async (treino: Treino) => relerSe(await treinosNoAparelho.guardar(treino)),
+    criar: async (treino: Treino) => relerSe(await noLugar.criar(treino)),
+    /** O que a pessoa editou, a partir do que ela abriu. Diz se guardou. */
+    guardar,
+    rascunhoDe,
     /** Muda só o que `mudar` muda, em cima do que está guardado agora. Diz se guardou. */
     mudar: async (treino: Treino, mudar: (guardado: Treino) => Treino) =>
-      relerSe(await mudarTreino(treino, mudar)),
+      relerSe(await noLugar.mudar(treino, mudar)),
     tentarDeNovo: reler,
   };
 }

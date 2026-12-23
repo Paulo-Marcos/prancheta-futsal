@@ -30,11 +30,36 @@ type Props = {
   marcas?: Marcas;
   /** Abre a lista enquanto ninguém está procurando. */
   convite?: ReactNode;
+  /** De que equipe são, ou "celular". O que se procurava num lugar não vale no outro. */
+  onde?: string;
+  /** Troca de equipe, para quem tem uma. */
+  lugar?: ReactNode;
+  /** A pessoa pode pôr táticas neste lugar. */
+  podeCriar?: boolean;
+  /** Entre a busca e a lista, sem rolar com ela. */
+  faixa?: ReactNode;
+  /** No lugar da lista quando não há nenhuma tática, nem arquivada. */
+  vazio?: ReactNode;
 };
 
-export function TelaDeTaticas({ taticas, marcas = SEM_MARCAS, convite }: Props) {
+export function TelaDeTaticas(props: Props) {
+  const {
+    taticas,
+    marcas = SEM_MARCAS,
+    convite,
+    onde,
+    lugar,
+    podeCriar = true,
+    faixa,
+    vazio,
+  } = props;
   const margens = useSafeAreaInsets();
   const [procura, setProcura] = useState(SEM_FILTRO);
+  const [procurouEm, setProcurouEm] = useState(onde);
+  if (onde !== undefined && onde !== procurouEm) {
+    setProcurouEm(onde);
+    if (procurouEm !== undefined) setProcura(SEM_FILTRO);
+  }
   // Tirar a etiqueta põe um cartão debaixo do dedo, e o segundo de um toque duplo o abriria.
   const { surda, ensurdecer } = useSurdez();
   const { busca, mostrar } = procura;
@@ -43,7 +68,9 @@ export function TelaDeTaticas({ taticas, marcas = SEM_MARCAS, convite }: Props) 
   // A última voltou para a lista: não há mais o que mostrar em Arquivadas.
   if (mostrar === "arquivadas" && !temArquivadas) setProcura({ ...procura, mostrar: "todas" });
   const achadas = procurarNaLista(taticas, marcas, procura);
-  const vazia = achadas.length === 0 ? explicarBuscaVazia(procura, naLista.length === 0) : null;
+  const semNenhuma = vazio !== undefined && taticas.length === 0;
+  const vazia =
+    achadas.length === 0 && !semNenhuma ? explicarBuscaVazia(procura, naLista.length === 0) : null;
   const escolhido = tipoMostrado(mostrar);
   // O escolhido fica, mesmo que a última tática dele tenha mudado de tipo no editor.
   const tipos = ordenarTipos([
@@ -66,7 +93,8 @@ export function TelaDeTaticas({ taticas, marcas = SEM_MARCAS, convite }: Props) 
             <Texto role="heading" aria-level={1} tamanho={26} peso={800} style={estilos.titulo}>
               Táticas
             </Texto>
-            <NovaTatica />
+            {lugar}
+            {podeCriar && <NovaTatica />}
           </View>
           <View style={estilos.linha}>
             <View style={estilos.busca}>
@@ -94,6 +122,7 @@ export function TelaDeTaticas({ taticas, marcas = SEM_MARCAS, convite }: Props) 
               }
             />
           </View>
+          {faixa}
         </View>
         {mostrar !== "todas" && (
           <View style={estilos.etiqueta}>
@@ -109,6 +138,7 @@ export function TelaDeTaticas({ taticas, marcas = SEM_MARCAS, convite }: Props) 
           contentContainerStyle={[estilos.lista, { paddingBottom: 16 + margens.bottom }]}
         >
           {!procurando && convite}
+          {semNenhuma && vazio}
           {achadas.map((tatica) => (
             <CartaoDeTatica
               key={tatica.id}
@@ -139,8 +169,10 @@ export function TelaDeTaticas({ taticas, marcas = SEM_MARCAS, convite }: Props) 
 const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.fundo },
   topo: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 10, gap: 10 },
-  linha: { flexDirection: "row", alignItems: "center", gap: 10 },
-  titulo: { flex: 1, letterSpacing: -0.5 },
+  // Com a altura do mais: quem não pode criar não o tem, e o título fica no mesmo lugar.
+  linha: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10 },
+  // Quem encolhe é o nome da equipe, ao lado.
+  titulo: { flexGrow: 1, flexShrink: 0, letterSpacing: -0.5 },
   busca: { flex: 1 },
   lupa: { position: "absolute", left: 14, top: 13, zIndex: 1, pointerEvents: "none" },
   campo: {

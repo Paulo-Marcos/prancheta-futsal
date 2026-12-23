@@ -1,30 +1,23 @@
+import { buscarPacote } from "@/compartilhado/lugar/pacote";
 import type { Conta, Equipe } from "@/dominio/equipe/equipe";
-import type { Falha, Resposta } from "@/dominio/equipe/falhas";
-import { banco } from "@/infraestrutura/equipe/cliente";
-import {
-  concluirEntrada,
-  encerrarSessao,
-  lerConta,
-  type VoltaDoGoogle,
-} from "@/infraestrutura/equipe/conta";
+import type { Falha } from "@/dominio/equipe/falhas";
+import { banco, bancoDe } from "@/infraestrutura/equipe/cliente";
+import { concluirEntrada, lerConta, type VoltaDoGoogle } from "@/infraestrutura/equipe/conta";
 import { criarEquipes } from "@/infraestrutura/equipe/equipes";
+import { lerMinhas } from "@/infraestrutura/equipe/minhas";
 import { lerDonoDaSessao, lerEscolhida } from "@/infraestrutura/equipe/oQueFicaNoAparelho";
+import { cair } from "./cair";
 
-export const equipesNoBanco = criarEquipes(banco);
+type Equipes = ReturnType<typeof criarEquipes>;
+
+/** Em nome de quem estiver dentro, ou de ninguém: um convite se vê antes de entrar. O resto é `equipesDe`. */
+export const equipesNoBanco: Pick<Equipes, "verConvite"> = criarEquipes(banco);
 
 /**
  * Pede só como a conta que a tela mostra: se outra aba trocou de conta, a nova não se apaga nem entra
- * numa equipe no lugar dela.
+ * numa equipe no lugar dela. Quem confere é o cliente, na mesma leitura da sessão em que assina.
  */
-export async function pedirComo<T>(
-  pessoaId: string,
-  pedir: () => Promise<Resposta<T>>,
-): Promise<Resposta<T>> {
-  const agora = await lerConta();
-  if ("falha" in agora) return agora;
-  if (agora.valor === null) return { falha: "entre_de_novo" };
-  return agora.valor.pessoaId === pessoaId ? pedir() : { falha: "nada_mudou" };
-}
+export const equipesDe = (pessoaId: string): Equipes => criarEquipes(bancoDe(pessoaId));
 
 export type Situacao =
   /** Ninguém entrou neste aparelho. A falha, se há, é a de entrar. */
@@ -52,12 +45,23 @@ export function criarLeitura(volta: VoltaDoGoogle): () => Promise<Situacao> {
   };
 }
 
-async function ler(falhaAoEntrar: Falha | null): Promise<Situacao> {
+/** Quantas trocas de conta em outra aba uma leitura acompanha antes de pedir para tentar de novo. */
+const TROCAS = 3;
+
+async function ler(falhaAoEntrar: Falha | null, trocas = 0): Promise<Situacao> {
+  if (trocas > TROCAS) return { estado: "nao abriu", falha: "defeito" };
   const conta = await lerConta();
   if ("falha" in conta) return { estado: "nao abriu", falha: conta.falha };
-  if (conta.valor === null) return { estado: "fora", falha: falhaAoEntrar };
-  const equipes = await equipesNoBanco.ler(conta.valor.pessoaId);
+  if (conta.valor === null) return semEntrada(falhaAoEntrar, trocas);
+  const { pessoaId } = conta.valor;
+  const equipes = await equipesDe(pessoaId).ler(pessoaId);
+  // Outra aba trocou de conta: vale a que ficou, e nada se guarda da outra.
+  const lerDeNovo = () => ler(falhaAoEntrar, trocas + 1);
   if ("valor" in equipes) {
+    const { guardarMinhas } = await buscarPacote();
+    const dentro = await lerDonoDaSessao();
+    if (dentro !== null && dentro !== pessoaId) return lerDeNovo();
+    await guardarMinhas({ pessoaId, equipes: equipes.valor });
     return {
       estado: "dentro",
       conta: conta.valor,
@@ -65,8 +69,20 @@ async function ler(falhaAoEntrar: Falha | null): Promise<Situacao> {
       escolhida: await lerEscolhida(),
     };
   }
+  if (equipes.falha === "outra_conta") return lerDeNovo();
   if (equipes.falha !== "entre_de_novo") return { estado: "nao abriu", falha: equipes.falha };
-  // Outra aba trocou de conta enquanto o banco respondia: vale a que ficou.
-  if (!(await encerrarSessao(conta.valor.pessoaId))) return ler(falhaAoEntrar);
+  if (!(await cair(pessoaId))) return lerDeNovo();
   return { estado: "fora", falha: "entre_de_novo" };
+}
+
+/** Quem tinha equipe e não tem mais entrada não saiu porque quis: o que ela fez precisa ficar. */
+async function semEntrada(falhaAoEntrar: Falha | null, trocas: number): Promise<Situacao> {
+  const minhas = await lerMinhas();
+  if (minhas === null) return { estado: "fora", falha: falhaAoEntrar };
+  if (await cair(minhas.pessoaId)) {
+    return { estado: "fora", falha: falhaAoEntrar ?? "entre_de_novo" };
+  }
+  // Alguém pode ter acabado de entrar em outra aba. Se continua sem ninguém, é o que a tela diz.
+  if (trocas < TROCAS) return ler(falhaAoEntrar, trocas + 1);
+  return { estado: "fora", falha: falhaAoEntrar };
 }

@@ -106,7 +106,7 @@ altura útil o painel aperta os espaços: duas variantes, com a descrição em d
 
 ## Já estudei
 
-A marca é da tática inteira e só deste aparelho ([ADR 0006](adr/0006-marcas-fora-da-tatica.md)). Liga e desliga na
+A marca é da tática inteira e, fora da equipe, só deste aparelho ([ADR 0006](adr/0006-marcas-fora-da-tatica.md)). Liga e desliga na
 chave de Opções e no fim de Treinar, no botão ao lado de "Treinar de novo", que fica verde com ✓. A recebida por
 link só tem a marca depois de guardada.
 
@@ -190,8 +190,8 @@ link está no [ADR 0004](adr/0004-tatica-inteira-no-link.md).
 
 ## Treinos
 
-As abas de baixo levam a Táticas e a Treinos, e a Equipe quando ela está ligada. Os treinos ficam no aparelho, e o
-calendário começa vazio.
+As abas de baixo levam a Táticas e a Treinos, e a Equipe quando ela está ligada. Os treinos ficam no aparelho ou na
+equipe, e o calendário começa vazio.
 
 | Tela              | Endereço                                 | Desenho                                                                                       |
 | ----------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -234,6 +234,42 @@ Só aparece com o banco ligado ([ADR 0008](adr/0008-entrar-com-o-google.md)). Na
 - Quem é técnico com mais gente na equipe não sai nem exclui a conta: vai à lista, com a dica de quem tocar para passar a posse.
 - O link inteiro não aparece na tela, só o começo do código. Depois de fechada a folha ele não volta: cria-se outro.
 - Só a lista de pessoas rola, por dentro do cartão.
+
+## Táticas e treinos da equipe
+
+O porquê está no [ADR 0009](adr/0009-taticas-da-equipe-no-aparelho.md). Os endereços são os mesmos das telas do celular;
+o que muda é o lugar, escolhido no topo de Táticas e de Treinos. Sem equipe, o seletor não existe.
+
+| Tela                | Endereço                   | Desenho                                                                  |
+| ------------------- | -------------------------- | ------------------------------------------------------------------------ |
+| Lista e seletor     | `/`                        | EqTaticas, EqTrocar, EqVaziaTecnico, EqVaziaAtleta                       |
+| Treinos             | `/treinos`                 | EqTreinos, EqTreinosAtleta                                               |
+| Tática              | `/tatica/<id>`             | EqOpcoes, EqQuemEstudou                                                  |
+| Gravar              | por cima do editor         | EqMudou, EqMudouTreino, EqMudouCancelado, EqEditorSemSinal, EqOutraConta |
+| Faixas das listas   | `/` e `/treinos`           | EqSemSinal, EqPendente, EqTiraram, EqNaoCoube                            |
+| Levar para a equipe | `/levar?equipe=…&tatica=…` | EqTrazer, EqLevou, EqLevouParte, EqNomeComprido                          |
+| Guardar a recebida  | `/recebida#<código>`       | EqGuardarOnde                                                            |
+
+- **Faixa** é uma linha acima da lista, e a lista encolhe para ela caber. A de algo que espera envio é um botão.
+- **"Estudaram 3 de 5"** conta todas as pessoas da equipe, também técnico e editores. Sem leitura nesta abertura não há
+  número, nem uma estimativa: a linha vira "Quem estudou".
+- **O painel do seletor** diz o que troca: "Ver táticas de" em Táticas, "Ver treinos de" em Treinos.
+- **Um aviso de cada vez:** com faixa, mudança por enviar ou equipe vazia, "Deixe na tela inicial" espera.
+- **Quem estudou** começa por quem falta.
+- **Em Levar**, vem marcado o que não pede escolha. Treino que já passou e tática que a equipe apagou vêm sem marca, com
+  o motivo embaixo do nome.
+- **A janela de quem não conseguiu gravar** diz em cada botão para onde vai o que a pessoa fez. Fechá-la volta à edição
+  ou, na lista, deixa a mudança esperando na faixa.
+- **Voltar a editar com mudança por enviar** pergunta antes: "Continuar a minha" ou "Descartar a minha", e descartar pede
+  confirmação. Quem vem da faixa já escolheu, e segue direto.
+
+Estados sem desenho, montados com as mesmas peças: equipe nunca aberta neste celular e sem internet; servidor com
+defeito; tática apagada, permissão perdida, equipe cheia ou documento recusado na hora de gravar; sessão vencida; nada
+a levar; treinos vazios; edição interrompida; quem mudou antes foi a própria pessoa; sair com mudança pendente;
+continuar ou descartar a mudança; "O app foi atualizado", ao salvar; "A equipe não abriu", quando o código dela não
+chega.
+
+Em EqNaoCoube o app tem um botão a mais, "Ver minhas táticas": quem está sem espaço precisa chegar às suas para apagar alguma.
 
 ## Capturas
 

@@ -1,12 +1,19 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { AppState } from "react-native";
+import { FaltouParte } from "./lugar/pacote";
 
-export type Leitura<T extends object> = "lendo" | "falhou" | T;
+/** "faltou parte" é quando há uma equipe aqui e o código dela não chegou. */
+export type Leitura<T extends object> = "lendo" | "falhou" | "faltou parte" | T;
 
 type Opcoes = {
   /** Lê uma vez só: o que a pessoa está editando não pode ser trocado por baixo dela. */
   emEdicao?: boolean;
+  /**
+   * Busca o novo de longe, depois de a tela já mostrar o que há no aparelho. Diz se há o que reler, e
+   * nunca falha. Também precisa ser sempre a mesma função.
+   */
+  atualizar?: () => Promise<boolean>;
 };
 
 /**
@@ -16,7 +23,7 @@ type Opcoes = {
  */
 export function useLeitura<T extends object>(
   buscar: () => Promise<T>,
-  { emEdicao = false }: Opcoes = {},
+  { emEdicao = false, atualizar }: Opcoes = {},
 ) {
   const [leitura, setLeitura] = useState<Leitura<T>>("lendo");
   /** Só a última leitura pedida vale: uma antiga que chegue depois mostraria o que já mudou. */
@@ -24,16 +31,23 @@ export function useLeitura<T extends object>(
 
   const ler = useCallback(async () => {
     const minha = ++vez.current;
-    try {
-      const lido = await buscar();
-      if (minha === vez.current) setLeitura(lido);
-    } catch {
-      // Reler e falhar não apaga da tela o que já se leu.
-      if (minha === vez.current) {
-        setLeitura((antes) => (typeof antes === "object" ? antes : "falhou"));
+    const mostrar = async () => {
+      try {
+        const lido = await buscar();
+        if (minha === vez.current) setLeitura(lido);
+      } catch (falha) {
+        // Reler e falhar não apaga da tela o que já se leu.
+        if (minha === vez.current) {
+          const motivo = falha instanceof FaltouParte ? "faltou parte" : "falhou";
+          setLeitura((antes) => (typeof antes === "object" ? antes : motivo));
+        }
       }
-    }
-  }, [buscar]);
+    };
+    await mostrar();
+    if (atualizar === undefined || minha !== vez.current) return;
+    const mudou = await atualizar();
+    if (mudou && minha === vez.current) await mostrar();
+  }, [buscar, atualizar]);
 
   const acompanhar = useCallback(() => {
     const largar = () => void vez.current++;
@@ -55,6 +69,6 @@ export function useLeitura<T extends object>(
     return guardou;
   }
 
-  /** Termina quando a tela já mostra o que leu. */
+  /** `reler` termina quando a tela já mostra o que leu. */
   return { leitura, relerSe, reler: ler };
 }

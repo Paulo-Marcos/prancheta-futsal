@@ -1,16 +1,11 @@
 import { PAPEIS, pode, type Papel } from "./papeis";
 import type { PosicaoNaEquipe } from "./posicao";
 
+export { enumerar, NOME_DO_PAPEL, primeiroNome } from "./nomes";
+
 /** Contando o dono. O mesmo limite do banco, que é quem o garante. */
 export const PESSOAS_MAXIMAS = 50;
 export const TAMANHO_DO_NOME_DA_EQUIPE = 80;
-
-/** Como a pessoa lê o papel. Na tela, quem é dono da equipe é o técnico. */
-export const NOME_DO_PAPEL: Record<Papel, string> = {
-  dono: "Técnico",
-  editor: "Editor",
-  atleta: "Atleta",
-};
 
 export type Membro = {
   pessoaId: string;
@@ -66,13 +61,4 @@ export function preverExclusao(equipes: readonly Equipe[]) {
     /** Só ela está lá: vão junto com a conta. */
     vaoJunto: equipes.filter((equipe) => impedimentoDeSair(equipe) === "sozinho"),
   };
-}
-
-/** Só o primeiro nome, para falar com a pessoa. */
-export const primeiroNome = (nome: string): string => nome.trim().split(/\s+/)[0] ?? "";
-
-/** "Leões", "Leões e Vila", "Leões, Vila e Sub-20". */
-export function enumerar(nomes: readonly string[]): string {
-  if (nomes.length < 2) return nomes.join("");
-  return `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}`;
 }

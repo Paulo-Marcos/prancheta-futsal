@@ -1,15 +1,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { lerCodigoDoConvite } from "@/dominio/equipe/convite";
 import { guardar, ler } from "../aparelho/memoria";
-import { acharDaConta, PREFIXO_DA_CONTA } from "./daConta";
+import { acharDaConta } from "./daConta";
+import { CHAVE_DA_ESCOLHIDA, CHAVE_DA_SESSAO, CHAVE_DO_CONVITE, espera } from "./lembrado";
 
-export const CHAVE_DA_SESSAO = `${PREFIXO_DA_CONTA}sessao`;
-const CHAVE_DA_ESCOLHIDA = `${PREFIXO_DA_CONTA}escolhida`;
-const CHAVE_DO_CONVITE = `${PREFIXO_DA_CONTA}convite`;
-
-/** A equipe que a pessoa estava vendo. */
-export const lerEscolhida = (): Promise<string | null> => ler(CHAVE_DA_ESCOLHIDA);
-export const guardarEscolhida = (id: string): Promise<boolean> => guardar(CHAVE_DA_ESCOLHIDA, id);
+export { CHAVE_DA_SESSAO, guardarEscolhida, lerDonoDaSessao, lerEscolhida } from "./lembrado";
 
 /** O código do convite aberto espera aqui a ida ao Google: nem o Google nem o endereço o levam. */
 export const guardarConvite = (codigo: string): Promise<boolean> =>
@@ -20,22 +15,13 @@ export const lerConviteGuardado = async (): Promise<string | null> =>
 export const esquecerConvite = (): Promise<void> =>
   AsyncStorage.removeItem(CHAVE_DO_CONVITE).catch(() => undefined);
 
-/** Tudo da conta, menos o convite que a pessoa ainda não respondeu: ele não é de conta nenhuma. */
-export async function apagarMenosOConvite(): Promise<void> {
+/**
+ * Tudo da conta, menos o que espera a pessoa entrar de novo: o convite que ela ainda não respondeu e o que
+ * ela mudou e a equipe não viu.
+ */
+export async function apagarDaSessao(): Promise<void> {
   const chaves = await acharDaConta();
-  await AsyncStorage.multiRemove(chaves.filter((chave) => chave !== CHAVE_DO_CONVITE));
-}
-
-/** De quem é a sessão guardada, valendo ou não, sem falar com a rede. */
-export async function lerDonoDaSessao(): Promise<string | null> {
-  try {
-    const { user } = JSON.parse((await ler(CHAVE_DA_SESSAO)) ?? "{}") as {
-      user?: { id?: unknown };
-    };
-    return typeof user?.id === "string" ? user.id : null;
-  } catch {
-    return null;
-  }
+  await AsyncStorage.multiRemove(chaves.filter((chave) => !espera(chave)));
 }
 
 /**

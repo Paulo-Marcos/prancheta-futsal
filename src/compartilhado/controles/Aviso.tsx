@@ -21,7 +21,7 @@ export function Aviso({ icone, titulo, texto, acao, children }: Props) {
       <View style={estilos.icone}>
         <Icone nome={icone} cor={cores.marinho} tamanho={26} />
       </View>
-      <View>
+      <View style={estilos.largo}>
         <Texto role="heading" aria-level={2} tamanho={18} peso={800}>
           {titulo}
         </Texto>

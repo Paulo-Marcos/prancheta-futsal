@@ -38,6 +38,8 @@ type Props = {
   taticas: readonly Tatica[];
   /** Abriu agora, pelo toque que copiou outro treino. */
   recemCopiado?: boolean;
+  /** Quem só vê estuda, e não encontra o que não pode fazer. */
+  podeMudar?: boolean;
   /** O endereço de uma tática na variante certa. */
   enderecar: (achada: Achada) => Href;
   aoAbrirTatica: (achada: Achada) => void;
@@ -50,7 +52,7 @@ type Props = {
 
 export function TelaDoTreino(props: Props) {
   const { treino, hoje, treinos, taticas, recemCopiado = false, enderecar } = props;
-  const { aoAbrirTatica, aoEditar, aoMudar, aoCopiar } = props;
+  const { podeMudar = true, aoAbrirTatica, aoEditar, aoMudar, aoCopiar } = props;
   const [folha, setFolha] = useState<"opcoes" | "copia" | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
   const { roteiro, cancelado } = treino;
@@ -86,17 +88,19 @@ export function TelaDoTreino(props: Props) {
       titulo={nomearDia(treino.dia, hoje)}
       volta={VOLTA_AOS_TREINOS}
       acao={
-        <Pressable
-          role="button"
-          aria-label="Opções do treino"
-          onPress={() => abrirFolha("opcoes")}
-          style={estilos.opcoes}
-        >
-          <Icone nome="pontos" cor={cores.cartao} />
-        </Pressable>
+        podeMudar && (
+          <Pressable
+            role="button"
+            aria-label="Opções do treino"
+            onPress={() => abrirFolha("opcoes")}
+            style={estilos.opcoes}
+          >
+            <Icone nome="pontos" cor={cores.cartao} />
+          </Pressable>
+        )
       }
       rodape={
-        cancelado ? (
+        !podeMudar && (cancelado || !primeira) ? null : cancelado ? (
           <>
             {folha === null && <NaoGuardou falha={falha} />}
             <Botao aoTocar={semEco(() => abrirFolha("copia"))}>Copiar para outro dia</Botao>
@@ -127,7 +131,11 @@ export function TelaDoTreino(props: Props) {
           <Aviso
             icone="linhas"
             titulo="Roteiro vazio"
-            texto="Junte as táticas que vão para a quadra."
+            texto={
+              podeMudar
+                ? "Junte as táticas que vão para a quadra."
+                : "Quando o técnico montar, ele aparece aqui."
+            }
           />
         )}
         {roteiro.map((item) => {

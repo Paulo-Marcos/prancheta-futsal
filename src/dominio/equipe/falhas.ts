@@ -11,6 +11,7 @@ export const CODIGOS_DO_BANCO = [
   "sem_permissao",
   "mudou_no_servidor",
   "tatica_usada_em_treino",
+  "documento_invalido",
 ] as const;
 
 export type Falha =
@@ -19,6 +20,10 @@ export type Falha =
   | "sem_internet"
   /** A sessão acabou ou foi encerrada em outro lugar. */
   | "entre_de_novo"
+  /** Outra pessoa entrou neste aparelho depois que a tela abriu. O pedido não saiu. */
+  | "outra_conta"
+  /** Saiu uma versão nova, e o código que fala com a equipe não está mais no site: falta abrir de novo. */
+  | "app_mudou"
   /** O pedido foi aceito e não mudou nada: alguém mexeu na equipe antes. */
   | "nada_mudou"
   /** Erro do app ou do servidor, que a pessoa não resolve. */
