@@ -81,6 +81,7 @@ function Propria({ tatica, origem, guardadas }: PropriaProps) {
       origem={origem}
       editavel={edita}
       podeCopiar={edita}
+      semVideo={Boolean(equipe)}
       aoLevar={
         levarPara &&
         (() => router.push({ pathname: "/levar", params: { equipe: levarPara.id, tatica: id } }))
@@ -128,7 +129,7 @@ const SEM_AVISO = () => () => undefined;
 
 type PaginaProps = Pick<
   ComponentProps<typeof TelaDaTatica>,
-  "tatica" | "editavel" | "podeCopiar" | "aoLevar" | "estudo"
+  "tatica" | "editavel" | "podeCopiar" | "aoLevar" | "estudo" | "semVideo"
 > & {
   origem: Origem;
   arquivo?: Omit<Arquivo, "aoConcluir">;

@@ -87,6 +87,34 @@ perto de 320 px, também o de "Ver tudo", que encolhe.
 - **O nome que muda sozinho não pega o dedo no caminho**: por 0,4 s depois de "Agora treine" chegar, ou de
   "Parar" voltar a "Ver tudo", o toque nesse botão não vale. Nos outros vale.
 
+## Antes de começar
+
+No início não há passo para onde voltar, e o lugar de "Voltar um passo" mostra o que há para ver antes. Do passo 1 em
+diante ele volta a ser o Voltar.
+
+| O que a tática tem            | Botão                     | Leva a                         |
+| ----------------------------- | ------------------------- | ------------------------------ |
+| Vídeo, com ou sem orientação  | "Vídeo", fundo azul claro | Folha "Antes de começar"       |
+| Só orientação                 | "Dicas", fundo azul claro | A mesma folha                  |
+| Nada, para quem pode editá-la | "+ Vídeo", só com borda   | Detalhes, já na folha de colar |
+| Nada, para quem não pode      | Voltar apagado            |                                |
+
+- **O botão tem 56 px**, 4 a mais que o Voltar, e "Ver tudo" encolhe os mesmos 4: "Primeiro passo" não sai do lugar.
+- **Por 0,4 s depois de nascer ele não ouve**: o segundo toque de quem voltou ao início cairia nele. A folha também não.
+- **Na tática sem passos** ele fica ao lado de "Editar na quadra", ou sozinho para quem não edita. "+ Vídeo" não aparece ali.
+- **A folha** mostra a orientação com as linhas de quem escreveu, e os vídeos. Tocar num abre o site em outra aba; o vídeo
+  sem nome é "Vídeo 1", pelo lugar na lista. Nada carrega de outro site antes do toque ([ADR 0010](adr/0010-videos-so-por-link.md)).
+- **Em Detalhes**, os vídeos são mais um campo: nada é gravado até "Salvar tática", e sair pergunta. Voltar fecha uma folha
+  por vez. Em tela com menos de 640 px de altura os espaços apertam, e os cinco campos cabem em 360 × 560. Só com o
+  aviso de nome vazio os campos rolam, com o botão à vista.
+- **Na equipe** o campo e o "+ Vídeo" não aparecem enquanto o banco não guarda vídeo; a orientação, sim.
+
+| Tela             | Desenho                                                                     |
+| ---------------- | --------------------------------------------------------------------------- |
+| Início da tática | VidInicio, VidInicioDica, VidInicioPor, VidPequeno, VidSemPassos            |
+| Folha            | VidFolha, VidFolhaMinha                                                     |
+| Detalhes         | VidDetalhes, VidDetalhesPequeno, VidGerir, VidColar, VidColarErro, VidCheio |
+
 ## Painel lateral
 
 As escolhas ficam num painel de 316 px que entra pela direita: "Opções" na tática e "Mostrar" na lista. O que se
@@ -258,6 +286,8 @@ o que muda é o lugar, escolhido no topo de Táticas e de Treinos. Sem equipe, o
 - **Quem estudou** começa por quem falta.
 - **Em Levar**, vem marcado o que não pede escolha. Treino que já passou e tática que a equipe apagou vêm sem marca, com
   o motivo embaixo do nome.
+- **Vídeo ainda não vai para a equipe**, porque o banco não o guarda. Com algum marcado, Levar diz que ele fica só no
+  celular; "Guardar onde?" diz que a equipe vê a tática sem os vídeos.
 - **A janela de quem não conseguiu gravar** diz em cada botão para onde vai o que a pessoa fez. Fechá-la volta à edição
   ou, na lista, deixa a mudança esperando na faixa.
 - **Voltar a editar com mudança por enviar** pergunta antes: "Continuar a minha" ou "Descartar a minha", e descartar pede
