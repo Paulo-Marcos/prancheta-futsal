@@ -21,7 +21,10 @@ acesso para todos e sem desculpa.
 
 - Quadra com atletas, marcadores opcionais, bola e passos, no ataque, na defesa ou inteira.
 - Nome, tipo, sistema e texto. O tipo é um dos de referência ou um que a pessoa cria. Variantes, cada uma dizendo **quando usar**.
-- Links de vídeo e áudio gravado no app. Ainda por fazer, numa entrega própria.
+- Até 5 vídeos por link, de YouTube, Instagram, TikTok, Facebook, Vimeo, Google Drive e Google Fotos. Abrem no site, fora
+  do app, e vão junto ao copiar e ao compartilhar por link. Na equipe, ainda por fazer: levar avisa que eles ficam no celular.
+- A orientação para a equipe e os vídeos aparecem no início da tática, antes do primeiro passo.
+- Áudio gravado no app. Ainda por fazer, numa entrega própria.
 - Busca e filtro por situação ("Falta estudar", "Já estudei") ou por tipo, um de cada vez.
 - Tática se arquiva: sai da lista e da escolha para o roteiro, e continua abrindo pelos treinos. Só se apaga a que
   não está agora no roteiro de nenhum treino, nem cancelado. Tirou do roteiro, pode apagar, mesmo que ela já tenha

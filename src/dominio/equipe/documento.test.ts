@@ -44,6 +44,11 @@ describe("o que vai para o banco tem só os campos do formato", () => {
     expect(lerTatica(prepararTatica(TATICA))).toEqual(TATICA);
   });
 
+  it("os vídeos ficam no celular: o banco ainda não os guarda, e a orientação vai", () => {
+    const comVideo = { ...TATICA, texto: "Sem pressa.", videos: [{ url: "https://youtu.be/a" }] };
+    expect(prepararTatica(comVideo)).toEqual({ ...TATICA, texto: "Sem pressa." });
+  });
+
   it("a metade de emoji sai de todos os textos, também dos de dentro", () => {
     const suja: Tatica = {
       ...TATICA,

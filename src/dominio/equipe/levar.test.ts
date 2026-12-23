@@ -100,6 +100,18 @@ describe("o que vai", () => {
     expect(irem(onde, marcar(["a"], ["t"]), sortear)).toEqual(["a→a", "b→b", "t→t"]);
   });
 
+  it("a que tem vídeo vai sem ele e diz isso, também de carona num treino", () => {
+    const comVideo = { ...tatica("a"), videos: [{ url: "https://youtu.be/a" }] };
+    const onde = {
+      doCelular: celular({ taticas: [comVideo, tatica("b")], treinos: [treino("t", ["a"])] }),
+      daEquipe: equipe(),
+    };
+    const [a, b] = planejarEnvios(onde, marcar(["b"], ["t"]), sortear);
+    expect(a).toMatchObject({ de: "a", ficamVideos: true });
+    expect(a!.registro).not.toHaveProperty("videos");
+    expect(b).not.toHaveProperty("ficamVideos");
+  });
+
   it("nunca vai por cima: id ocupado ganha outro, e o treino levado aponta para ele", () => {
     const onde = {
       doCelular: celular({ taticas: [tatica("a", "Minha")], treinos: [treino("t", ["a"])] }),

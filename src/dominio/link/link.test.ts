@@ -6,6 +6,7 @@ import { escolherCapa } from "../tatica/capa";
 import { arrematar, criarTatica, criarVariante, trocarDesenho } from "../tatica/criar";
 import { lerTatica } from "../tatica/lerTatica";
 import type { Tatica } from "../tatica/tatica";
+import type { Video } from "../tatica/videos";
 import { comprimir } from "./compressao";
 import { criarEscriba } from "./escriba";
 import { LIMITES, percorrerTatica } from "./formato";
@@ -16,9 +17,9 @@ import { VOCABULARIO } from "./vocabulario";
 
 const codigoDe = (tatica: Tatica) => escreverLink(tatica).split("#")[1]!;
 /** Um link bem emoldurado com o que se quiser dentro, como faria quem quer enganar o app. */
-const forjar = (escrever: Parameters<typeof comprimir>[1]) =>
+const forjar = (escrever: Parameters<typeof comprimir>[1], versao = VERSAO_DO_LINK) =>
   emoldurar(
-    VERSAO_DO_LINK,
+    versao,
     emLetras(
       comprimir((fio) => criarEscriba(fio).texto(VOCABULARIO, VOCABULARIO.length), escrever),
     ),
@@ -139,7 +140,7 @@ describe("parte da quadra", () => {
   });
 
   it("a versão 2 também lê o ataque, para quem um dia escrever assim", () => {
-    const codigo = forjar((fio) => void percorrerTatica(fio, COMPLETA));
+    const codigo = forjar((fio) => void percorrerTatica(fio, COMPLETA, { comVideos: false }), 2);
     expect(codigo[0]).toBe("2");
     expect(lerLink(codigo)).toEqual({ tatica: COMPLETA });
   });
@@ -153,6 +154,84 @@ describe("parte da quadra", () => {
     };
     const codigo = forjar((fio) => void percorrerTatica(fio, errada));
     expect(lerLink(codigo)).toEqual({ problema: "alterado" });
+  });
+});
+
+describe("vídeos", () => {
+  const VIDEOS = [
+    { url: "https://youtu.be/dQw4w9WgXcQ", nome: "Final do ano passado, 2º tempo" },
+    { url: "https://www.instagram.com/reel/C1a2b3/" },
+  ];
+  const COM_VIDEOS: Tatica = { ...COMPLETA, videos: VIDEOS };
+  /** O que um app mudado por alguém escreveria. */
+  const forjarVideos = (videos: readonly { url: string; nome?: string }[]) =>
+    lerLink(forjar((fio) => void percorrerTatica(fio, { ...COMPLETA, videos })));
+
+  it.each([
+    ["ataque", COM_VIDEOS],
+    ["defesa", { ...NA_DEFESA, videos: VIDEOS }],
+    ["cinco vídeos cheios", { ...COMPLETA, videos: encher() }],
+  ])("%s: chegam em quem recebe, na versão 3", (_, tatica) => {
+    const codigo = codigoDe(tatica);
+    expect(codigo[0]).toBe("3");
+    expect(lerLink(codigo)).toEqual({ tatica });
+  });
+
+  function encher() {
+    return Array.from({ length: LIMITES.videos }, (_, i) => ({
+      url: `https://youtu.be/${i}`.padEnd(LIMITES.linkDoVideo, "a"),
+      nome: `${i}`.padEnd(LIMITES.nomeDoVideo, "ã"),
+    }));
+  }
+
+  it("sem vídeo, o link é o de sempre, letra por letra", () => {
+    for (const videos of [undefined, []]) {
+      expect(codigoDe({ ...COMPLETA, videos })).toBe(CODIGO);
+      expect(codigoDe({ ...NA_DEFESA, videos })).toBe(codigoDe(NA_DEFESA));
+    }
+  });
+
+  it("os links já enviados continuam abrindo: o formato da versão 3 não muda", () => {
+    expect(codigoDe(COM_VIDEOS)).toBe(
+      "304p2Qx93AAfUnpFoZtqdWsTXlw6SCHlHW8ec6c4xt6Wj2cO1b8gVVTeEg1AxrcA7S7oEz4pwjIC3yW3JhFxjf8CzWfMHIyLXogmr4emL5SGwlX7aExAgG37nmXNS1sOqr7Ug4y9h3vQntcQ1DXZlu6EXGFH3xRD6o0FBGCv0nZdcNOQXpQciUyCe8cwx8i8142E3rN9EwYgOXHiFcCk6u6NtcifdWQkQvsmd8kc5vHEV6MdgATSfJculZpYoFyn7uDSRGHnzPXv2YCBP11085Oqn9eei3PC4WnCLZOPr16QpDNOeoGpd",
+    );
+  });
+
+  it.each([
+    ["de fora da lista", "https://meusite.com/video"],
+    ["que é código", "javascript:alert(1)"],
+    ["que leva a outro site", "https://www.youtube.com/redirect?q=https://meusite.com"],
+    ["com usuário", "https://youtube.com@meusite.com/watch?v=a"],
+    ["com o que não se vê", "https://youtu.be/a\u202eb"],
+  ])("o vídeo %s fica de fora sozinho: a tática abre com os outros", (_, url) => {
+    expect(forjarVideos([{ url, nome: "Veja" }, ...VIDEOS])).toEqual({ tatica: COM_VIDEOS });
+    expect(forjarVideos([{ url }])).toEqual({ tatica: COMPLETA });
+  });
+
+  it("o do Drive chega sem o domínio que escolheria a tela de senha", () => {
+    const [url, limpo] = ["/a/evil.com", ""].map(
+      (dominio) => `https://drive.google.com${dominio}/file/d/1a2B3c/view`,
+    );
+    expect(forjarVideos([{ url: url! }])).toEqual({
+      tatica: { ...COMPLETA, videos: [{ url: limpo }] },
+    });
+    expect(forjarVideos([{ url: "https://drive.google.com/a/evil.com" }])).toEqual({
+      tatica: COMPLETA,
+    });
+  });
+
+  it("o nome chega limpo, e o repetido uma vez só", () => {
+    const [primeiro, segundo] = VIDEOS;
+    const sujo = { ...primeiro!, nome: `\u202e${primeiro!.nome}\u0007` };
+    expect(forjarVideos([sujo, segundo!, primeiro!])).toEqual({ tatica: COM_VIDEOS });
+  });
+
+  it("mais do que cabe no app é link feito para travar, e não abre", () => {
+    const [video] = VIDEOS;
+    const demais = new Array(LIMITES.videos + 1).fill(video);
+    expect(() => forjarVideos(demais)).toThrow("videos");
+    const comprido = { url: `https://youtu.be/${"a".repeat(LIMITES.linkDoVideo)}` };
+    expect(() => forjarVideos([comprido])).toThrow(`${LIMITES.linkDoVideo}`);
   });
 });
 
@@ -401,6 +480,7 @@ describe("todo campo vai no link", () => {
     tipo: true,
     sistema: true,
     texto: true,
+    videos: true,
     capa: true,
     variantes: true,
   };
@@ -425,8 +505,10 @@ describe("todo campo vai no link", () => {
     bloqueio: true,
   };
   const MOVIMENTO: Record<keyof Movimento, true> = { ate: true, via: true };
+  const VIDEO: Record<keyof Video, true> = { url: true, nome: true };
 
-  const { tatica } = lerLink(CODIGO) as { tatica: Tatica };
+  const videos = [{ url: "https://youtu.be/a", nome: "Final" }];
+  const { tatica } = lerLink(codigoDe({ ...COMPLETA, videos })) as { tatica: Tatica };
   const { desenho } = tatica.variantes[0];
   // O ataque não diz a parte: quem tem todos os campos é a tática das outras.
   const { tatica: naDefesa } = lerLink(codigoDe(NA_DEFESA)) as { tatica: Tatica };
@@ -438,6 +520,7 @@ describe("todo campo vai no link", () => {
     ["início", INICIO, desenho.inicio],
     ["passo", PASSO, desenho.passos[0]!],
     ["movimento", MOVIMENTO, desenho.passos[0]!.movimentos.E!],
+    ["vídeo", VIDEO, tatica.videos![0]!],
   ])("%s", (_, campos, recebido) => {
     expect(Object.keys(recebido).sort()).toEqual(Object.keys(campos).sort());
   });

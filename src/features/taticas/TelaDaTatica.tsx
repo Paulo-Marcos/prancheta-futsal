@@ -41,6 +41,8 @@ type Props = {
   arquivo?: PropsDasOpcoes["arquivo"];
   /** Presente nela. */
   guardar?: PropsDasOpcoes["guardar"];
+  /** Na equipe, enquanto o banco não guarda vídeo: não se oferece pôr um. */
+  semVideo?: boolean;
 };
 
 /**
@@ -59,6 +61,7 @@ export function TelaDaTatica(props: Props) {
     estudo,
     arquivo,
     guardar,
+    semVideo = false,
   } = props;
   const margens = useSafeAreaInsets();
   const [entrada, setEntrada] = useState<Entrada>({
@@ -128,6 +131,7 @@ export function TelaDaTatica(props: Props) {
               {...opcoes}
               posicao={posicao}
               passoInicial={passo}
+              semVideo={semVideo}
               comFoco={comFoco}
               aoTreinar={(peloTeclado) => abrir("treinar", 0, peloTeclado)}
             />

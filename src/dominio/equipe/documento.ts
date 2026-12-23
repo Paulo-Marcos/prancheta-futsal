@@ -9,7 +9,8 @@ import { arrematarTreino, type Item, type Treino } from "../treino/treino";
 
 /**
  * O que vai para a equipe tem só os campos do formato, com textos que o banco aceita. O banco recusa o
- * documento que não voltaria igual, e a tática antiga do aparelho pode ter sobra de outra versão.
+ * documento que não voltaria igual, e a tática antiga do aparelho pode ter sobra de outra versão. Os vídeos ficam
+ * de fora: o banco ainda não os guarda, e recusaria a tática. Quem leva é avisado antes, na tela.
  */
 export function prepararTatica(tatica: Tatica): Tatica {
   const { id, origem, nome, tipo, sistema, texto, capa, variantes } = limparTatica(

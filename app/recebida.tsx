@@ -93,6 +93,11 @@ function Recebida({ tatica, daPessoa, lugar }: Props) {
 
 /** Quem escolhe outro lugar pode já ter a tática lá: guardar de novo faria duas. */
 async function procurarNoDestino(tatica: Tatica, equipeId: string | null) {
-  const { taticas } = await (equipeId ? pacote().lerTaticasDe(equipeId) : taticasNoAparelho.ler());
-  return procurarRecebida(tatica, equipeId ? taticas : [...taticas, ...TATICAS_DE_EXEMPLO]);
+  if (equipeId) {
+    const { taticas } = await pacote().lerTaticasDe(equipeId);
+    // A equipe ainda não guarda vídeo: a de lá é a mesma sem eles.
+    return procurarRecebida({ ...tatica, videos: undefined }, taticas);
+  }
+  const { taticas } = await taticasNoAparelho.ler();
+  return procurarRecebida(tatica, [...taticas, ...TATICAS_DE_EXEMPLO]);
 }

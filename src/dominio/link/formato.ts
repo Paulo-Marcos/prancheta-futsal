@@ -14,6 +14,7 @@ import { PARTES, type Parte } from "../quadra/medidas";
 import { MAXIMO_DE_PASSOS } from "../jogada/validarDesenho";
 import { LIMITES } from "../tatica/limites";
 import type { Tatica } from "../tatica/tatica";
+import type { Video } from "../tatica/videos";
 import type { Fio } from "./compressao";
 import { criarEscriba, type Escriba } from "./escriba";
 
@@ -31,9 +32,13 @@ export function idDeOrigem({ id, origem }: Tatica): string {
 /**
  * O formato é descrito uma vez só. Quem escreve passa os valores e os recebe de volta; quem lê não
  * passa nada e recebe os que estavam no link. Assim as duas pontas não têm como divergir. Sem a parte
- * da quadra é a versão 1, em que toda tática é de ataque.
+ * da quadra é a versão 1, em que toda tática é de ataque; sem os vídeos, a 2.
  */
-export function percorrerTatica(fio: Fio, tatica?: Tatica, comParte = true): Tatica {
+export function percorrerTatica(
+  fio: Fio,
+  tatica?: Tatica,
+  { comParte = true, comVideos = true } = {},
+): Tatica {
   const escriba = criarEscriba(fio);
   const { texto, numero, ponto, lista } = escriba;
   // A ordem dos campos é a do link: mudar uma linha de lugar muda o formato.
@@ -49,15 +54,26 @@ export function percorrerTatica(fio: Fio, tatica?: Tatica, comParte = true): Tat
     percorrerVariante(escriba, parte, v),
   );
   if (!principal) throw new Error("A tática precisa de pelo menos uma variante.");
+  const videos = comVideos
+    ? lista("videos", tatica?.videos, LIMITES.videos, (video) => percorrerVideo(escriba, video))
+    : [];
   return {
     id,
     nome,
     tipo,
     ...(sistema && { sistema }),
     ...(orientacao && { texto: orientacao }),
+    ...(videos.length > 0 && { videos }),
     capa,
     variantes: [principal, ...outras],
   };
+}
+
+/** Quem confere o endereço é `lerTatica`, com o resto. */
+function percorrerVideo({ texto }: Escriba, video?: Video): Video {
+  const url = texto(video?.url, LIMITES.linkDoVideo);
+  const nome = texto(video?.nome, LIMITES.nomeDoVideo);
+  return { url, ...(nome && { nome }) };
 }
 
 /** É uma só para a tática: as variantes dela mostram a mesma parte da quadra. */

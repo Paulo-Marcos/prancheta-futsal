@@ -24,9 +24,9 @@ const CAMPOS = [
   "bola",
   "bloqueio",
   "parte",
-];
-type Campo =
-  "capa" | "variantes" | "pecas" | "passos" | "movimentos" | "peca" | "bola" | "bloqueio" | "parte";
+  "videos",
+] as const;
+type Campo = (typeof CAMPOS)[number];
 
 /**
  * Leva texto, número, ponto e lista ao fio, com a situação em que cada um aparece. Cada função recebe

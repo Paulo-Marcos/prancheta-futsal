@@ -170,6 +170,8 @@ export function Escolha(props: Props) {
       <ScrollView contentContainerStyle={estilos.rolagem} testID="o-que-levar">
         <Texto tamanho={16} style={estilos.explicacao}>
           O que você marcar passa a ser da equipe. Todo mundo vê, e técnico e editores podem mudar.
+          {vao.some(({ ficamVideos }) => ficamVideos) &&
+            " Os vídeos ainda não vão: eles ficam só neste celular."}
         </Texto>
         <View style={estilos.itens}>
           {itens.map((item, i) => {
