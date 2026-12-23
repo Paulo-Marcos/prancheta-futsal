@@ -1,24 +1,17 @@
 import type { ReactNode } from "react";
-import { Redirect, router } from "expo-router";
+import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { Aviso } from "@/compartilhado/controles/Aviso";
 import { Carregando } from "@/compartilhado/controles/Carregando";
-import { podeEditar } from "@/compartilhado/lugar/lugar";
-import { RetomarRascunho, SemCopia } from "@/compartilhado/lugar/pecas";
+import type { Aberto } from "@/compartilhado/lugar/abrirNoLugar";
+import { pacote } from "@/compartilhado/lugar/pacote";
+import { SemCopia } from "@/compartilhado/lugar/pecas";
 import type { Treino } from "@/dominio/treino/treino";
 import type { TreinosGuardados } from "@/infraestrutura/aparelho/treinos";
 import type { Lugar } from "@/infraestrutura/equipe/lerDoLugar";
 import { EsteNaoAbriu, NadaAbriu } from "./AvisoDeLeitura";
 import { Quadro } from "./Quadro";
 import type { Leitura } from "./useTreinosGuardados";
-
-type Aberto = {
-  todos: readonly Treino[];
-  /** O que a pessoa já tinha mudado nele, e a equipe ainda não viu. */
-  rascunho?: Treino;
-  /** Só existe como rascunho. */
-  novo: boolean;
-};
 
 type Props = {
   id: string;
@@ -28,7 +21,7 @@ type Props = {
   /** Só quem edita o que há neste lugar entra. */
   emEdicao?: boolean;
   aoTentar: () => unknown;
-  children: (treino: Treino, aberto: Aberto) => ReactNode;
+  children: (treino: Treino, aberto: Aberto<Treino> & { todos: readonly Treino[] }) => ReactNode;
 };
 
 export const VOLTA_AOS_TREINOS = { para: "/treinos", nome: "Voltar para Treinos" } as const;
@@ -37,24 +30,22 @@ export const VOLTA_AOS_TREINOS = { para: "/treinos", nome: "Voltar para Treinos"
 export function TreinoGuardado(props: Props) {
   const { id, leitura, lugar = null, emEdicao = false, aoTentar, children } = props;
   if (typeof leitura === "object") {
-    if (emEdicao && !podeEditar(lugar)) return <Redirect href={`/treinos/${id}`} />;
     const guardado = leitura.bons.find((este) => este.id === id);
-    const rascunho = acharRascunho(lugar, id);
-    const novo = guardado === undefined;
-    // Ainda não há o que ver na equipe: volta para onde ele estava sendo feito.
-    if (novo && rascunho && !emEdicao && podeEditar(lugar)) {
-      return <Redirect href={`/treinos/${id}/editar`} />;
-    }
-    const treino = guardado ?? (emEdicao ? rascunho : undefined);
-    if (treino) {
-      const aberto = children(treino, { todos: leitura.bons, rascunho, novo });
-      if (!lugar || !emEdicao || !rascunho || novo) return aberto;
-      return (
-        <RetomarRascunho lugar={lugar} id={id} emoldurar={emoldurar} aoDescartar={aoTentar}>
-          {aberto}
-        </RetomarRascunho>
-      );
-    }
+    const abrir = (treino: Treino, aberto: Aberto<Treino>) =>
+      children(treino, { ...aberto, todos: leitura.bons });
+    const aberto = lugar
+      ? pacote().abrirNoLugar({
+          lugar,
+          tipo: "treino",
+          id,
+          guardado,
+          emEdicao,
+          abrir,
+          emoldurar,
+          aoDescartar: aoTentar,
+        })
+      : guardado && abrir(guardado, { novo: false });
+    if (aberto) return aberto;
   }
   return emoldurar(
     leitura === "lendo" ? (
@@ -74,11 +65,6 @@ const emoldurar = (recado: ReactNode) => (
     <View style={estilos.recado}>{recado}</View>
   </Quadro>
 );
-
-function acharRascunho(lugar: Lugar | null, id: string): Treino | undefined {
-  const rascunho = lugar?.rascunhos.find(({ registro }) => registro.id === id);
-  return rascunho?.tipo === "treino" ? rascunho.registro : undefined;
-}
 
 type PorQueProps = { id: string; guardados: TreinosGuardados; naEquipe: boolean };
 

@@ -3,5 +3,4 @@ export { CartaoDeLugar } from "./CartaoDeLugar";
 export { SemCopia } from "./FaixaDoLugar";
 export { NaoFoiParaAEquipe } from "./NaoFoiParaAEquipe";
 export { BotaoDeQuemEstudou, FolhaDeQuemEstudou } from "./QuemEstudou";
-export { RetomarRascunho } from "./RetomarRascunho";
 export { SaiuDaEquipe } from "./SaiuDaEquipe";

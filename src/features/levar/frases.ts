@@ -1,5 +1,5 @@
 import type { Envio, Levavel } from "@/dominio/equipe/levar";
-import { enumerar } from "@/dominio/equipe/equipe";
+import { enumerar } from "@/dominio/equipe/nomes";
 import { LIMITES } from "@/dominio/tatica/limites";
 import type { Faltou } from "@/infraestrutura/equipe/levar";
 

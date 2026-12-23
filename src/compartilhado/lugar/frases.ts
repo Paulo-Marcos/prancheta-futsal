@@ -1,4 +1,4 @@
-import { primeiroNome } from "@/dominio/equipe/equipe";
+import { primeiroNome } from "@/dominio/equipe/nomes";
 import { nomearData } from "@/dominio/treino/dia";
 import { nomearHora } from "@/dominio/treino/hora";
 import { lerRelogio } from "@/infraestrutura/aparelho/relogio";

@@ -9,7 +9,7 @@ import { Coluna } from "@/compartilhado/controles/Coluna";
 import { NaoGuardou } from "@/compartilhado/controles/NaoGuardou";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { cores } from "@/compartilhado/tema/tema";
-import { enumerar } from "@/dominio/equipe/equipe";
+import { enumerar } from "@/dominio/equipe/nomes";
 import { dispensarSaida, ficarComOQueEspera } from "@/infraestrutura/equipe/lugar";
 import type { Saida } from "@/infraestrutura/equipe/minhas";
 

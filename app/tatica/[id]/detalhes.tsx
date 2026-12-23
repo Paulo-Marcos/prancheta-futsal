@@ -10,7 +10,7 @@ export default function RotaDosDetalhes() {
   const daTatica = enderecarTatica(id, { variante, treino });
   return (
     <TaticaPropria id={id} emEdicao senao={<TelaNaoEncontrada />}>
-      {(tatica, { grupos, criarTipo, rascunho, nova, guardar, rascunhoDe }) => (
+      {(tatica, { grupos, criarTipo, rascunho, novo, guardar, rascunhoDe }) => (
         <>
           <Head>
             <title>{`Detalhes de ${tatica.nome} | Prancheta`}</title>
@@ -21,7 +21,7 @@ export default function RotaDosDetalhes() {
             guarda={rascunhoDe(id)}
             grupos={grupos}
             aoCriarTipo={criarTipo}
-            volta={nova ? undefined : { para: daTatica, nome: "Voltar para a tática" }}
+            volta={novo ? undefined : { para: daTatica, nome: "Voltar para a tática" }}
             aoSalvar={guardar}
             aoConcluir={() => router.dismissTo(daTatica)}
           />

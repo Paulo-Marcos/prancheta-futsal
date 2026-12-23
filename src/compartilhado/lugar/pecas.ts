@@ -9,7 +9,6 @@ export const BotaoDeQuemEstudou = usar("BotaoDeQuemEstudou");
 export const CartaoDeLugar = usar("CartaoDeLugar");
 export const FolhaDeQuemEstudou = usar("FolhaDeQuemEstudou");
 export const NaoFoiParaAEquipe = usar("NaoFoiParaAEquipe");
-export const RetomarRascunho = usar("RetomarRascunho");
 export const SaiuDaEquipe = usar("SaiuDaEquipe");
 export const SemCopia = usar("SemCopia");
 

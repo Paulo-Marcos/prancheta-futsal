@@ -4,12 +4,12 @@ export type Telas = typeof import("./telas");
 /** O que uma equipe pede ao app: guardar e ler as coisas dela, e as telas que só ela tem. */
 export type Pacote = typeof import("@/infraestrutura/equipe/repositorio") &
   Telas & {
+    abrirNoLugar: typeof import("./abrirNoLugar").abrirNoLugar;
     montarGuarda: typeof import("./guarda").montarGuarda;
     montarLista: typeof import("./montarLista").montarLista;
     /** Só se escreve com a equipe, mas quem o usa também existe sem ela. */
     resumirRecusa: typeof import("./frases").resumirRecusa;
     TelaDeLevar: ComponentType<{ equipeId?: string; taticaId?: string }>;
-    retomarTatica: typeof import("@/dominio/equipe/documento").retomarTatica;
   };
 
 /**

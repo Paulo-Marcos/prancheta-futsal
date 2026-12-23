@@ -10,18 +10,18 @@ export default function RotaDeEditar() {
   const daTatica = enderecarTatica(id, { variante, treino });
   return (
     <TaticaPropria id={id} emEdicao senao={<TelaNaoEncontrada />}>
-      {(tatica, { rascunho, nova, guardar, rascunhoDe }) => (
+      {(tatica, { rascunho, novo, guardar, rascunhoDe }) => (
         <>
           <Head>
             <title>{`Editar ${tatica.nome} | Prancheta`}</title>
           </Head>
           <TelaDoEditor
             tatica={tatica}
-            nova={nova}
+            nova={novo}
             rascunho={rascunho}
             guarda={rascunhoDe(id)}
             varianteInicial={variante}
-            volta={nova ? undefined : { para: daTatica, nome: "Voltar para a tática" }}
+            volta={novo ? undefined : { para: daTatica, nome: "Voltar para a tática" }}
             aoSalvar={guardar}
             aoConcluir={() => router.dismissTo(daTatica)}
           />

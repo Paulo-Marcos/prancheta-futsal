@@ -6,7 +6,7 @@ import { pode } from "@/dominio/equipe/papeis";
 import { sortearId } from "../aparelho/registros";
 import { atualizarDeNovo, contarGravacao } from "./atualizar";
 import { guardarCopia, lerCopia, separarTreinos, type Copia, type Linha } from "./copia";
-import { pedirComo } from "./ligacao";
+import { pedirComo } from "./pedir";
 import { lerMinhas } from "./minhas";
 import {
   apagarRascunho,

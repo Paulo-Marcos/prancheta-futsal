@@ -1,6 +1,5 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { guardar, ler } from "../aparelho/memoria";
-import { acharDaConta, ESTUDOS, PREFIXO_DA_CONTA, RASCUNHOS } from "./daConta";
+import { ESTUDOS, PREFIXO_DA_CONTA, RASCUNHOS } from "./daConta";
 
 /**
  * O que o aparelho lembra de quem entrou e de onde a pessoa está. Fica à parte de `oQueFicaNoAparelho.ts`
@@ -29,17 +28,6 @@ export async function lerDonoDaSessao(): Promise<string | null> {
   } catch {
     return null;
   }
-}
-
-/**
- * Tira o que é da conta quando a sessão já saiu sem passar por `encerrarSessao`: o login tira sozinho a que não se renova mais. A
- * entrada que outra aba começou guarda o começo dela junto da sessão, e continua.
- */
-export async function apagarOQueSobrouDaSessao(): Promise<void> {
-  const chaves = await acharDaConta();
-  await AsyncStorage.multiRemove(
-    chaves.filter((chave) => !espera(chave) && !chave.startsWith(CHAVE_DA_SESSAO)),
-  );
 }
 
 /** Espera a pessoa entrar de novo: o convite que ela não respondeu e o que ela fez e a equipe não viu. */

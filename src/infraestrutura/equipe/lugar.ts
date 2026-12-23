@@ -2,13 +2,15 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Equipe } from "@/dominio/equipe/equipe";
 import { acharAsQueSairam, acharEquipeAtiva } from "@/dominio/equipe/lugar";
 import { guardar, ler } from "../aparelho/memoria";
+import { acharDaConta } from "./daConta";
 import { apagarCopia } from "./copia";
 import { esquecerCopias } from "./copiasSemLugar";
 import {
+  CHAVE_DA_SESSAO,
   CHAVE_DE_QUEM_CAIU,
   CHAVE_DO_CELULAR,
   SIM,
-  apagarOQueSobrouDaSessao,
+  espera,
   guardarEscolhida,
   lerDonoDaSessao,
   lerEscolhida,
@@ -185,4 +187,15 @@ export async function dispensarSaida(saida: Saida): Promise<void> {
   if (adiado && saida.motivo === "entre de novo") return;
   await mudarDeLugar(null);
   if (!adiado) await AsyncStorage.removeItem(CHAVE_DA_SAIDA).catch(() => undefined);
+}
+
+/**
+ * Tira o que é da conta quando a sessão já saiu sem passar por `encerrarSessao`: o login tira sozinho a
+ * que não se renova mais. A entrada que outra aba começou guarda o começo dela junto da sessão, e continua.
+ */
+async function apagarOQueSobrouDaSessao(): Promise<void> {
+  const chaves = await acharDaConta();
+  await AsyncStorage.multiRemove(
+    chaves.filter((chave) => !espera(chave) && !chave.startsWith(CHAVE_DA_SESSAO)),
+  );
 }

@@ -13,8 +13,7 @@ export default function RotaDosTreinos() {
   const { leitura, lugar, tentarDeNovo } = useTreinosGuardados();
   const equipe = useEquipeDaLista(leitura === "lendo", lugar);
   const agora = useRelogio();
-  const daEquipe =
-    lugar && pacote().montarLista({ lugar, lista: "treinos", vazia: false, reler: tentarDeNovo });
+  const daEquipe = lugar && pacote().montarLista({ lugar, lista: "treinos", reler: tentarDeNovo });
   const saida = typeof leitura === "string" ? null : leitura.saida;
   return (
     <>
