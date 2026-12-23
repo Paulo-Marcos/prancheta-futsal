@@ -33,6 +33,8 @@ export type Envio = {
   nome: string;
   /** A equipe não aceitaria, e quem resolve é a pessoa: o app não encolhe o nome por ela. */
   nomeComprido?: boolean;
+  /** Os vídeos dela não vão: o banco ainda não os guarda. */
+  ficamVideos?: boolean;
 } & ({ tipo: "tatica"; registro: Tatica } | { tipo: "treino"; registro: Treino });
 
 export type Onde = { doCelular: DoCelular; daEquipe: DaEquipe };
@@ -88,6 +90,7 @@ export function planejarEnvios(onde: Onde, marcados: Marcados, sortearId: () => 
       nome: tatica.nome,
       registro,
       ...(nomeComprido && { nomeComprido }),
+      ...(tatica.videos?.length && { ficamVideos: true }),
     });
   }
   for (const treino of treinos) {

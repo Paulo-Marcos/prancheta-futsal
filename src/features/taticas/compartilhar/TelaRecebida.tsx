@@ -72,6 +72,7 @@ export function TelaRecebida({ tatica, aoGuardar, ondeGuardar = [], aoAbrirAMinh
   const ondePor = perguntando && (
     <GuardarOnde
       equipes={ondeGuardar}
+      temVideo={Boolean(tatica.videos?.length)}
       aoEscolher={(equipeId) => void guardarEm(equipeId)}
       aoFechar={() => setPerguntando(false)}
     />
@@ -165,12 +166,14 @@ export function TelaRecebida({ tatica, aoGuardar, ondeGuardar = [], aoAbrirAMinh
 
 type OndeProps = {
   equipes: readonly Equipe[];
+  /** A equipe ainda não guarda vídeo: quem escolhe precisa saber antes. */
+  temVideo: boolean;
   aoEscolher: (equipeId: string | null) => void;
   aoFechar: () => void;
 };
 
 /** Para quem pode pôr táticas numa equipe: quem vai ver a que chegou. */
-function GuardarOnde({ equipes, aoEscolher, aoFechar }: OndeProps) {
+function GuardarOnde({ equipes, temVideo, aoEscolher, aoFechar }: OndeProps) {
   // Os cartões nascem onde estava o "Guardar".
   const { ehEco } = useEcoDoToque(true);
   const escolher = (equipeId: string | null) => () => {
@@ -180,7 +183,12 @@ function GuardarOnde({ equipes, aoEscolher, aoFechar }: OndeProps) {
     <Gaveta titulo="Guardar onde?" comFechar aoFechar={aoFechar}>
       <View style={estilos.lugares}>
         {equipes.map(({ id, nome }) => (
-          <CartaoDeLugar key={id} nome={nome} apoio="A equipe toda vê" aoTocar={escolher(id)} />
+          <CartaoDeLugar
+            key={id}
+            nome={nome}
+            apoio={temVideo ? "A equipe toda vê, mas sem os vídeos" : "A equipe toda vê"}
+            aoTocar={escolher(id)}
+          />
         ))}
         <CartaoDeLugar nome="Só neste celular" apoio="Ninguém mais vê" aoTocar={escolher(null)} />
       </View>
