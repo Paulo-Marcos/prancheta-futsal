@@ -1,13 +1,8 @@
-import { lerDesenho } from "@/dominio/jogada/validarDesenho";
-import type { Bola, Movimento, Passo, Peca, Posicao } from "@/dominio/jogada/jogada";
 import type { Ponto } from "@/dominio/quadra/medidas";
 import type { Tatica } from "@/dominio/tatica/tatica";
+import { desenho, passo, type Inicio, type Rota } from "./montar";
 
 // Exemplos aceitos pelo dono do projeto; as regras que seguem estão em docs/catalogo.md.
-
-/** Destino, ou [curva, destino] quando a corrida não é reta. */
-type Rota = Ponto | readonly [via: Ponto, ate: Ponto];
-type Inicio = Partial<Record<Peca, Ponto>>;
 
 const GA: Ponto = [10, 0.8];
 
@@ -323,28 +318,3 @@ const diagonal: Tatica = {
 };
 
 export const TATICAS_DE_EXEMPLO: readonly Tatica[] = [escanteio, lateral, oito, diagonal];
-
-function passo(
-  texto: string,
-  rotas: Partial<Record<Peca, Rota>>,
-  bola: Bola,
-  bloqueio?: Posicao,
-): Passo {
-  const movimentos: Passo["movimentos"] = {};
-  for (const [peca, rota] of Object.entries(rotas) as [Peca, Rota][]) {
-    movimentos[peca] = movimentoDe(rota);
-  }
-  return { texto, movimentos, bola, ...(bloqueio && { bloqueio }) };
-}
-
-function movimentoDe(rota: Rota): Movimento {
-  return ehCurva(rota) ? { via: rota[0], ate: rota[1] } : { ate: rota };
-}
-
-function ehCurva(rota: Rota): rota is readonly [Ponto, Ponto] {
-  return Array.isArray(rota[0]);
-}
-
-function desenho(pecas: Inicio, bola: Bola, passos: Passo[]) {
-  return lerDesenho({ versao: 1, inicio: { pecas, bola }, passos });
-}
