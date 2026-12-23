@@ -208,6 +208,18 @@ describe("vídeos", () => {
     expect(forjarVideos([{ url }])).toEqual({ tatica: COMPLETA });
   });
 
+  it("o do Drive chega sem o domínio que escolheria a tela de senha", () => {
+    const [url, limpo] = ["/a/evil.com", ""].map(
+      (dominio) => `https://drive.google.com${dominio}/file/d/1a2B3c/view`,
+    );
+    expect(forjarVideos([{ url: url! }])).toEqual({
+      tatica: { ...COMPLETA, videos: [{ url: limpo }] },
+    });
+    expect(forjarVideos([{ url: "https://drive.google.com/a/evil.com" }])).toEqual({
+      tatica: COMPLETA,
+    });
+  });
+
   it("o nome chega limpo, e o repetido uma vez só", () => {
     const [primeiro, segundo] = VIDEOS;
     const sujo = { ...primeiro!, nome: `\u202e${primeiro!.nome}\u0007` };

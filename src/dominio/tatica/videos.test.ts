@@ -21,17 +21,56 @@ describe("os links que as pessoas compartilham", () => {
     ["YouTube", "https://www.youtube.com/live/abc123?feature=shared#t=10"],
     ["YouTube", NO_YOUTUBE],
     ["Instagram", "https://www.instagram.com/reel/C1a2b3/"],
-    ["Instagram", "https://instagram.com/p/C1a2b3/?utm_source=ig_web_copy_link"],
+    ["YouTube", "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL1&index=2"],
+    ["YouTube", "https://www.youtube.com/playlist?list=PL1"],
+    ["YouTube", "https://www.youtube.com/embed/dQw4w9WgXcQ?start=42"],
+    ["YouTube", "https://youtube.com/clip/UgkxAbc-1"],
+    ["YouTube", "https://music.youtube.com/watch?v=dQw4w9WgXcQ"],
+    ["Instagram", "https://instagram.com/p/C1a2b3/?img_index=2"],
+    ["Instagram", "https://www.instagram.com/futsal.br/reel/C1a2b3/"],
+    ["Instagram", "https://www.instagram.com/reels/C1a2b3/"],
+    ["Instagram", "https://www.instagram.com/tv/C1a2b3/"],
+    ["Instagram", "https://www.instagram.com/share/reel/BAabc_1"],
+    ["Instagram", "https://www.instagram.com/share/BAabc_1"],
+    ["Instagram", "https://www.instagram.com/stories/futsal.br/3100000000000000000/"],
+    ["Instagram", "https://www.instagram.com/s/aGlnaGxpZ2h0OjE3?story_media_id=1_2"],
     ["TikTok", "https://vm.tiktok.com/ZMabc123/"],
     ["TikTok", "https://www.tiktok.com/@futsal.br/video/7300000000000000000?is_from_webapp=1"],
+    ["TikTok", "https://www.tiktok.com/%40futsal.br/video/7300000000000000000"],
+    ["TikTok", "https://www.tiktok.com/t/ZTabc123/"],
+    ["TikTok", "https://m.tiktok.com/v/7300000000000000000.html"],
+    ["TikTok", "https://vt.tiktok.com/ZSabc123/"],
+    ["TikTok", "https://lite.tiktok.com/t/ZSabc123/"],
     ["Facebook", "https://www.facebook.com/share/v/1AbCdEf/"],
+    ["Facebook", "https://www.facebook.com/share/r/1AbCdEf/"],
+    ["Facebook", "https://www.facebook.com/share/1AbCdEf/"],
+    ["Facebook", "https://www.facebook.com/watch/?v=123"],
+    ["Facebook", "https://www.facebook.com/watch/live/?v=123"],
+    ["Facebook", "https://www.facebook.com/reel/123"],
+    ["Facebook", "https://www.facebook.com/video.php?v=123"],
+    ["Facebook", "https://www.facebook.com/futsal.br/videos/123/"],
+    ["Facebook", "https://www.facebook.com/futsal.br/videos/saida-de-tres/123/"],
+    ["Facebook", "https://www.facebook.com/futsal.br/videos/vb.10/123/"],
+    ["Facebook", "https://www.facebook.com/futsal.br/posts/pfbid02abc"],
+    ["Facebook", "https://www.facebook.com/groups/futsal.br/permalink/123/"],
+    ["Facebook", "https://mbasic.facebook.com/story.php?story_fbid=1&id=2"],
     ["Facebook", "https://m.facebook.com/story.php?story_fbid=1&id=2"],
     ["Facebook", "https://fb.watch/abc123/"],
     ["Vimeo", "https://vimeo.com/76979871/ab12cd?share=copy"],
     ["Google Drive", "https://drive.google.com/file/d/1a2B3c/view?usp=sharing"],
-    ["Google Drive", "https://drive.google.com/a/escola.com/file/d/1a2B3c/view"],
+    ["Vimeo", "https://vimeo.com/channels/futsal/76979871"],
+    ["Vimeo", "https://vimeo.com/groups/futsal/videos/76979871"],
+    ["Vimeo", "https://vimeo.com/showcase/123/video/76979871"],
+    ["Vimeo", "https://player.vimeo.com/video/76979871?h=ab12cd"],
+    ["Google Drive", "https://drive.google.com/file/d/1a2B3c/view?usp=drivesdk&resourcekey=0-a"],
+    ["Google Drive", "https://drive.google.com/file/u/0/d/1a2B3c/preview"],
+    ["Google Drive", "https://drive.google.com/open?id=1a2B3c"],
+    ["Google Drive", "https://drive.google.com/drive/folders/1a2B3c?usp=sharing"],
+    ["Google Drive", "https://drive.google.com/drive/u/0/folders/1a2B3c"],
     ["Google Fotos", "https://photos.app.goo.gl/AbCdEf123"],
     ["Google Fotos", "https://photos.google.com/share/AF1Qip?key=abc"],
+    ["Google Fotos", "https://photos.google.com/share/AF1Qip/photo/AF1Qip-b?key=abc"],
+    ["Google Fotos", "https://photos.google.com/u/0/photo/AF1Qip"],
   ])("%s: %s", (site, url) => {
     expect(conferirLinkDeVideo(url)).toEqual({ url });
     expect(siteDoVideo({ url })).toBe(site);
@@ -58,6 +97,66 @@ describe("os links que as pessoas compartilham", () => {
     expect(conferir("https://www.instagram.com/reel/C1/?igsh=MWx%3D%3D")).toEqual({
       url: "https://www.instagram.com/reel/C1/",
     });
+    expect(conferir("https://instagram.com/p/C1/?utm_source=ig_web&utm_medium=a")).toEqual({
+      url: "https://instagram.com/p/C1/",
+    });
+    expect(conferir("https://www.youtube.com/watch?v=a#outra")).toEqual({
+      url: "https://www.youtube.com/watch?v=a",
+    });
+  });
+
+  it("o rastro do Facebook leva outro endereço e é comprido: sai antes da conferência", () => {
+    const url = "https://www.facebook.com/reel/123";
+    const deVolta = encodeURIComponent(`https://www.facebook.com/share/${"a".repeat(300)}/`);
+    for (const campos of [
+      `rdid=Ab1&share_url=${deVolta}`,
+      `share_url=${deVolta}#`,
+      "__cft__[0]=AZW-a&__tn__=%2CO%2CP-R",
+      "__cft__%5B0%5D=AZW-a&__tn__=,O,P-R&mibextid=a",
+    ]) {
+      expect(conferirLinkDeVideo(`${url}?${campos}`)).toEqual({ url });
+      expect(acharLinkDeVideo(`Olha: ${url}?${campos}`)).toEqual({ url });
+    }
+  });
+});
+
+/** No Drive, `/a/<domínio>/` manda para a tela de entrar que o dono do domínio escolheu. */
+describe("a organização no endereço do Drive", () => {
+  const limpo = "https://drive.google.com/file/d/1a2B3c/view";
+  const comOrganizacao = [
+    "/a/escola.com/file/d/1a2B3c/view",
+    "/A/Escola.COM/file/d/1a2B3c/view",
+    "/a/a/file/d/1a2B3c/view",
+    "/a/evil.com/a/outra.com/file/d/1a2B3c/view",
+    "/a/evil%2Ecom/file/d/1a2B3c/view",
+    "/a/evil.com/file/d/1a2B3c/view?hd=evil.com",
+  ].map((resto) => `https://drive.google.com${resto}`);
+
+  it.each(comOrganizacao)("sai de %s, digitado, guardado ou recebido", (url) => {
+    expect(conferirLinkDeVideo(url)).toEqual({ url: limpo });
+    expect(acharLinkDeVideo(url)).toEqual({ url: limpo });
+    expect(lerVideos([{ url, nome: "Final" }])).toEqual([{ url: limpo, nome: "Final" }]);
+  });
+
+  it.each([
+    "/a/evil.com",
+    "/a/evil.com/",
+    "/a/evil.com?file/d/1a2B3c/view",
+    "/a/a/evil.com/file/d/1a2B3c/view",
+    "/a/evil.com/a/file/d/1a2B3c/view",
+    "/%61/evil.com/file/d/1a2B3c/view",
+    "/%2561/evil.com/file/d/1a2B3c/view",
+    "/a%2Fevil.com/file/d/1a2B3c/view",
+    "/u/0/a/evil.com/file/d/1a2B3c/view",
+    "/./a/evil.com/file/d/1a2B3c/view",
+    "//a/evil.com/file/d/1a2B3c/view",
+    "/file/d/../../a/evil.com",
+    "/file/d/%2e%2e/view",
+  ])("não é um vídeo: %s", (resto) => {
+    const url = `https://drive.google.com${resto}`;
+    expect(conferirLinkDeVideo(url)).toEqual({ recusa: "destino" });
+    expect(acharLinkDeVideo(url)).toEqual({ recusa: "destino" });
+    expect(lerVideos([{ url }])).toEqual([]);
   });
 });
 
@@ -134,10 +233,26 @@ describe("link feito para enganar", () => {
     "https://drive.google.com/u/0/uc?export=download&id=abc",
     "https://drive.google.com/a/escola.com/uc?id=abc",
     "https://drive.google.com/viewerng/viewer?url=meusite.com",
+    "https://www.youtube.com/redirect;a?q=meusite.com",
+    "https://www.youtube.com/redirect%20?q=meusite.com",
+    "https://www.facebook.com/share.php?u=meusite.com",
+    "https://www.facebook.com/v19.0/dialog/share?href=meusite.com",
+    "https://www.facebook.com/l.php/videos/1?u=meusite.com",
+    "https://www.facebook.com/l/videos/1",
+    "https://www.facebook.com/../videos/1",
+    "https://drive.google.com/u/0",
+    "https://drive.google.com/drive/u/0/uc?id=abc",
+    // Do site, mas não é um vídeo.
+    "https://www.youtube.com/@futsal",
+    "https://www.instagram.com/futsal.br/",
+    "https://www.facebook.com/futsal.br",
+    "https://www.tiktok.com/@futsal.br",
     // Portas que este app não conhece: basta levar outro endereço dentro.
     "https://www.tiktok.com/nova?ir=https%3A%2F%2Fmeusite.com",
     "https://www.tiktok.com/nova?ir=https%253A%252F%252Fmeusite.com",
     "https://www.tiktok.com/nova?ir=%2F%2Fmeusite.com",
+    "https://www.youtube.com/watch?v=a&ir=https%253A%252F%252Fmeusite.com",
+    "https://www.youtube.com/watch?v=a&ir=%2F%2Fmeusite.com",
     "https://photos.app.goo.gl/?link=https://meusite.com",
     // A página inicial não é um vídeo.
     "https://www.youtube.com",
@@ -188,6 +303,11 @@ describe("o que se cola", () => {
     ["com o rastro de quem mandou", `${NO_YOUTUBE}?si=ZxY-1`],
     ["depois de um site que não vale", `https://meusite.com e ${NO_YOUTUBE}`],
     ["antes de outro", `${NO_YOUTUBE} https://youtu.be/outro`],
+    ["colado na palavra de antes, sem https", "vídeo:youtu.be/dQw4w9WgXcQ"],
+    ["separado do outro só por vírgula", `${NO_YOUTUBE},https://youtu.be/outro`],
+    ["separado por vírgula, sem https", "youtu.be/dQw4w9WgXcQ,youtu.be/outro"],
+    ["riscado no WhatsApp", `~${NO_YOUTUBE}~`],
+    ["riscado, sem https", "~youtu.be/dQw4w9WgXcQ~"],
   ])("%s", (_, colado) => {
     expect(acharLinkDeVideo(colado)).toEqual(achado);
   });
@@ -239,10 +359,19 @@ describe("o que se cola", () => {
 
   it("não trava com uma mensagem enorme", () => {
     const antes = Date.now();
-    for (const trecho of ["a.", "https://", "youtu.be/", "a.a ", "%25", "((("]) {
-      acharLinkDeVideo(trecho.repeat(50_000));
+    for (const trecho of ["a.", "https://", "youtu.be/", "a.a ", "%25", "(((", "-", ")", "a:-"]) {
+      acharLinkDeVideo(trecho.repeat(100_000));
+      acharLinkDeVideo(`https://youtu.be/a${trecho.repeat(100_000)}b`);
     }
     expect(Date.now() - antes).toBeLessThan(5000);
+  });
+
+  it("acha o link no começo de um texto enorme, e nunca guarda um pela metade", () => {
+    expect(acharLinkDeVideo(`${NO_YOUTUBE} ${"a ".repeat(100_000)}`)).toEqual(achado);
+    for (let antes = 9_960; antes <= 10_010; antes++) {
+      const lido = acharLinkDeVideo(`${"a".repeat(antes)} ${NO_YOUTUBE} ${"b ".repeat(500)}`);
+      expect([achado, { recusa: "não é link" }]).toContainEqual(lido);
+    }
   });
 });
 
