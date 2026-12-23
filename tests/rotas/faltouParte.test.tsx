@@ -12,6 +12,8 @@ import { EQUIPE, montarServidor, montarTatica } from "./servidorDeMentira";
  */
 jest.mock("@/infraestrutura/equipe/configuracao", () => ({ EQUIPE_LIGADA: true }));
 
+/** Se saiu versão nova, a parte de antes não volta: só abrindo o app outra vez. */
+const FECHE = /tente de novo\. Se continuar assim, feche o app e abra outra vez/;
 const EXEMPLO = "Escanteio com bloqueio";
 const buscar = jest.mocked(buscarDaEquipe);
 const naoChega = () => buscar.mockRejectedValue(new Error("sem sinal"));
@@ -67,6 +69,7 @@ it.each([
   naoChega();
   await abrir(rota);
   expect(screen.getByText("A equipe não abriu")).toBeOnTheScreen();
+  expect(screen.getByText(FECHE)).toBeOnTheScreen();
   expect(screen.queryByText(EXEMPLO)).toBeNull();
   expect(
     screen.queryByRole("button", { name: /^(Criar tática|Guardar|Concluir|Salvar.*)$/ }),

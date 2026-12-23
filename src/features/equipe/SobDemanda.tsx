@@ -42,7 +42,7 @@ export function SobDemanda({ children }: Props) {
             <Aviso
               icone="semSinal"
               titulo="Não abriu"
-              texto="Confira o sinal e tente de novo."
+              texto="Faltou baixar uma parte do app. Confira o sinal e tente de novo. Se continuar assim, feche o app e abra outra vez."
               acao={{ nome: "Tentar de novo", aoTocar: tentarDeNovo, tipo: "secundario" }}
             />
           ) : (

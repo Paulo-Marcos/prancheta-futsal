@@ -733,9 +733,11 @@ for (const tamanho of TAMANHOS) {
         await aparelho.irPara("/");
         await aparelho.ver(/^Não deu para atualizar\. Se continuar assim/);
         await conferirTela(aparelho, "estado-faltou-parte-na-faixa", LISTA);
-        await aparelho.irPara("/levar");
-        await aparelho.ver(/^Faltou baixar uma parte do app\. Tente de novo/);
-        await conferirTela(aparelho, "estado-faltou-parte-ao-levar");
+        for (const rota of ["/levar", "/equipe"]) {
+          await aparelho.irPara(rota);
+          await aparelho.ver(/^Faltou baixar uma parte do app\. Confira o sinal/);
+        }
+        await conferirTela(aparelho, "estado-nao-abriu");
       }
       await aparelho.contexto.unroute(queFala);
       await aparelho.contexto.unroute(`${site}/`);

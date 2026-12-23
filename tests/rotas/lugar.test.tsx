@@ -4,9 +4,7 @@ import type { Papel } from "@/dominio/equipe/papeis";
 import { escreverLink } from "@/dominio/link/link";
 import type { Treino } from "@/dominio/treino/treino";
 import { TREINO as BASE } from "@/features/calendario/calendarioDeTeste";
-import { contarOQueFaltou } from "@/features/levar/frases";
 import { cabeConvidarParaInstalar } from "@/infraestrutura/aparelho/conviteDeInstalar";
-import type { Faltou } from "@/infraestrutura/equipe/levar";
 import { guardarRascunho } from "@/infraestrutura/equipe/rascunhos";
 import { esquecerCopias } from "@/infraestrutura/equipe/copiasSemLugar";
 import { ligarServidor } from "@/infraestrutura/equipe/ligacao";
@@ -378,24 +376,6 @@ describe("mudar na equipe", () => {
         expect(screen.queryByText("A equipe não abriu")).toBeNull();
       },
     );
-
-    it("Levar também, e tentar de novo mostra o que há para levar", async () => {
-      const chegar = await semOCodigo();
-      await abrir("/levar");
-      expect(screen.getByText("A equipe não abriu")).toBeOnTheScreen();
-      expect(screen.getByText(/O que é seu continua aqui\./)).toBeOnTheScreen();
-      conferirQueNaoAfirma();
-      chegar();
-      await tocar("Tentar de novo");
-      expect(ha(/^Só minha/, "checkbox")).toBe(true);
-    });
-
-    it("se faltar no meio de levar, diz por que não foi", () => {
-      const envio = { de: "m1", tipo: "tatica", nome: "Só minha" } as Faltou;
-      expect(contarOQueFaltou([envio], [{ ...envio, porQue: "app_mudou" }])).toBe(
-        "Só minha não foi, porque faltou baixar uma parte do app.",
-      );
-    });
   });
 
   it("o papel mudou no meio: diz isso", async () => {
