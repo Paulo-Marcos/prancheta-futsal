@@ -13,9 +13,15 @@ export const CHAVE_DE_QUEM_CAIU = `${PREFIXO_DA_CONTA}quem-caiu`;
 /**
  * De quem pediu para sair da conta. O login tira a sessão antes de o resto sair do aparelho, e avisar o
  * servidor leva segundos: sem isto, quem lesse no meio diria que a entrada dela deixou de valer.
+ * No aparelho, só existe no lugar da sessão (`guardaDaSessao`): o app pode fechar no meio, e um pedido que
+ * ficasse com a pessoa ainda dentro calaria a próxima recusa de verdade.
  */
 export const CHAVE_DE_QUEM_SAI = `${PREFIXO_DA_CONTA}quem-sai`;
-export const lerQuemSai = (): Promise<string | null> => ler(CHAVE_DE_QUEM_SAI);
+let saindo: string | null = null;
+export const marcarQuemSai = (dono: string | null): void => void (saindo = dono);
+export const quemEstaSaindo = (): string | null => saindo;
+export const lerQuemSai = async (): Promise<string | null> =>
+  saindo ?? ((await lerDonoDaSessao()) === null ? ler(CHAVE_DE_QUEM_SAI) : null);
 /** Ela escolheu ver só o que é dela. */
 export const CHAVE_DO_CELULAR = `${PREFIXO_DA_CONTA}no-celular`;
 export const SIM = "sim";

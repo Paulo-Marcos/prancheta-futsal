@@ -6,6 +6,8 @@ import { atualizarDeNovo } from "@/infraestrutura/equipe/atualizar";
 import { sair } from "@/infraestrutura/equipe/conta";
 import { ligarServidor } from "@/infraestrutura/equipe/ligacao";
 import { conferirSaida } from "@/infraestrutura/equipe/lugar";
+import { lerMinhas } from "@/infraestrutura/equipe/minhas";
+import { guardaDaSessao } from "@/infraestrutura/equipe/oQueFicaNoAparelho";
 import { servidor } from "@/infraestrutura/equipe/servidor";
 import { rotas } from "./equipeDeTeste";
 import { criarLeitura } from "./lerMinhaEquipe";
@@ -33,17 +35,19 @@ const SESSAO = "prancheta:equipe:sessao";
 const CODIGO = "0123456789abcdef".repeat(4);
 const NOMES = { dani: "Dani Prado", edi: "Edi Souza", cris: "Cris Lima", rafa: "Rafa Dias" };
 
-function entrar(id: "dani" | "edi") {
-  const sessao = {
-    access_token: `chave-de-${id}`,
-    refresh_token: "renovar",
-    token_type: "bearer",
-    expires_in: 3600,
-    expires_at: Math.floor(Date.now() / 1000) + 3600,
-    user: { id, email: `${id}@exemplo.test`, user_metadata: { full_name: NOMES[id] } },
-  };
-  return AsyncStorage.setItem(SESSAO, JSON.stringify(sessao));
-}
+let entradas = 0;
+/** Cada uma com a sua chave de renovar, como as do servidor: é por ela que o login sabe se já mudou. */
+const montarSessao = (id: "dani" | "edi", validade = 3600) => ({
+  access_token: `chave-de-${id}`,
+  refresh_token: `renovar-${++entradas}`,
+  token_type: "bearer",
+  expires_in: validade,
+  expires_at: Math.floor(Date.now() / 1000) + validade,
+  user: { id, email: `${id}@exemplo.test`, user_metadata: { full_name: NOMES[id] } },
+});
+/** Pelo mesmo lugar por onde o login guarda. */
+const entrar = (id: "dani" | "edi", validade?: number) =>
+  guardaDaSessao.setItem(SESSAO, JSON.stringify(montarSessao(id, validade)));
 
 let trocou = false;
 /** Edi entra logo depois de o app ler que quem está dentro é Dani. */
@@ -63,15 +67,18 @@ function trocarNoMeio() {
 type Pedido = { tabela: string; metodo: string; quem: string | null };
 let gravacoes: Pedido[] = [];
 let leituras: Pedido[] = [];
-/** O que acontece neste celular enquanto o banco responde ao próximo pedido desta tabela. */
+/**
+ * O que acontece neste celular enquanto o banco responde ao próximo pedido desta tabela. Se devolver uma
+ * resposta, é a que chega.
+ */
 let noAr: { tabela: string; fazer: () => Promise<unknown> } | null = null;
 /** A resposta ao próximo pedido desta tabela só chega quando o teste soltar. */
-function segurar(tabela: string): () => Promise<void> {
-  let soltar = () => {};
-  const espera = new Promise<void>((pronto) => (soltar = pronto));
+function segurar(tabela: string): (outra?: Response) => Promise<void> {
+  let soltar: (outra?: Response) => void = () => {};
+  const espera = new Promise<Response | undefined>((pronto) => (soltar = pronto));
   noAr = { tabela, fazer: () => espera };
-  return async () => {
-    soltar();
+  return async (outra) => {
+    soltar(outra);
     await passar();
   };
 }
@@ -105,7 +112,8 @@ function abrirRede(papelDeDani: Papel, sozinha: boolean) {
     if (noAr?.tabela === tabela) {
       const { fazer } = noAr;
       noAr = null;
-      await fazer();
+      const outra = await fazer();
+      if (outra instanceof Response) return outra;
     }
     if (!pathname.startsWith("/rest/v1/")) return new Response("{}");
     if (tabela.startsWith("ler_") || tabela === "estudo") {
@@ -116,7 +124,9 @@ function abrirRede(papelDeDani: Papel, sozinha: boolean) {
     }
     if (metodo === "GET") leituras.push({ tabela, metodo, quem });
     if (metodo === "GET") return new Response(JSON.stringify(linhas));
-    if (tabela !== "ver_convite") gravacoes.push({ tabela, metodo, quem });
+    if (tabela !== "ver_convite") {
+      gravacoes.push({ tabela, metodo, quem });
+    }
     const resposta = pathname.includes("/rpc/") ? (funcoes[tabela] ?? null) : [{ id: "x" }];
     return new Response(JSON.stringify(resposta));
   }) as typeof fetch;
@@ -404,8 +414,26 @@ describe("o que é de quem entrou fica como está", () => {
       expect(await daDani()).toEqual([]);
       expect(await AsyncStorage.getItem(LEVADAS)).toBeNull();
     });
+
+    it("se a sessão sair enquanto o pedido está no ar, também", async () => {
+      await chegar();
+      noAr = { tabela, fazer: () => guardaDaSessao.removeItem(SESSAO) };
+      await confirmar();
+      expect(await daDani()).toEqual([]);
+      expect(await AsyncStorage.getItem(LEVADAS)).toBeNull();
+    });
   });
 });
+
+async function abrirADaDani() {
+  await AsyncStorage.clear();
+  await entrar("dani");
+  abrirRede("dono", false);
+  rotas.parametros = {};
+  ligarServidor(async () => servidor);
+  await render(<TelaDeEquipe />);
+  await passar();
+}
 
 describe("a leitura das equipes, que fica no aparelho", () => {
   const minhas = async () =>
@@ -463,20 +491,28 @@ describe("a leitura das equipes, que fica no aparelho", () => {
     expect(leitura).toMatchObject({ estado: "dentro", conta: { pessoaId: "dani" } });
     expect(lidas).toBeGreaterThan(PEDIDOS + 2);
   });
+
+  it("e a leitura da lista também, em vez de ficar sem atualizar", async () => {
+    await abrirADaDani();
+    // A conta se lê uma vez, e a seguinte assina o primeiro pedido.
+    let lidas = 0;
+    const ler = jest.mocked(AsyncStorage.getItem);
+    const deVerdade = ler.getMockImplementation()!;
+    ler.mockImplementation(async (chave, ...resto) => {
+      const lido = await deVerdade(chave, ...resto);
+      if (chave !== SESSAO || ++lidas !== 2) return lido;
+      return JSON.stringify(montarSessao("edi"));
+    });
+    const falha = await atualizarDeNovo("leoes");
+    ler.mockImplementation(deVerdade);
+    expect(falha).toBeNull();
+    expect((await lerMinhas())?.pessoaId).toBe("dani");
+  });
 });
 
 describe("quem saiu porque quis, com uma leitura no ar", () => {
   const daConta = async () =>
     (await AsyncStorage.getAllKeys()).filter((chave) => chave.startsWith("prancheta:equipe:"));
-  async function abrirADaDani() {
-    await AsyncStorage.clear();
-    await entrar("dani");
-    abrirRede("dono", false);
-    rotas.parametros = {};
-    ligarServidor(async () => servidor);
-    await render(<TelaDeEquipe />);
-    await passar();
-  }
   const semNinguem = async () => {
     expect(await daConta()).toEqual([]);
     expect(await conferirSaida()).toBeNull();
@@ -575,11 +611,133 @@ describe("quem saiu porque quis, com uma leitura no ar", () => {
       await semNinguem();
     });
 
+    it("nem a da aba Equipe, num aparelho sem espaço para guardar nada", async () => {
+      const guardar = jest.mocked(AsyncStorage.setItem);
+      const deVerdade = guardar.getMockImplementation()!;
+      const terminar = await comecarASair(async () => {
+        guardar.mockRejectedValue(new Error("QuotaExceededError"));
+      });
+      const leitura = await criarLeitura({})();
+      await terminar();
+      guardar.mockImplementation(deVerdade);
+      expect(leitura).toEqual({ estado: "fora", falha: null });
+      await semNinguem();
+    });
+
     it("nem a da aba Equipe", async () => {
       const terminar = await comecarASair();
       expect(await criarLeitura({})()).toEqual({ estado: "fora", falha: null });
       await terminar();
       await semNinguem();
+    });
+  });
+
+  describe("e o app fecha antes de terminar", () => {
+    const RASCUNHO = "prancheta:equipe:rascunho:leoes:dani:tatica:a1";
+    const DESENHO = JSON.stringify({
+      tipo: "tatica",
+      registro: criarTatica({ id: "a1", nome: "Da Dani", tipo: "Rotação", formacao: "3-1" }),
+      revisao: null,
+      pronto: true,
+    });
+    const renovada = () => new Response(JSON.stringify(montarSessao("dani")));
+    const naoRenova = () =>
+      new Response(JSON.stringify({ error_code: "refresh_token_not_found", msg: "não" }), {
+        status: 400,
+      });
+    const responderA = (tabela: string, resposta: Response) =>
+      (noAr = { tabela, fazer: async () => resposta });
+    const vencer = async () => {
+      const guardada = JSON.parse((await AsyncStorage.getItem(SESSAO))!);
+      await AsyncStorage.setItem(SESSAO, JSON.stringify({ ...guardada, expires_at: 1 }));
+    };
+
+    /** O aparelho como estava no meio da saída, que é o que se acha ao abrir o app de novo. */
+    async function fecharEReabrir(presoEm: "token" | "logout") {
+      await abrirADaDani();
+      if (presoEm === "token") await vencer();
+      const soltar = segurar(presoEm);
+      const saida = sair("dani");
+      await act(async () => jest.advanceTimersByTime(1));
+      const noAparelho = await AsyncStorage.multiGet(await AsyncStorage.getAllKeys());
+      await act(async () => jest.advanceTimersByTime(2500));
+      await saida;
+      await soltar(presoEm === "token" ? renovada() : undefined);
+      await AsyncStorage.clear();
+      await AsyncStorage.multiSet(noAparelho as [string, string][]);
+      expect(await daConta()).toContain("prancheta:equipe:minhas");
+      expect((await daConta()).includes(SESSAO)).toBe(presoEm === "token");
+    }
+    const desenhar = () => AsyncStorage.setItem(RASCUNHO, DESENHO);
+    /** O que ela fez espera, e ela sabe. */
+    async function conferirAviso() {
+      expect(await conferirSaida()).toEqual({
+        motivo: "entre de novo",
+        equipe: "Leões",
+        esperando: ["Da Dani"],
+      });
+      expect(await AsyncStorage.getItem(RASCUNHO)).toBe(DESENHO);
+      expect(await AsyncStorage.getAllKeys()).not.toContain("prancheta:tatica:a1");
+    }
+
+    it("com a sessão ainda no aparelho, ela segue dentro, e a recusa que vier depois avisa", async () => {
+      await fecharEReabrir("token");
+      responderA("token", renovada());
+      expect(await atualizarDeNovo("leoes")).toBeNull();
+      await desenhar();
+      await vencer();
+      responderA("token", naoRenova());
+      expect(await atualizarDeNovo("leoes")).toBe("entre_de_novo");
+      await conferirAviso();
+    });
+
+    it.each([
+      ["a sessão não se renova mais", () => responderA("token", naoRenova())],
+      [
+        "o banco não a aceita",
+        () => {
+          responderA("token", renovada());
+          const { fazer } = noAr!;
+          noAr!.fazer = async () => {
+            const nova = await fazer();
+            responderA("equipe", new Response("{}", { status: 401 }));
+            return nova;
+          };
+        },
+      ],
+    ])("e se a primeira leitura já ouve que %s, também", async (_, recusar) => {
+      await fecharEReabrir("token");
+      await desenhar();
+      recusar();
+      expect(await criarLeitura({})()).toEqual({ estado: "fora", falha: "entre_de_novo" });
+      await conferirAviso();
+    });
+
+    it("um pedido de sair que tenha ficado com a sessão no aparelho não vale", async () => {
+      await abrirADaDani();
+      await AsyncStorage.setItem("prancheta:equipe:quem-sai", "dani");
+      expect(await atualizarDeNovo("leoes")).toBeNull();
+      await desenhar();
+      responderA("equipe", new Response("{}", { status: 401 }));
+      expect(await atualizarDeNovo("leoes")).toBe("entre_de_novo");
+      await conferirAviso();
+    });
+
+    it("já sem a sessão, a saída termina ao reabrir, sem aviso", async () => {
+      await fecharEReabrir("logout");
+      expect(await criarLeitura({})()).toEqual({ estado: "fora", falha: null });
+      await semNinguem();
+    });
+
+    it("e quem entra de novo antes disso volta a ouvir a recusa que vier depois", async () => {
+      await fecharEReabrir("logout");
+      await entrar("dani");
+      await desenhar();
+      expect(await atualizarDeNovo("leoes")).toBeNull();
+      await vencer();
+      responderA("token", naoRenova());
+      expect(await atualizarDeNovo("leoes")).toBe("entre_de_novo");
+      await conferirAviso();
     });
   });
 });

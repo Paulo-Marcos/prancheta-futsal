@@ -4,13 +4,12 @@ import type { Conta } from "@/dominio/equipe/equipe";
 import type { Falha, Resposta } from "@/dominio/equipe/falhas";
 import { limparLinha } from "@/dominio/tatica/textos";
 import { enderecoCompleto } from "../aparelho/compartilhar";
-import { guardar } from "../aparelho/memoria";
 import { lerSessao, login } from "./cliente";
 import { esquecerCopias } from "./copiasSemLugar";
 import { esperarAte } from "./esperarAte";
 import { estaSemSinal, irPara } from "./navegador";
 import { apagarDaConta } from "./daConta";
-import { apagarDaSessao, CHAVE_DE_QUEM_SAI, lerDonoDaSessao } from "./oQueFicaNoAparelho";
+import { apagarDaSessao, lerDonoDaSessao, marcarQuemSai } from "./oQueFicaNoAparelho";
 
 const AVISO_DE_SAIDA_EM_MS = 2000;
 
@@ -85,12 +84,16 @@ export async function sair(
   dono: string,
   avisados: readonly string[] = [],
 ): Promise<Resposta<null>> {
-  await guardar(CHAVE_DE_QUEM_SAI, dono);
-  return encerrar(dono, async () => {
-    const agora = await lerDonoDaSessao();
-    if (agora === null || agora === dono) await apagarDaConta(avisados);
-    else await AsyncStorage.multiRemove([...avisados, CHAVE_DE_QUEM_SAI]);
-  });
+  marcarQuemSai(dono);
+  try {
+    return await encerrar(dono, async () => {
+      const agora = await lerDonoDaSessao();
+      if (agora === null || agora === dono) await apagarDaConta(avisados);
+      else await AsyncStorage.multiRemove([...avisados]);
+    });
+  } finally {
+    marcarQuemSai(null);
+  }
 }
 
 /**
