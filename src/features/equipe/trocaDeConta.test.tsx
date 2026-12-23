@@ -305,11 +305,11 @@ describe("o que é de quem entrou fica como está", () => {
     expect(guardados).toEqual({ ...DO_EDI, [SESSAO]: expect.stringContaining("chave-de-edi") });
     expect(await AsyncStorage.getAllKeys()).not.toContain("prancheta:tatica:a1");
   }
-  async function abrirComPendente() {
+  async function abrirComPendente(papel: Papel = "editor") {
     await AsyncStorage.clear();
     await entrar("dani");
     await AsyncStorage.setItem(rascunhoDe("dani"), desenhar("Da Dani"));
-    abrirRede("editor", false);
+    abrirRede(papel, false);
     rotas.parametros = {};
     await render(<TelaDeEquipe />);
     await dar("Sua conta");
@@ -338,6 +338,72 @@ describe("o que é de quem entrou fica como está", () => {
     expect(await AsyncStorage.getItem(rascunhoDe("dani"))).toBeNull();
     await dar("Sua conta");
     expect(screen.getByText("edi@exemplo.test")).toBeOnTheScreen();
+  });
+
+  describe.each([
+    ["sair da equipe", [...SAIR, "Sair da equipe"], "membro", "editor"],
+    [
+      "excluir a equipe",
+      [/Trocar$/, "Excluir Leões", { escrever: "Leões", em: /^Para confirmar/ }, "Excluir equipe"],
+      "equipe",
+      "dono",
+    ],
+  ] as const)("%s", (_, passos, tabela, papel) => {
+    const LEVADAS = "prancheta:equipe:levadas:leoes";
+    const MINHAS = "prancheta:equipe:minhas";
+    const ESTUDO = "prancheta:equipe:estudo:leoes:dani:a1";
+    const COPIA = "prancheta:equipe:copia:leoes:dani";
+
+    async function chegar() {
+      await abrirComPendente(papel);
+      await AsyncStorage.multiSet([
+        [LEVADAS, "[]"],
+        [ESTUDO, "sim"],
+        [COPIA, DO_EDI["prancheta:equipe:copia:leoes:edi"]],
+      ]);
+      await dar("Fechar");
+      for (const passo of passos.slice(0, -1)) await dar(passo);
+      await passar();
+    }
+    const confirmar = () => dar(passos.at(-1)!).then(passar);
+    const daDani = async () =>
+      (await AsyncStorage.getAllKeys()).filter((chave) => /:dani(:|$)/.test(chave));
+
+    it("com outra pessoa entrando enquanto o pedido está no ar", async () => {
+      await chegar();
+      let doEdi = "";
+      noAr = {
+        tabela,
+        fazer: async () => {
+          await sair("dani", [rascunhoDe("dani")]);
+          await entrarComTrabalho();
+          expect(await criarLeitura({})()).toMatchObject({ conta: { pessoaId: "edi" } });
+          await AsyncStorage.setItem(LEVADAS, '["m1"]');
+          await AsyncStorage.setItem(COPIA, DO_EDI["prancheta:equipe:copia:leoes:edi"]);
+          doEdi = (await AsyncStorage.getItem(MINHAS))!;
+        },
+      };
+      // O que se confere é o que sair da equipe deixa: a leitura que vem depois já a traria de volta.
+      jest.mocked(AsyncStorage.setItem).mockClear();
+      await confirmar();
+      expect(doEdi).toContain("leoes");
+      const gravadas = jest
+        .mocked(AsyncStorage.setItem)
+        .mock.calls.filter(([chave]) => chave === MINHAS)
+        .map(([, valor]) => valor);
+      expect(gravadas).toEqual(gravadas.map(() => doEdi));
+      expect(await AsyncStorage.getItem(MINHAS)).toBe(doEdi);
+      expect(await AsyncStorage.getItem(LEVADAS)).toBe('["m1"]');
+      await conferirQueFicou();
+      expect(await daDani()).toEqual([]);
+    });
+
+    it("sem ninguém entrando, sai do aparelho tudo o que é dela", async () => {
+      await chegar();
+      await confirmar();
+      expect(await daDani()).toEqual([]);
+      expect(await AsyncStorage.getItem(LEVADAS)).toBeNull();
+    });
   });
 });
 

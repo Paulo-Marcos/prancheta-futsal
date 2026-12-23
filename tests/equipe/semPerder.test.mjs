@@ -220,7 +220,7 @@ test("sair de uma equipe só apaga o que estava no aviso dela", async () => {
   );
   const avisados = (await app.resgate.listarPendentes(pessoa.id)).filter(({ id }) => id === "a1");
   valorDe(await app.servidor.equipes.excluir(azul));
-  await app.lugar.deixarEquipe(azul, avisados);
+  await app.lugar.deixarEquipe({ equipeId: azul, pessoaId: pessoa.id }, avisados);
   const restam = await app.rascunhos.acharRascunhos();
   assert.deepEqual(
     restam.map(({ equipeId, id }) => [equipeId, id]).sort(),
@@ -311,7 +311,7 @@ describe("o que não coube no celular", () => {
       [["uma tática que não abre", chave]],
     );
     valorDe(await app.servidor.equipes.excluir(equipe));
-    await app.lugar.deixarEquipe(equipe, []);
+    await app.lugar.deixarEquipe({ equipeId: equipe, pessoaId: pessoa.id }, []);
     await app.leitura.lerTaticasDoLugar();
     assert.equal(await app.memoria.getItem(chave), "não abre");
   });

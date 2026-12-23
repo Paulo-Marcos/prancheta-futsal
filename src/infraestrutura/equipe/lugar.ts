@@ -25,7 +25,7 @@ import {
   type Minhas,
   type Saida,
 } from "./minhas";
-import { acharRascunhos, apagarRascunho, type Alvo } from "./rascunhos";
+import { acharRascunhos, apagarRascunho, type Alvo, type DeQuem } from "./rascunhos";
 import { apagarEstudos } from "./estudos";
 import { chaveDasLevadas } from "./levadas";
 import { listarPendentes, resgatar, type Resgate } from "./resgate";
@@ -87,15 +87,21 @@ export async function guardarMinhas(minhas: Minhas): Promise<void> {
   await AsyncStorage.removeItem(CHAVE_DE_QUEM_CAIU);
 }
 
-/** A pessoa saiu porque quis, e já foi avisada do que se perde. O que não estava no aviso fica com ela. */
-export async function deixarEquipe(equipeId: string, avisados: readonly Alvo[]): Promise<void> {
+/**
+ * A pessoa saiu porque quis, e já foi avisada do que se perde. O que não estava no aviso fica com ela. Se
+ * outra entrou enquanto o servidor respondia, a equipe pode ser dela também: só sai o que é de quem saiu.
+ */
+export async function deixarEquipe(deQuem: DeQuem, avisados: readonly Alvo[]): Promise<void> {
+  const { equipeId, pessoaId } = deQuem;
   const minhas = await lerMinhas();
-  if (minhas) {
+  if (minhas?.pessoaId === pessoaId) {
     const equipes = minhas.equipes.filter(({ id }) => id !== equipeId);
     await guardar(CHAVE_DAS_EQUIPES, JSON.stringify({ ...minhas, equipes }));
-    await apagarEstudos({ equipeId, pessoaId: minhas.pessoaId });
   }
-  await esquecerEquipe(equipeId);
+  const dentro = await lerDonoDaSessao();
+  if (dentro === null || dentro === pessoaId) await esquecerEquipe(equipeId);
+  else await apagarCopia(equipeId, dentro);
+  await apagarEstudos(deQuem);
   for (const alvo of avisados) await apagarRascunho(alvo);
 }
 
