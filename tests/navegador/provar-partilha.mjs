@@ -28,6 +28,11 @@ const navegador = await chromium.launch();
 async function novoAparelho(tamanho) {
   const contexto = await navegador.newContext({ viewport: tamanho, locale: "pt-BR" });
   contexto.setDefaultTimeout(8000);
+  return abrirAba(contexto);
+}
+const outraAba = ({ contexto }) => abrirAba(contexto);
+
+async function abrirAba(contexto) {
   const pagina = await contexto.newPage();
   const erros = [];
   pagina.on("pageerror", (erro) => erros.push(erro.message));
@@ -444,6 +449,22 @@ for (const tamanho of TAMANHOS) {
     await editor.ver("Você estava mudando Pressão pela metade");
     await conferirTela(editor, "estado-rascunho-pela-metade", LISTA);
 
+    // Quem volta a editar escolhe entre a dela e a da equipe; descartar pergunta de novo.
+    await editor.irPara("/tatica/e1/detalhes");
+    await editor.ver("Você tem uma mudança que a equipe não viu");
+    await conferirTela(editor, "estado-retomar-rascunho");
+    await editor.tocar("Descartar a minha");
+    await editor.ver("Descartar a sua mudança?");
+    await conferirTela(editor, "estado-descartar-rascunho");
+    await editor.tocar("Voltar");
+    await editor.tocar("Continuar a minha");
+    assert.equal(
+      await editor.pagina.getByLabel("Nome", { exact: true }).inputValue(),
+      "Pressão pela metade",
+    );
+    await editor.irPara("/");
+    await editor.ver("Você estava mudando Pressão pela metade");
+
     // O banco recusa a sessão dele: o que falta enviar espera, e está lá quando ele entra de novo.
     servico.api.encerrarSessao(chavesDoEditor.chave);
     await editor.pagina.reload();
@@ -475,6 +496,118 @@ for (const tamanho of TAMANHOS) {
     );
 
     assert.deepEqual([tecnico.erros, editor.erros], [[], []]);
+  };
+}
+
+for (const tamanho of TAMANHOS) {
+  const marca = `${tamanho.width}×${tamanho.height}`;
+
+  provas[`duas contas no mesmo aparelho, uma aba para cada, em ${marca}`] = async () => {
+    servidor.publicar(comEquipe);
+    const nomes = { dani: `Dona ${tamanho.width}`, edi: `Edi ${tamanho.width}` };
+    const equipe = `Duas contas ${tamanho.width}`;
+    const chaves = await servico.cadastrar(nomes.dani);
+    await servico.cadastrar(nomes.edi);
+    const aba1 = await novoAparelho(tamanho);
+    await aba1.irPara("/equipe");
+    await entrarComo(aba1, nomes.dani);
+    await aba1.pagina.getByLabel("Nome da equipe").fill(equipe);
+    await aba1.tocar("Criar equipe");
+    await aba1.ver("Quem está aqui");
+    const comprido = "Saída de pressão com goleiro linha ".repeat(3).trim();
+    await plantar(aba1, {
+      "prancheta:tatica:c1": montarTatica("c1", { nome: "Da equipe" }),
+      "prancheta:tatica:c2": montarTatica("c2", { nome: comprido }),
+    });
+    await aba1.irPara("/levar");
+    await aba1.tocar(/^Levar 2 táticas/);
+    await aba1.ver(/passa de 80 letras\. Encurte e tente de novo/);
+    await conferirTela(aba1, "estado-nome-comprido");
+    await aba1.tocar("Encurtar o nome");
+    await aba1.pagina.waitForURL(/\/tatica\/c2\/detalhes/);
+
+    // A do celular e a da equipe têm o mesmo id: vale a de onde a pessoa está.
+    await aba1.irPara("/");
+    await aba1.tocar(/Trocar$/);
+    await aba1.tocar(new RegExp(`^${equipe}`), "radio");
+    await aba1.ver("Da equipe");
+    await aba1.irPara("/tatica/c1/detalhes");
+    const nome = aba1.pagina.getByLabel("Nome", { exact: true });
+    await nome.waitFor();
+    const convite = await convidar(chaves, equipe, "editor");
+    const aba2 = await outraAba(aba1);
+    await aba2.irPara("/equipe");
+    await aba2.tocar("Sua conta");
+    await aba2.tocar(/^Sair da conta/);
+    await aba2.irPara(convite);
+    await entrarComo(aba2, nomes.edi);
+    await aba2.tocar("Entrar na equipe");
+    await aba2.ver("2 de 50");
+
+    await nome.fill("O que a Dona fez");
+    await pausar(aba1, 800);
+    await aba1.tocar("Salvar tática");
+    await aba1.ver("Outra pessoa entrou neste celular");
+    await conferirTela(aba1, "estado-outra-conta");
+    await aba1.tocar("Guardar só neste celular");
+    await pausar(aba1, 800);
+    await aba2.irPara("/");
+    await aba2.ver("Da equipe");
+    assert.equal(await aba2.pagina.getByText(/^Você (estava|mudou|criou)/).count(), 0);
+    const [{ quantas }] = await servico.api.admin(
+      "select count(*)::int as quantas from prancheta.tatica t where to_jsonb(t)::text like '%O que a Dona fez%'",
+    );
+    assert.equal(quantas, 0, "nada sobe em nome de quem entrou");
+    assert.ok(JSON.stringify(await lerAparelho(aba1)).includes("O que a Dona fez"));
+    assert.deepEqual(aba1.erros, []);
+  };
+
+  provas[`o código da equipe que não chega não esconde nada, em ${marca}`] = async () => {
+    servidor.publicar(comEquipe);
+    const pessoa = await servico.cadastrar(`Ravi ${tamanho.width}`);
+    const aparelho = await novoAparelho(tamanho);
+    await aparelho.contexto.route("**/sw.js", (rota) => rota.abort());
+    const pedidos = [];
+    aparelho.pagina.on("request", (pedido) => pedidos.push(pedido.url()));
+    const daEquipe = /\/daEquipe-/;
+    await aparelho.irPara("/");
+    await aparelho.ver("Escanteio com bloqueio");
+    await aparelho.irPara("/treinos");
+    await pausar(aparelho, 800);
+    assert.ok(!pedidos.some((url) => daEquipe.test(url)), "sem equipe, nem se pede");
+
+    await aparelho.irPara("/equipe");
+    await entrarComo(aparelho, pessoa.nome);
+    await aparelho.pagina.getByLabel("Nome da equipe").fill(`Sem parte ${tamanho.width}`);
+    await aparelho.tocar("Criar equipe");
+    await aparelho.ver("Quem está aqui");
+    await aparelho.irPara(novoLink(montarTatica("f1", { nome: "Já é da equipe" })));
+    await aparelho.tocar("Guardar");
+    await aparelho.tocar(/^Sem parte/);
+    await aparelho.pagina.waitForURL(/\/tatica\/.+/);
+    const id = aparelho.pagina.url().split("/tatica/")[1];
+    await aparelho.irPara(`/tatica/${id}/detalhes`);
+    await aparelho.pagina.getByLabel("Nome", { exact: true }).fill("Mudei e não enviei");
+    await pausar(aparelho, 800);
+    const doAparelho = async () =>
+      Object.entries(await lerAparelho(aparelho)).filter(([chave]) =>
+        /rascunho|minhas/.test(chave),
+      );
+    const antes = await doAparelho();
+    assert.equal(antes.length, 2);
+
+    await aparelho.contexto.route(daEquipe, (rota) => rota.abort());
+    for (const rota of ["/treinos", `/tatica/${id}/detalhes`, "/"]) {
+      await aparelho.irPara(rota);
+      await aparelho.ver("A equipe não abriu");
+    }
+    await conferirTela(aparelho, "estado-faltou-parte", LISTA);
+    assert.equal(await aparelho.pagina.getByText("Escanteio com bloqueio").count(), 0);
+    assert.deepEqual(await doAparelho(), antes);
+    await aparelho.contexto.unroute(daEquipe);
+    await aparelho.tocar("Tentar de novo");
+    await aparelho.ver("Você estava mudando Mudei e não enviei");
+    await aparelho.ver("Já é da equipe");
   };
 }
 
