@@ -2,13 +2,21 @@ import { ehIgual, prepararTatica, prepararTreino } from "@/dominio/equipe/docume
 import { nomearCopia } from "@/dominio/tatica/criar";
 import { LIMITES } from "@/dominio/tatica/limites";
 import type { Tatica } from "@/dominio/tatica/tatica";
+import { limparLinha } from "@/dominio/tatica/textos";
 import { nomearDia } from "@/dominio/treino/dia";
 import { somarMinutosAHora } from "@/dominio/treino/hora";
 import type { Treino } from "@/dominio/treino/treino";
 import { sortearId } from "../aparelho/registros";
 import { taticasNoAparelho } from "../aparelho/taticas";
 import { treinosNoAparelho } from "../aparelho/treinos";
-import { apagarRascunho, listarRascunhos, type Rascunho } from "./rascunhos";
+import {
+  acharRascunhos,
+  apagarRascunho,
+  chaveDoRascunho,
+  lerRascunho,
+  type Alvo,
+  type Rascunho,
+} from "./rascunhos";
 
 /**
  * Passa um rascunho para "Só neste celular". Se lá já há outra coisa com o mesmo id, porque ela veio
@@ -20,7 +28,9 @@ export async function guardarNoCelular(rascunho: Rascunho): Promise<boolean> {
     : guardarTreino(rascunho.registro);
 }
 
-async function guardarTatica(tatica: Tatica): Promise<boolean> {
+async function guardarTatica(rascunho: Tatica): Promise<boolean> {
+  // Quem fechou o app com o nome apagado não perde o desenho por isso.
+  const tatica = { ...rascunho, nome: limparLinha(rascunho.nome) || SEM_NOME };
   const { taticas, danificadas, futuras } = await taticasNoAparelho.ler();
   const la = taticas.find(({ id }) => id === tatica.id);
   if (la && ehIgual(prepararTatica(la), prepararTatica(tatica))) return true;
@@ -45,23 +55,47 @@ async function guardarTreino(treino: Treino): Promise<boolean> {
   return treinosNoAparelho.guardar(ocupado ? { ...completo, id: sortearId() } : completo);
 }
 
-/** Todos os de uma equipe. O que não coube no aparelho continua como rascunho. Devolve os nomes. */
-export async function resgatarRascunhos(equipeId: string): Promise<string[]> {
-  const nomes: string[] = [];
-  for (const rascunho of await listarRascunhos(equipeId)) {
-    const { tipo, registro } = rascunho;
-    if (!(await guardarNoCelular(rascunho).catch(() => false))) continue;
-    await apagarRascunho({ equipeId, tipo, id: registro.id });
-    nomes.push(nomearRascunho(rascunho));
+export type Resgate = {
+  /** Passaram para "Só neste celular". */
+  guardados: Nomeado[];
+  /** Não couberam: continuam como rascunho. */
+  semLugar: Nomeado[];
+};
+
+/** Passa para "Só neste celular". O que este app não consegue abrir fica onde está. */
+export async function resgatar(alvos: readonly Alvo[]): Promise<Resgate> {
+  const resgate: Resgate = { guardados: [], semLugar: [] };
+  for (const alvo of alvos) {
+    const rascunho = await lerRascunho(alvo);
+    if (!rascunho) continue;
+    const pendente = { ...alvo, nome: nomearRascunho(rascunho) };
+    const coube = await guardarNoCelular(rascunho).catch(() => false);
+    if (coube) await apagarRascunho(alvo);
+    resgate[coube ? "guardados" : "semLugar"].push(pendente);
   }
-  return nomes;
+  return resgate;
 }
 
-/** Os nomes do que a pessoa fez nesta equipe e o servidor ainda não tem. */
-export const listarPendentes = async (equipeId: string): Promise<string[]> =>
-  (await listarRascunhos(equipeId)).map(nomearRascunho);
+/** Com o nome pelo qual a pessoa o conhece. */
+export type Nomeado = Alvo & { nome: string };
+/** E a chave em que está no aparelho, para apagar só o que se avisou. */
+export type Pendente = Nomeado & { chave: string };
+
+/** Em todas as equipes, também as em que ela não está mais, e também o que este app não abre. */
+export async function listarPendentes(pessoaId: string): Promise<Pendente[]> {
+  const dela = (await acharRascunhos()).filter((alvo) => alvo.pessoaId === pessoaId);
+  return Promise.all(
+    dela.map(async (alvo) => {
+      const rascunho = await lerRascunho(alvo);
+      const nome = rascunho ? nomearRascunho(rascunho) : SEM_ABRIR[alvo.tipo];
+      return { ...alvo, nome, chave: chaveDoRascunho(alvo) };
+    }),
+  );
+}
+const SEM_NOME = "Sem nome";
+const SEM_ABRIR = { tatica: "uma tática que não abre", treino: "um treino que não abre" };
 
 export const nomearRascunho = (rascunho: Rascunho): string =>
   rascunho.tipo === "tatica"
-    ? rascunho.registro.nome.trim() || "Sem nome"
+    ? rascunho.registro.nome.trim() || SEM_NOME
     : nomearDia(rascunho.registro.dia);

@@ -23,19 +23,22 @@ export async function lerGuardado<T>(chave: string): Promise<T | null> {
   }
 }
 
-export type Saida = {
-  equipe: string;
-} & (
+export type Saida =
   | {
       motivo: "saiu";
+      equipe: string;
       /** Nomes do que passou para "Só neste celular". */
       resgatados: string[];
+      /** E do que não coube lá, enquanto não couber. Quem lê é que sabe: não fica guardado. */
+      semLugar?: string[];
     }
   | {
       motivo: "entre de novo";
+      equipe: string;
       /** Nomes do que a equipe ainda não viu, e só vai para ela com a pessoa dentro. */
       esperando: string[];
     }
-);
+  /** Não é de nenhuma equipe em que se está, e não coube no celular. */
+  | { motivo: "não coube"; semLugar: string[] };
 
 export const lerSaida = () => lerGuardado<Saida>(CHAVE_DA_SAIDA);

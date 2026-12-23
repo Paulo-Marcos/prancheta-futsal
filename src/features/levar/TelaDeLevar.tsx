@@ -55,7 +55,7 @@ function ParaUma({ equipeId, taticaId, aoTrocarDeEquipe }: ParaUmaProps) {
       </Casca>
     );
   }
-  const { equipe, equipes, lido } = leitura;
+  const { equipe, equipes, pessoaId, lido } = leitura;
   if (!equipe) return <Redirect href="/" />;
   const titulo = `Levar para ${equipe.nome}`;
   if ("falha" in lido) {
@@ -95,6 +95,7 @@ function ParaUma({ equipeId, taticaId, aoTrocarDeEquipe }: ParaUmaProps) {
     <Escolha
       equipe={equipe}
       equipes={equipes}
+      pessoaId={pessoaId}
       onde={lido.onde}
       itens={itens}
       soEsta={taticaId}

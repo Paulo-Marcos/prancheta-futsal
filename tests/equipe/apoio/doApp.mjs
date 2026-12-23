@@ -34,6 +34,8 @@ export async function ligarAparelho() {
     atualizacao: "equipe/atualizar",
     conteudo: "equipe/conteudo",
     copia: "equipe/copia",
+    copiasSemLugar: "equipe/copiasSemLugar",
+    daConta: "equipe/daConta",
     doAparelho: "equipe/oQueFicaNoAparelho",
     gravacao: "equipe/gravar",
     leitura: "equipe/lerDoLugar",
@@ -42,6 +44,7 @@ export async function ligarAparelho() {
     lugar: "equipe/lugar",
     porLugar: "equipe/doLugar",
     rascunhos: "equipe/rascunhos",
+    resgate: "equipe/resgate",
     taticas: "aparelho/taticas",
     treinos: "aparelho/treinos",
   };

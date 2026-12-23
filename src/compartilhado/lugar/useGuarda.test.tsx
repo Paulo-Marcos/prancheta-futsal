@@ -42,7 +42,7 @@ it("o rascunho retomado parte de onde ele nasceu, e não do que a equipe tem ago
   const antigo = { tipo: "tatica", registro: TATICA, revisao: "r0", pronto: true } as const;
   const { guardar, rascunhoDe } = await montar(lugar({ rascunhos: [antigo] }));
   await rascunhoDe("a1")!.guardar(TATICA);
-  const guardado = await AsyncStorage.getItem("prancheta:equipe:rascunho:leoes:tatica:a1");
+  const guardado = await AsyncStorage.getItem("prancheta:equipe:rascunho:leoes:eu:tatica:a1");
   expect(JSON.parse(guardado!)).toMatchObject({ revisao: "r0", pronto: false });
   await guardar(TATICA);
   expect(guardarNoLugar).toHaveBeenCalledWith(TATICA, "r0");
@@ -53,4 +53,39 @@ it("no celular não há rascunho nem revisão", async () => {
   expect(rascunhoDe("a1")).toBeUndefined();
   await guardar(TATICA);
   expect(guardarNoLugar).toHaveBeenCalledWith(TATICA, null);
+});
+
+describe("largar a edição", () => {
+  const CHAVE = "prancheta:equipe:rascunho:leoes:eu:tatica:a1";
+  const DE_ANTES = { tipo: "tatica", registro: TATICA, revisao: "r0", pronto: true } as const;
+  const daOutraAba = (nome: string) =>
+    AsyncStorage.setItem(
+      CHAVE,
+      JSON.stringify({ ...DE_ANTES, registro: { ...TATICA, nome }, aba: "outra" }),
+    );
+
+  it("apaga o que esta aba guardou", async () => {
+    const guarda = (await montar(lugar())).rascunhoDe("a1")!;
+    await guarda.guardar(TATICA);
+    await guarda.descartar();
+    expect(await AsyncStorage.getItem(CHAVE)).toBeNull();
+  });
+
+  it("não apaga o que outra aba guardou na mesma tática", async () => {
+    const guarda = (await montar(lugar())).rascunhoDe("a1")!;
+    await guarda.guardar(TATICA);
+    await daOutraAba("Da outra aba");
+    await guarda.descartar();
+    expect(await AsyncStorage.getItem(CHAVE)).toContain("Da outra aba");
+  });
+
+  it("apaga o que já havia quando ela abriu, se ninguém mexeu nele desde então", async () => {
+    await daOutraAba(TATICA.nome);
+    const guarda = (await montar(lugar({ rascunhos: [DE_ANTES] }))).rascunhoDe("a1")!;
+    await guarda.descartar();
+    expect(await AsyncStorage.getItem(CHAVE)).toBeNull();
+    await daOutraAba("Mexeu depois");
+    await guarda.descartar();
+    expect(await AsyncStorage.getItem(CHAVE)).toContain("Mexeu depois");
+  });
 });

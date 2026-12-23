@@ -69,7 +69,12 @@ function Recebida({ tatica, daPessoa, lugar }: Props) {
     const la = await procurarNoDestino(tatica, equipeId);
     if (!la?.igual) {
       const minha = adotarRecebida(tatica, id, la !== null);
-      if (!(await taticasDoLugar(equipeId).criar(minha))) return false;
+      if (
+        !(await taticasDoLugar(
+          lugar && equipeId ? { equipeId, pessoaId: lugar.pessoaId } : null,
+        ).criar(minha))
+      )
+        return false;
     }
     if (lugar) await pacote().mudarDeLugar(equipeId);
     router.replace(`/tatica/${la?.igual ? la.id : id}`);

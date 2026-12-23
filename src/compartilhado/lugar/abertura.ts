@@ -6,6 +6,9 @@ import {
   taticasSoNoAparelho,
   treinosSoNoAparelho,
 } from "@/infraestrutura/equipe/soNoAparelho";
+import { RASCUNHOS } from "@/infraestrutura/equipe/daConta";
+import type { DeQuem } from "@/infraestrutura/equipe/rascunhos";
+import { acharChaves } from "@/infraestrutura/aparelho/registros";
 import { treinosNoAparelho } from "@/infraestrutura/aparelho/treinos";
 import { buscarPacote, pacote, pacoteAberto } from "./pacote";
 
@@ -16,8 +19,13 @@ import { buscarPacote, pacote, pacoteAberto } from "./pacote";
  */
 async function temEquipe(): Promise<boolean> {
   if (!EQUIPE_LIGADA) return false;
-  const [minhas, saida] = await Promise.all([lerMinhas(), lerSaida()]);
-  return saida !== null || (minhas !== null && minhas.equipes.length > 0);
+  const [minhas, saida, rascunhos] = await Promise.all([
+    lerMinhas(),
+    lerSaida(),
+    acharChaves(RASCUNHOS),
+  ]);
+  // O que alguém fez e nenhuma equipe viu nunca fica escondido, nem sem ninguém dentro.
+  return saida !== null || rascunhos.length > 0 || (minhas !== null && minhas.equipes.length > 0);
 }
 
 const SEM_LUGAR = { lugar: null, saida: null };
@@ -41,8 +49,9 @@ export async function lerTreinosDoLugar(procurado?: Procurado): Promise<TreinosD
 export const atualizarOLugar = async (): Promise<boolean> =>
   (await pacoteAberto()?.atualizarOLugar()) ?? false;
 
-export const taticasDoLugar = (equipeId: string | null) =>
-  equipeId === null ? taticasSoNoAparelho : pacote().taticasDoLugar(equipeId);
+/** Nulo é "Só neste celular". Na equipe, grava-se em nome de quem a tela abriu. */
+export const taticasDoLugar = (deQuem: DeQuem | null) =>
+  deQuem ? pacote().taticasDoLugar(deQuem) : taticasSoNoAparelho;
 
-export const treinosDoLugar = (equipeId: string | null) =>
-  equipeId === null ? treinosSoNoAparelho : pacote().treinosDoLugar(equipeId);
+export const treinosDoLugar = (deQuem: DeQuem | null) =>
+  deQuem ? pacote().treinosDoLugar(deQuem) : treinosSoNoAparelho;

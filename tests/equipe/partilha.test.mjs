@@ -41,8 +41,9 @@ beforeEach(async () => {
   cena = { equipe, tecnico, editor, atleta };
 });
 
-const daEquipe = (pessoa) => pessoa.app.porLugar.taticasDoLugar(cena.equipe);
-const treinosDaEquipe = (pessoa) => pessoa.app.porLugar.treinosDoLugar(cena.equipe);
+const emNomeDe = ({ id }) => ({ equipeId: cena.equipe, pessoaId: id });
+const daEquipe = (pessoa) => pessoa.app.porLugar.taticasDoLugar(emNomeDe(pessoa));
+const treinosDaEquipe = (pessoa) => pessoa.app.porLugar.treinosDoLugar(emNomeDe(pessoa));
 const nomesDe = ({ taticas }) => taticas.map(({ nome }) => nome);
 const noBanco = async (id) =>
   (
@@ -51,8 +52,8 @@ const noBanco = async (id) =>
       id,
     ])
   )[0]?.nome;
-const rascunhosDe = (pessoa) => pessoa.app.rascunhos.listarRascunhos(cena.equipe);
-const alvo = (id, tipo = "tatica") => ({ equipeId: cena.equipe, tipo, id });
+const rascunhosDe = (pessoa) => pessoa.app.rascunhos.listarRascunhos(emNomeDe(pessoa));
+const alvo = (pessoa, id, tipo = "tatica") => ({ ...emNomeDe(pessoa), tipo, id });
 /** A tática que todos já viram, e a revisão dela em cada aparelho. */
 async function comUma(id = "a1") {
   await daEquipe(cena.tecnico).guardar(montarTatica(id), null);
@@ -100,7 +101,7 @@ test("duas pessoas mudam a mesma: a segunda sabe quem foi, e as duas versões ex
   assert.equal(await noBanco("a1"), "Do Edi");
   assert.equal((await rascunhosDe(tecnico))[0].registro.nome, "Da Dani");
 
-  const copia = await tecnico.app.gravacao.virarCopia(alvo("a1"));
+  const copia = await tecnico.app.gravacao.virarCopia(alvo(tecnico, "a1"));
   assert.notEqual(copia.id, "a1");
   // O app fechou aqui: a cópia já está guardada e continua à espera.
   assert.equal((await rascunhosDe(tecnico)).length, 1);
@@ -122,7 +123,7 @@ test("trocar pela minha vale por cima da que está lá agora, mesmo que ela mude
   );
   const segunda = (await editor.app.verTreinos()).lugar.revisoes.get("t1");
   await treinosDaEquipe(editor).guardar(montarTreino("t1", [], { foco: "Do Edi 2" }), segunda);
-  await tecnico.app.gravacao.trocarPelaMinha(alvo("t1", "treino"));
+  await tecnico.app.gravacao.trocarPelaMinha(alvo(tecnico, "t1", "treino"));
   assert.equal((await editor.app.verTreinos()).bons[0].foco, "Da Dani");
   assert.deepEqual(await rascunhosDe(tecnico), []);
 });
@@ -134,7 +135,7 @@ test("a resposta que não voltou: enviar de novo não duplica nem acusa ninguém
   assert.equal(await noBanco("a1"), "Tática a1");
   assert.equal((await rascunhosDe(tecnico)).length, 1);
   tecnico.app.mudarRede("boa");
-  await tecnico.app.gravacao.enviarRascunho(alvo("a1"));
+  await tecnico.app.gravacao.enviarRascunho(alvo(tecnico, "a1"));
   assert.deepEqual(await rascunhosDe(tecnico), []);
   assert.equal((await editor.app.verTaticas()).taticas.length, 1);
 });
@@ -149,7 +150,7 @@ test("a resposta não voltou e a pessoa continuou editando: o conflito é com el
   const segunda = montarTatica("a1", { nome: "Segunda" });
   const recusa = await recusar(daEquipe(tecnico).guardar(segunda, partida), "mudou_no_servidor");
   assert.equal(recusa.foiEla, true);
-  await tecnico.app.gravacao.trocarPelaMinha(alvo("a1"));
+  await tecnico.app.gravacao.trocarPelaMinha(alvo(tecnico, "a1"));
   assert.equal(await noBanco("a1"), "Segunda");
 });
 
@@ -174,7 +175,7 @@ test("quem deixou de ser editor no meio guarda o que fez só no celular", async 
   valorDe(await tecnico.app.servidor.equipes.mudarPapel(cena.equipe, editor.id, "atleta"));
   const mudada = montarTatica("a1", { nome: "Do Edi" });
   await recusar(daEquipe(editor).guardar(mudada, partida), "sem_permissao");
-  assert.equal(await editor.app.gravacao.passarParaOCelular(alvo("a1")), true);
+  assert.equal(await editor.app.gravacao.passarParaOCelular(alvo(editor, "a1")), true);
   assert.deepEqual(await rascunhosDe(editor), []);
   assert.deepEqual((await editor.app.taticas.taticasNoAparelho.ler()).taticas, [mudada]);
   assert.equal(await noBanco("a1"), "Tática a1");
@@ -430,7 +431,7 @@ test("sessão recusada: sai tudo da conta, e o que a equipe não viu espera e so
   const guardado = editor.app.memoria.chaves().filter((chave) => chave.includes("equipe:"));
   assert.deepEqual(guardado.sort(), [
     "prancheta:equipe:quem-caiu",
-    `prancheta:equipe:rascunho:${cena.equipe}:tatica:a1`,
+    `prancheta:equipe:rascunho:${cena.equipe}:${editor.id}:tatica:a1`,
     "prancheta:equipe:saida",
   ]);
   assert.ok(!(await editor.app.memoria.getItem("prancheta:equipe:quem-caiu")).includes("Dani"));
@@ -444,7 +445,7 @@ test("sessão recusada: sai tudo da conta, e o que a equipe não viu espera e so
     devolta.lugar.rascunhos.map(({ registro, revisao }) => [registro.nome, revisao]),
     [["Do Edi", partida]],
   );
-  await editor.app.gravacao.enviarRascunho({ equipeId: cena.equipe, tipo: "tatica", id: "a1" });
+  await editor.app.gravacao.enviarRascunho(alvo(editor, "a1"));
   assert.deepEqual(nomesDe(await cena.tecnico.app.verTaticas()), ["Do Edi"]);
   assert.ok(!editor.app.memoria.chaves().includes("prancheta:equipe:quem-caiu"));
 });
@@ -464,7 +465,7 @@ test("sessão recusada, e quem entra é outra pessoa da mesma equipe: nada sobe 
 test("sessão recusada, e a pessoa prefere não entrar: fica com ela no celular", async () => {
   const { editor } = await cairComPendente();
   assert.equal(await editor.app.lugar.ficarComOQueEspera(), true);
-  await editor.app.lugar.dispensarSaida();
+  await editor.app.lugar.dispensarSaida({ motivo: "entre de novo", equipe: "Azul", esperando: [] });
   const lido = await editor.app.verTaticas();
   assert.equal(lido.saida, null);
   assert.deepEqual(nomesDe(lido), ["Do Edi"]);

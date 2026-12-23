@@ -112,7 +112,7 @@ export function JanelaDaRecusa({ falha: primeira, aoTentar, aoContinuar, aoTermi
         {saidas === "escolher" && alvo.tipo === "tatica" && (
           <>
             {falha.foiEla && (
-              <Botao aoTocar={trocar}>{fazendo ? "Trocando…" : "Ficar com a de agora"}</Botao>
+              <Botao aoTocar={trocar}>{fazendo ? "Trocando…" : "Trocar pela minha"}</Botao>
             )}
             <Botao
               tipo={falha.foiEla ? "secundario" : "principal"}

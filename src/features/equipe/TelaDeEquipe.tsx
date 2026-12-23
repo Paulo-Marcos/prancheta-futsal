@@ -207,6 +207,7 @@ function Dentro({ conta, equipes, escolhida, reler, aoExcluir }: Props) {
         // Alguém entrou ou saiu com a folha aberta: conta de novo e pergunta de novo.
         <FolhaDeExcluir
           key={equipe.membros.length}
+          pessoaId={conta.pessoaId}
           equipe={equipe}
           reler={reler}
           aoFechar={fechar}

@@ -8,9 +8,9 @@ import { atualizar, falhaDaUltima } from "./atualizar";
 import { EQUIPE_LIGADA } from "./configuracao";
 import { lerCopia, separarTaticas, separarTreinos, type Copia } from "./copia";
 import { lerEstudosPendentes } from "./estudos";
-import { lerEquipeAtiva, mudarDeLugar } from "./lugar";
-import { lerMinhas, lerSaida, type Saida } from "./minhas";
-import { listarRascunhos, type Alvo, type Rascunho } from "./rascunhos";
+import { conferirSaida, lerEquipeAtiva, mudarDeLugar } from "./lugar";
+import { lerMinhas, type Saida } from "./minhas";
+import { listarRascunhos, type Alvo, type DeQuem, type Rascunho } from "./rascunhos";
 import { lerTaticasSoNoAparelho } from "./soNoAparelho";
 
 /** O que a tela procura pelo endereço. */
@@ -100,11 +100,13 @@ async function acharOnde(tipo: Alvo["tipo"], procurado?: Procurado): Promise<Ond
   // Sem cópia não há o que mostrar: espera a primeira.
   if (achada && !(await lerCopia(achada.id))) await atualizar(achada.id);
   // A ida ao servidor pode ter mudado as equipes da pessoa.
-  const [equipe, minhas, saida] = await Promise.all([lerEquipeAtiva(), lerMinhas(), lerSaida()]);
+  const saida = await conferirSaida();
+  const [equipe, minhas] = await Promise.all([lerEquipeAtiva(), lerMinhas()]);
   if (!minhas || minhas.equipes.length === 0) {
     ultimaEquipe = null;
     return { lugar: null, copia: null, saida };
   }
+  const { pessoaId } = minhas;
   const copia = equipe && (await lerCopia(equipe.id));
   const linhas = (tipo === "tatica" ? copia?.taticas : copia?.treinos) ?? [];
   const [taticasNoCelular, treinosNoCelular] = await Promise.all([
@@ -114,16 +116,19 @@ async function acharOnde(tipo: Alvo["tipo"], procurado?: Procurado): Promise<Ond
   const lugar: Lugar = {
     equipes: minhas.equipes,
     equipe,
-    pessoaId: minhas.pessoaId,
+    pessoaId,
     noCelular: tipo === "tatica" ? taticasNoCelular : treinosNoCelular,
     haOQueLevar: taticasNoCelular + treinosNoCelular > 0,
     falha: equipe ? (falhaDaUltima(equipe.id) ?? null) : null,
     semCopia: equipe !== null && copia === null,
     rascunhos: equipe
-      ? (await listarRascunhos(equipe.id)).filter((este) => este.tipo === tipo)
+      ? (await listarRascunhos({ equipeId: equipe.id, pessoaId })).filter(
+          (este) => este.tipo === tipo,
+        )
       : [],
     revisoes: new Map(linhas.map(({ id, revisao }) => [id, revisao])),
-    estudos: equipe && copia ? await juntarEstudos(equipe.id, minhas.pessoaId, copia) : new Map(),
+    estudos:
+      equipe && copia ? await juntarEstudos({ equipeId: equipe.id, pessoaId }, copia) : new Map(),
   };
   ultimaEquipe = equipe;
   return { lugar, copia, saida };
@@ -143,10 +148,13 @@ const contarNoCelular = async (tipo: Alvo["tipo"]) =>
  */
 async function irAteOndeEsta(procurado: Procurado): Promise<Equipe | null> {
   const ativa = await lerEquipeAtiva();
+  const minhas = await lerMinhas();
   const estaEm = (equipe: Equipe | null) =>
-    equipe ? estaNaEquipe(procurado, equipe.id) : estaNoCelular(procurado);
+    equipe && minhas
+      ? estaNaEquipe(procurado, { equipeId: equipe.id, pessoaId: minhas.pessoaId })
+      : estaNoCelular(procurado);
   if (await estaEm(ativa)) return ativa;
-  const equipes = (await lerMinhas())?.equipes ?? [];
+  const equipes = minhas?.equipes ?? [];
   const outras = equipes.filter(({ id }) => id !== ativa?.id);
   for (const outro of [...(ativa ? [null] : []), ...outras]) {
     if (!(await estaEm(outro))) continue;
@@ -163,11 +171,11 @@ async function irAteOndeEsta(procurado: Procurado): Promise<Equipe | null> {
   return ativa;
 }
 
-async function estaNaEquipe({ tipo, id }: Procurado, equipeId: string): Promise<boolean> {
-  const copia = await lerCopia(equipeId);
+async function estaNaEquipe({ tipo, id }: Procurado, deQuem: DeQuem): Promise<boolean> {
+  const copia = await lerCopia(deQuem.equipeId);
   const linhas = tipo === "tatica" ? copia?.taticas : copia?.treinos;
   if (linhas?.some((linha) => linha.id === id)) return true;
-  return (await listarRascunhos(equipeId)).some(
+  return (await listarRascunhos(deQuem)).some(
     (rascunho) => rascunho.tipo === tipo && rascunho.registro.id === id,
   );
 }
@@ -177,7 +185,8 @@ async function estaNoCelular({ tipo, id }: Procurado): Promise<boolean> {
 }
 
 /** O que a pessoa marcou sem internet já vale para ela, e conta como o resto. */
-async function juntarEstudos(equipeId: string, pessoaId: string, { estudos }: Copia) {
+async function juntarEstudos(deQuem: DeQuem, { estudos }: Copia) {
+  const { pessoaId } = deQuem;
   const porTatica = new Map<string, Set<string>>();
   const quemEstudou = (taticaId: string) => {
     const quem = porTatica.get(taticaId) ?? new Set<string>();
@@ -185,7 +194,7 @@ async function juntarEstudos(equipeId: string, pessoaId: string, { estudos }: Co
     return quem;
   };
   for (const estudo of estudos) quemEstudou(estudo.taticaId).add(estudo.pessoaId);
-  for (const [taticaId, marcado] of await lerEstudosPendentes(equipeId)) {
+  for (const [taticaId, marcado] of await lerEstudosPendentes(deQuem)) {
     if (marcado) quemEstudou(taticaId).add(pessoaId);
     else quemEstudou(taticaId).delete(pessoaId);
   }

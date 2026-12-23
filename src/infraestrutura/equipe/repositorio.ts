@@ -15,5 +15,4 @@ export {
   guardarMinhas,
   mudarDeLugar,
 } from "./lugar";
-export { apagarRascunho, guardarRascunho } from "./rascunhos";
 export { listarPendentes } from "./resgate";

@@ -1,41 +1,45 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { guardarOuFalhar, ler } from "../aparelho/memoria";
 import { acharChaves } from "../aparelho/registros";
-import { PREFIXO_DA_CONTA } from "./daConta";
+import { ESTUDOS } from "./daConta";
+import type { DeQuem } from "./rascunhos";
 
 /**
  * O "Já estudei" que ainda não subiu, uma chave por tática. Marcar não pede internet: repetir o mesmo
- * pedido dá no mesmo, e ele vai com a próxima leitura.
+ * pedido dá no mesmo, e ele vai com a próxima leitura. É de quem marcou: se a entrada deixa de valer, ele
+ * espera essa pessoa voltar.
  */
-export const prefixoDosEstudos = (equipeId: string) => `${PREFIXO_DA_CONTA}estudo:${equipeId}:`;
+const prefixoDe = ({ equipeId, pessoaId }: DeQuem) => `${ESTUDOS}${equipeId}:${pessoaId}:`;
 const SIM = "sim";
 const NAO = "nao";
 
 /** Diz se guardou, e falha quando falta espaço. */
 export const deixarEstudoPendente = (
-  equipeId: string,
+  deQuem: DeQuem,
   taticaId: string,
   marcado: boolean,
-): Promise<boolean> => guardarOuFalhar(prefixoDosEstudos(equipeId) + taticaId, marcado ? SIM : NAO);
+): Promise<boolean> => guardarOuFalhar(prefixoDe(deQuem) + taticaId, marcado ? SIM : NAO);
 
 /** Tática e se está marcada. */
-export async function lerEstudosPendentes(equipeId: string): Promise<Map<string, boolean>> {
-  const chaves = await acharChaves(prefixoDosEstudos(equipeId));
+export async function lerEstudosPendentes(deQuem: DeQuem): Promise<Map<string, boolean>> {
+  const chaves = await acharChaves(prefixoDe(deQuem));
   const guardados = await AsyncStorage.multiGet(chaves);
   return new Map(
-    guardados.map(([chave, valor]) => [
-      chave.slice(prefixoDosEstudos(equipeId).length),
-      valor === SIM,
-    ]),
+    guardados.map(([chave, valor]) => [chave.slice(prefixoDe(deQuem).length), valor === SIM]),
   );
 }
 
 /** Se a pessoa mudou de ideia enquanto este subia, o novo fica para a próxima. */
 export async function esquecerEstudo(
-  equipeId: string,
+  deQuem: DeQuem,
   taticaId: string,
   enviado: boolean,
 ): Promise<void> {
-  const chave = prefixoDosEstudos(equipeId) + taticaId;
+  const chave = prefixoDe(deQuem) + taticaId;
   if ((await ler(chave)) === (enviado ? SIM : NAO)) await AsyncStorage.removeItem(chave);
+}
+
+/** Os de quem deixou a equipe. */
+export async function apagarEstudos(deQuem: DeQuem): Promise<void> {
+  await AsyncStorage.multiRemove(await acharChaves(prefixoDe(deQuem)));
 }

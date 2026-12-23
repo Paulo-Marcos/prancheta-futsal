@@ -2,6 +2,7 @@ import type { Falha, Resposta } from "@/dominio/equipe/falhas";
 import type { Conta, Equipe } from "@/dominio/equipe/equipe";
 import { guardarCopia, lerCopia, type Copia, type Linha } from "./copia";
 import { esquecerEstudo, lerEstudosPendentes } from "./estudos";
+import { lerDonoDaSessao } from "./lembrado";
 import { pedirAoServidor } from "./ligacao";
 import { encerrarSemPerder, guardarMinhas } from "./lugar";
 import { lerMinhas } from "./minhas";
@@ -82,6 +83,9 @@ async function lerDoServidor(servidor: Servidor, equipeId: string): Promise<Resp
   ]);
   const falha = "falha" in equipes ? equipes.falha : "falha" in copia ? copia.falha : null;
   if (falha === "entre_de_novo") return cair(pessoaId);
+  const dentro = await lerDonoDaSessao();
+  // Metade da resposta seria de uma conta e metade da outra.
+  if (dentro !== null && dentro !== pessoaId) return lerDoServidor(servidor, equipeId);
   if ("falha" in equipes) return equipes;
   if ("falha" in copia) return copia;
   return { valor: { conta: conta.valor, equipes: equipes.valor, copia: copia.valor } };
@@ -89,11 +93,15 @@ async function lerDoServidor(servidor: Servidor, equipeId: string): Promise<Resp
 
 /** O que não subir continua pendente, e não impede de ler. */
 async function subirEstudos(servidor: Servidor, equipeId: string, pessoaId: string) {
-  for (const [taticaId, marcado] of await lerEstudosPendentes(equipeId)) {
+  const deQuem = { equipeId, pessoaId };
+  for (const [taticaId, marcado] of await lerEstudosPendentes(deQuem)) {
+    const conta = await servidor.lerConta();
+    // Outra aba trocou de conta: o banco anotaria o estudo em nome de quem entrou.
+    if (!("valor" in conta) || conta.valor?.pessoaId !== pessoaId) return;
     const estudo = { taticaId, pessoaId };
     const subiu = await servidor.conteudo.marcarEstudo(equipeId, estudo, marcado);
     if ("falha" in subiu) return;
-    await esquecerEstudo(equipeId, taticaId, marcado);
+    await esquecerEstudo(deQuem, taticaId, marcado);
   }
 }
 

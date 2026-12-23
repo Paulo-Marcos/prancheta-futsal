@@ -1,10 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { ehIgual } from "@/dominio/equipe/documento";
 import { lerTatica } from "@/dominio/tatica/lerTatica";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { lerTreino } from "@/dominio/treino/lerTreino";
 import type { Treino } from "@/dominio/treino/treino";
 import { guardarOuFalhar, ler } from "../aparelho/memoria";
-import { acharChaves } from "../aparelho/registros";
+import { acharChaves, sortearId } from "../aparelho/registros";
 import { RASCUNHOS } from "./daConta";
 
 /**
@@ -12,54 +13,87 @@ import { RASCUNHOS } from "./daConta";
  * por confirmação do servidor ou por escolha dela (ADR 0009).
  */
 
-/** De que tática ou treino, em que equipe. */
-export type Alvo = { equipeId: string; tipo: "tatica" | "treino"; id: string };
+/**
+ * Em que equipe, e em nome de quem. Duas pessoas da mesma equipe podem usar este aparelho: o que uma fez
+ * não sobe como se fosse da outra, nem aparece para ela.
+ */
+export type DeQuem = { equipeId: string; pessoaId: string };
+/** De que tática ou treino. */
+export type Alvo = DeQuem & { tipo: "tatica" | "treino"; id: string };
 
 type Comum = {
   /** A do servidor de onde a edição partiu. Nula se ela criou. */
   revisao: string | null;
   /** Ela mandou salvar. Se não, o app fechou no meio da edição. */
   pronto: boolean;
+  /** A aba do navegador que o guardou por último. */
+  aba?: string;
 };
 export type Rascunho = Comum &
   ({ tipo: "tatica"; registro: Tatica } | { tipo: "treino"; registro: Treino });
 
-const prefixoDaEquipe = (equipeId: string) => `${RASCUNHOS}${equipeId}:`;
-const chaveDe = ({ equipeId, tipo, id }: Alvo) => `${prefixoDaEquipe(equipeId)}${tipo}:${id}`;
+const prefixoDe = ({ equipeId, pessoaId }: DeQuem) => `${RASCUNHOS}${equipeId}:${pessoaId}:`;
+export const chaveDoRascunho = (alvo: Alvo) => `${prefixoDe(alvo)}${alvo.tipo}:${alvo.id}`;
+
+const ESTA_ABA = sortearId();
 
 /** Diz se guardou, e falha quando falta espaço. */
-export function guardarRascunho(equipeId: string, rascunho: Rascunho): Promise<boolean> {
+export function guardarRascunho(deQuem: DeQuem, rascunho: Rascunho): Promise<boolean> {
   const { tipo, registro } = rascunho;
-  return guardarOuFalhar(chaveDe({ equipeId, tipo, id: registro.id }), JSON.stringify(rascunho));
+  return guardarOuFalhar(
+    chaveDoRascunho({ ...deQuem, tipo, id: registro.id }),
+    JSON.stringify({ ...rascunho, aba: ESTA_ABA }),
+  );
 }
 
 export async function lerRascunho(alvo: Alvo): Promise<Rascunho | null> {
-  return conferir(await ler(chaveDe(alvo)));
+  return conferir(await ler(chaveDoRascunho(alvo)));
 }
 
 /** Os que este app não consegue ler ficam no aparelho, sem aparecer. */
-export async function listarRascunhos(equipeId: string): Promise<Rascunho[]> {
-  const chaves = await acharChaves(prefixoDaEquipe(equipeId));
+export async function listarRascunhos(deQuem: DeQuem): Promise<Rascunho[]> {
+  const chaves = await acharChaves(prefixoDe(deQuem));
   const guardados = await AsyncStorage.multiGet(chaves.sort());
   return guardados.flatMap(([, valor]) => conferir(valor) ?? []);
 }
 
-export const apagarRascunho = (alvo: Alvo): Promise<void> => AsyncStorage.removeItem(chaveDe(alvo));
-
-/** Todos os de uma equipe, inclusive os que não abrem. */
-export async function apagarRascunhos(equipeId: string): Promise<void> {
-  await AsyncStorage.multiRemove(await acharChaves(prefixoDaEquipe(equipeId)));
+/** De todo mundo e de todas as equipes, inclusive os que não abrem. */
+export async function acharRascunhos(): Promise<Alvo[]> {
+  return (await acharChaves(RASCUNHOS)).sort().map((chave) => {
+    const [equipeId = "", pessoaId = "", tipo, id = ""] = chave.slice(RASCUNHOS.length).split(":");
+    return { equipeId, pessoaId, tipo: tipo === "treino" ? "treino" : "tatica", id };
+  });
 }
 
-/** Os ids das equipes em que sobrou algum, mesmo que ele não abra ou que a pessoa já tenha saído dela. */
-export async function acharEquipesComRascunho(): Promise<string[]> {
-  const chaves = await acharChaves(RASCUNHOS);
-  return [...new Set(chaves.map((chave) => chave.slice(RASCUNHOS.length).split(":")[0]!))];
-}
+export const apagarRascunho = (alvo: Alvo): Promise<void> =>
+  AsyncStorage.removeItem(chaveDoRascunho(alvo));
 
 /** Se a pessoa voltou a mudar enquanto este subia, o novo fica. */
 export async function apagarRascunhoSeFor(alvo: Alvo, enviado: Rascunho): Promise<void> {
-  if ((await ler(chaveDe(alvo))) === JSON.stringify(enviado)) await apagarRascunho(alvo);
+  const guardado = lerSemConferir(await ler(chaveDoRascunho(alvo)));
+  if (guardado && dizemOMesmo(guardado, enviado)) await apagarRascunho(alvo);
+}
+
+/**
+ * A pessoa largou a edição desta aba. Se outra aba guardou a dela por cima, essa fica. `aberto` é o que
+ * havia quando a edição começou.
+ */
+export async function descartarRascunho(alvo: Alvo, aberto: Rascunho | undefined): Promise<void> {
+  const guardado = lerSemConferir(await ler(chaveDoRascunho(alvo)));
+  if (!guardado) return;
+  const ehDaqui = guardado.aba === ESTA_ABA || (aberto && dizemOMesmo(guardado, aberto));
+  if (ehDaqui) await apagarRascunho(alvo);
+}
+
+const dizemOMesmo = (um: Rascunho, outro: Rascunho): boolean =>
+  ehIgual({ ...um, aba: undefined }, { ...outro, aba: undefined });
+
+function lerSemConferir(valor: string | null): Rascunho | null {
+  try {
+    return JSON.parse(valor ?? "null") as Rascunho | null;
+  } catch {
+    return null;
+  }
 }
 
 function conferir(valor: string | null): Rascunho | null {

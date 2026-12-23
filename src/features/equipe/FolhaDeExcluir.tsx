@@ -12,10 +12,11 @@ import { Pergunta } from "./Pergunta";
 import { useEnvio, type Reler } from "./useEnvio";
 import { usePendentes } from "./usePendentes";
 
-type Props = { equipe: Equipe; reler: Reler; aoFechar: () => void };
+type Props = { pessoaId: string; equipe: Equipe; reler: Reler; aoFechar: () => void };
 
 /** Apaga a equipe de todo mundo. Quem não está só escreve o nome dela antes. */
-export function FolhaDeExcluir({ equipe, reler, aoFechar }: Props) {
+export function FolhaDeExcluir(props: Props) {
+  const { equipe, aoFechar } = props;
   const contagem = useContagem(equipe.id);
   return (
     <Gaveta titulo={`Excluir ${equipe.nome}?`} comFechar aoFechar={aoFechar}>
@@ -23,7 +24,7 @@ export function FolhaDeExcluir({ equipe, reler, aoFechar }: Props) {
         <Carregando texto="Vendo o que tem na equipe…" />
       ) : (
         <Etapa key="contou">
-          <Confirmacao equipe={equipe} tem={contagem} reler={reler} aoFechar={aoFechar} />
+          <Confirmacao {...props} tem={contagem} />
         </Etapa>
       )}
     </Gaveta>
@@ -43,9 +44,10 @@ function useContagem(equipeId: string): OQueTem | "contando" | null {
   return contagem;
 }
 
-function Confirmacao({ equipe, tem, reler, aoFechar }: Props & { tem: OQueTem | null }) {
+function Confirmacao(props: Props & { tem: OQueTem | null }) {
+  const { pessoaId, equipe, tem, reler, aoFechar } = props;
   const envio = useEnvio(reler);
-  const avisarDePendentes = usePendentes([equipe]);
+  const { alvos, avisos } = usePendentes(pessoaId, [equipe])(equipe);
   const [escrito, setEscrito] = useState("");
   const [falta, setFalta] = useState(false);
   const sozinho = (tem?.pessoas ?? equipe.membros.length) === 1;
@@ -56,7 +58,7 @@ function Confirmacao({ equipe, tem, reler, aoFechar }: Props & { tem: OQueTem | 
     void envio.enviar(
       () => (sozinho ? excluirSozinho : excluir)(equipe.id),
       async () => {
-        await (await buscarPacote()).deixarEquipe(equipe.id);
+        await (await buscarPacote()).deixarEquipe(equipe.id, alvos);
         aoFechar();
       },
     );
@@ -64,7 +66,7 @@ function Confirmacao({ equipe, tem, reler, aoFechar }: Props & { tem: OQueTem | 
 
   return (
     <Pergunta
-      textos={[dizerOQueSeApaga(tem, sozinho), ...avisarDePendentes([equipe])]}
+      textos={[dizerOQueSeApaga(tem, sozinho), ...avisos]}
       falha={envio.falha}
       confirmar={{
         nome: envio.enviando ? "Excluindo…" : "Excluir equipe",

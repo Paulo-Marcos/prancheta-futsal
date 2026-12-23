@@ -6,7 +6,7 @@ import { Coluna } from "@/compartilhado/controles/Coluna";
 import { Topo } from "@/compartilhado/controles/Topo";
 import { podeEditar } from "@/compartilhado/lugar/lugar";
 import { pacote } from "@/compartilhado/lugar/pacote";
-import { SemCopia } from "@/compartilhado/lugar/pecas";
+import { RetomarRascunho, SemCopia } from "@/compartilhado/lugar/pecas";
 import { cores } from "@/compartilhado/tema/tema";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import type { Lugar } from "@/infraestrutura/equipe/lerDoLugar";
@@ -57,7 +57,20 @@ export function TaticaPropria({ id, emEdicao, children, senao }: Props) {
     return <Redirect href={`/tatica/${id}/editar`} />;
   }
   const tatica = guardada ?? (emEdicao ? rascunho : undefined);
-  if (tatica) return children(tatica, { ...resto, rascunho, nova });
+  if (tatica) {
+    const aberta = children(tatica, { ...resto, rascunho, nova });
+    if (!lugar || !emEdicao || !rascunho || nova) return aberta;
+    return (
+      <RetomarRascunho
+        lugar={lugar}
+        id={id}
+        emoldurar={(pergunta) => <Recado>{pergunta}</Recado>}
+        aoDescartar={tentarDeNovo}
+      >
+        {aberta}
+      </RetomarRascunho>
+    );
+  }
   const futura = leitura.futuras.includes(id);
   if (!futura && !leitura.danificadas.includes(id)) {
     if (!lugar?.falha) return senao;

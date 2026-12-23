@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { guardar, ler } from "../aparelho/memoria";
-import { acharDaConta, PREFIXO_DA_CONTA, RASCUNHOS } from "./daConta";
+import { acharDaConta, ESTUDOS, PREFIXO_DA_CONTA, RASCUNHOS } from "./daConta";
 
 /**
  * O que o aparelho lembra de quem entrou e de onde a pessoa está. Fica à parte de `oQueFicaNoAparelho.ts`
@@ -42,6 +42,7 @@ export async function apagarOQueSobrouDaSessao(): Promise<void> {
   );
 }
 
-/** Espera a pessoa entrar de novo: o convite que ela não respondeu e o que ela mudou e a equipe não viu. */
+/** Espera a pessoa entrar de novo: o convite que ela não respondeu e o que ela fez e a equipe não viu. */
 export const espera = (chave: string) =>
-  [CHAVE_DO_CONVITE, CHAVE_DE_QUEM_CAIU].includes(chave) || chave.startsWith(RASCUNHOS);
+  [CHAVE_DO_CONVITE, CHAVE_DE_QUEM_CAIU].includes(chave) ||
+  [RASCUNHOS, ESTUDOS].some((comeco) => chave.startsWith(comeco));

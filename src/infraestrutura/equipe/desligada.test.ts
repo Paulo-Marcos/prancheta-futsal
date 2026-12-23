@@ -7,7 +7,8 @@ import { guardarRascunho } from "./rascunhos";
 jest.mock("./configuracao", () => ({ EQUIPE_LIGADA: false }));
 
 const TATICA = criarTatica({ id: "a1", nome: "Do ônibus", tipo: "Rotação", formacao: "3-1" });
-const RASCUNHO = "prancheta:equipe:rascunho:leoes:tatica:a1";
+const RASCUNHO = "prancheta:equipe:rascunho:leoes:dani:tatica:a1";
+const DANI = { equipeId: "leoes", pessoaId: "dani" };
 const NO_CELULAR = "prancheta:tatica:a1";
 
 async function desligar(resgatar: () => Promise<unknown> = ficarComOQueEspera) {
@@ -18,7 +19,7 @@ async function desligar(resgatar: () => Promise<unknown> = ficarComOQueEspera) {
 beforeEach(async () => {
   await AsyncStorage.clear();
   await AsyncStorage.setItem("prancheta:equipe:sessao", "{}");
-  await guardarRascunho("leoes", { tipo: "tatica", registro: TATICA, revisao: "r1", pronto: true });
+  await guardarRascunho(DANI, { tipo: "tatica", registro: TATICA, revisao: "r1", pronto: true });
 });
 
 it("desligada a equipe, o que ela não chegou a ver fica no celular", async () => {

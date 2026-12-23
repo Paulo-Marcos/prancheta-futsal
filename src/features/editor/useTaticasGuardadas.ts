@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { atualizarOLugar, lerTaticasDoLugar, taticasDoLugar } from "@/compartilhado/lugar/abertura";
+import { acharDeQuem } from "@/compartilhado/lugar/lugar";
 import { useGuarda } from "@/compartilhado/lugar/useGuarda";
 import { useLeitura, type Leitura as LeituraDe } from "@/compartilhado/useLeitura";
 import { SEM_MARCAS } from "@/dominio/tatica/lista";
@@ -34,8 +35,7 @@ export function useTaticasGuardadas({ emEdicao, procurado }: Opcoes = {}) {
   /** Na equipe, o tipo criado agora ainda não está em nenhuma tática dela. */
   const [criados, setCriados] = useState<readonly string[]>([]);
   const lida = typeof leitura === "string" ? null : leitura;
-  const equipeId = lida?.lugar?.equipe?.id ?? null;
-  const noLugar = taticasDoLugar(equipeId);
+  const noLugar = taticasDoLugar(acharDeQuem(lida?.lugar ?? null));
   const { guardar, rascunhoDe } = useGuarda({
     tipo: "tatica",
     lugar: lida?.lugar ?? null,

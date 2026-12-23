@@ -22,20 +22,24 @@ const NADA_SE_PERDEU = "Nada seu foi perdido.";
 const COM_VOCE = "O que você fez pode ficar só neste celular.";
 
 /** O que houve com o que a pessoa mandou salvar na equipe. */
-export function explicarRecusa({ motivo, quem, quando, foiEla }: NaoSubiu, tipo: Tipo): Recusa {
+export function explicarRecusa(recusa: NaoSubiu, tipo: Tipo): Recusa {
+  const { motivo, quem, quando, foiEla, cancelado, semPapel } = recusa;
+  const cancelou = cancelado
+    ? " O treino foi cancelado, e continua cancelado se você trocar pela sua."
+    : "";
   const esta = tipo === "tatica" ? "esta tática" : "este treino";
   switch (motivo) {
     case "mudou_no_servidor":
       if (foiEla && quando) {
         return {
           titulo: `Você já tinha mudado ${esta}`,
-          texto: `A equipe tem a que você salvou ${dizerQuando(quando)}, neste ou em outro celular. ${NADA_SE_PERDEU}`,
+          texto: `A equipe tem a que você salvou ${dizerQuando(quando)}, neste ou em outro celular.${cancelou} ${NADA_SE_PERDEU}`,
           saidas: "escolher",
         };
       }
       return {
         titulo: `${primeiroNome(quem ?? "") || "Alguém"} mudou ${esta}`,
-        texto: `${quando ? contarQuando(quando) : "Foi enquanto você editava."} ${NADA_SE_PERDEU}`,
+        texto: `${quando ? contarQuando(quando) : "Foi enquanto você editava."}${cancelou} ${NADA_SE_PERDEU}`,
         saidas: "escolher",
       };
     case "apagada":
@@ -46,14 +50,20 @@ export function explicarRecusa({ motivo, quem, quando, foiEla }: NaoSubiu, tipo:
       };
     case "sem_permissao":
       return {
-        titulo: "Você não pode mais mudar a equipe",
-        texto: `O seu papel nela mudou. ${COM_VOCE}`,
+        titulo: semPapel ? SEM_PAPEL[semPapel].titulo : "A equipe não aceitou esta mudança",
+        texto: semPapel ? `${SEM_PAPEL[semPapel].texto}${COM_VOCE}` : COM_VOCE,
         saidas: "ficar com ela",
       };
     case "entre_de_novo":
       return {
         titulo: "Entre de novo",
         texto: `Sua entrada neste celular não vale mais. O que você fez está guardado: entre de novo na aba Equipe para enviar, ou fique com ele só aqui.`,
+        saidas: "ficar com ela",
+      };
+    case "outra_conta":
+      return {
+        titulo: "Outra pessoa entrou neste celular",
+        texto: `Isto não foi para a equipe: iria em nome dela. ${COM_VOCE}`,
         saidas: "ficar com ela",
       };
     case "limite_atingido":
@@ -84,6 +94,12 @@ export function explicarRecusa({ motivo, quem, quando, foiEla }: NaoSubiu, tipo:
       };
   }
 }
+
+/** Só se diz o que se sabe: o banco recusa sem contar por quê. */
+const SEM_PAPEL = {
+  mudou: { titulo: "Você não pode mais mudar a equipe", texto: "O seu papel nela mudou. " },
+  saiu: { titulo: "Você não está mais na equipe", texto: "" },
+};
 
 /** É o máximo, com o que não aparece mais na lista. */
 const LIMITE: Record<Tipo, string> = {
@@ -117,6 +133,8 @@ export function resumirRecusa({ motivo }: NaoSubiu): string {
       return "Alguém apagou isto da equipe.";
     case "limite_atingido":
       return "A equipe chegou ao máximo: 500 táticas e 2.000 treinos.";
+    case "outra_conta":
+      return "Outra pessoa entrou neste celular. Abra o app de novo.";
     case "entre_de_novo":
       return "Sua entrada não vale mais. Entre de novo na aba Equipe.";
     default:

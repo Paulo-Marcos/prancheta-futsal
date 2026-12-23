@@ -9,33 +9,29 @@ import {
   gravarNaEquipe,
   mudarTreinoNaEquipe,
 } from "./gravar";
-import {
-  taticasSoNoAparelho,
-  treinosSoNoAparelho,
-  type Taticas,
-  type Treinos,
-} from "./soNoAparelho";
+import type { DeQuem } from "./rascunhos";
+import type { Taticas, Treinos } from "./soNoAparelho";
 
-/** Onde se grava, conforme o lugar. */
-export function taticasDoLugar(equipeId: string | null): Taticas {
-  if (equipeId === null) return taticasSoNoAparelho;
+/** Onde se grava numa equipe, e em nome de quem abriu a tela. */
+export function taticasDoLugar(deQuem: DeQuem): Taticas {
+  const { equipeId } = deQuem;
   return {
     guardar: async (registro, revisao) => ({
-      revisao: await gravarNaEquipe(equipeId, { tipo: "tatica", registro, revisao, pronto: true }),
+      revisao: await gravarNaEquipe(deQuem, { tipo: "tatica", registro, revisao, pronto: true }),
     }),
     criar: async (tatica) => {
-      await criarNaEquipe(equipeId, tatica);
+      await criarNaEquipe(deQuem, tatica);
       return true;
     },
     // Na equipe, um tipo existe quando uma tática o usa: não há o que guardar à parte.
     guardarTipo: () => Promise.resolve(true),
-    apagar: (id) => apagarDaEquipe(equipeId, id),
+    apagar: (id) => apagarDaEquipe(deQuem, id),
     async marcar(marca, id, ligar) {
       if (marca === "arquivo") {
-        await arquivarNaEquipe(equipeId, id, ligar);
+        await arquivarNaEquipe(deQuem, id, ligar);
         return true;
       }
-      const guardou = await deixarEstudoPendente(equipeId, id, ligar);
+      const guardou = await deixarEstudoPendente(deQuem, id, ligar);
       // A próxima leitura não espera: é ela que o leva.
       contarGravacao();
       return guardou;
@@ -49,18 +45,17 @@ export function taticasDoLugar(equipeId: string | null): Taticas {
   };
 }
 
-export function treinosDoLugar(equipeId: string | null): Treinos {
-  if (equipeId === null) return treinosSoNoAparelho;
+export function treinosDoLugar(deQuem: DeQuem): Treinos {
   return {
     guardar: async (registro, revisao) => ({
-      revisao: await gravarNaEquipe(equipeId, { tipo: "treino", registro, revisao, pronto: true }),
+      revisao: await gravarNaEquipe(deQuem, { tipo: "treino", registro, revisao, pronto: true }),
     }),
     criar: async (treino) => {
-      await criarNaEquipe(equipeId, treino);
+      await criarNaEquipe(deQuem, treino);
       return true;
     },
     mudar: async ({ id }, mudar) => {
-      await mudarTreinoNaEquipe(equipeId, id, mudar);
+      await mudarTreinoNaEquipe(deQuem, id, mudar);
       return true;
     },
   };

@@ -1,6 +1,7 @@
 import type { Envio, Levavel } from "@/dominio/equipe/levar";
 import { enumerar } from "@/dominio/equipe/equipe";
-import type { NaoSubiu } from "@/infraestrutura/equipe/recusa";
+import { LIMITES } from "@/dominio/tatica/limites";
+import type { Faltou } from "@/infraestrutura/equipe/levar";
 
 const contar = (quantos: number, um: string, varios = `${um}s`) =>
   `${quantos} ${quantos === 1 ? um : varios}`;
@@ -31,18 +32,23 @@ export function descreverLevavel(item: Levavel): string {
 const juntar = (envios: readonly Envio[]) => enumerar(envios.map(({ nome }) => nome));
 
 /** O que chegou à equipe, o que não, e por quê. */
-export function contarOQueFaltou(
-  eram: readonly Envio[],
-  faltaram: readonly Envio[],
-  falha: NaoSubiu["motivo"],
-): string {
-  const foram = eram.filter((envio) => !faltaram.includes(envio));
-  const chegaram =
-    foram.length === 0
-      ? ""
-      : `${juntar(foram)} já ${foram.length === 1 ? "está" : "estão"} na equipe. `;
-  return `${chegaram}${juntar(faltaram)} não ${faltaram.length === 1 ? "foi" : "foram"}, ${POR_QUE[falha] ?? "por um problema nosso"}.`;
+export function contarOQueFaltou(eram: readonly Envio[], faltaram: readonly Faltou[]): string {
+  const faltam = new Set(faltaram.map(({ de }) => de));
+  const foram = eram.filter(({ de }) => !faltam.has(de));
+  const frases = foram.length > 0 ? [`${dizer(foram, "já está", "já estão")} na equipe.`] : [];
+  for (const porQue of new Set(faltaram.map((este) => este.porQue))) {
+    const destes = faltaram.filter((este) => este.porQue === porQue);
+    frases.push(
+      porQue === "nome_comprido"
+        ? `${destes.length === 1 ? "O nome de" : "Os nomes de"} ${dizer(destes, "passa", "passam")} de ${LIMITES.nome} letras. Encurte e tente de novo.`
+        : `${dizer(destes, "não foi", "não foram")}, ${POR_QUE[porQue] ?? "por um problema nosso"}.`,
+    );
+  }
+  return frases.join(" ");
 }
+
+const dizer = (envios: readonly Envio[], um: string, varios: string) =>
+  `${juntar(envios)} ${envios.length === 1 ? um : varios}`;
 
 /** "Enviar a que faltou", "Enviar os que faltaram". */
 export function pedirOResto(faltaram: readonly Envio[]): string {
@@ -50,7 +56,10 @@ export function pedirOResto(faltaram: readonly Envio[]): string {
   return faltaram.length === 1 ? `Enviar ${artigo} que faltou` : `Enviar ${artigo}s que faltaram`;
 }
 
-const POR_QUE: Partial<Record<NaoSubiu["motivo"], string>> = {
+const POR_QUE: Partial<Record<Faltou["porQue"], string>> = {
+  falta_tatica: "porque leva tática que não foi",
+  documento_invalido: "porque a equipe não aceitou",
+  outra_conta: "porque outra pessoa entrou neste celular",
   sem_internet: "porque a internet caiu",
   sem_permissao: "porque você não pode mais mudar a equipe",
   limite_atingido: "porque a equipe chegou ao máximo: 500 táticas e 2.000 treinos",

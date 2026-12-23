@@ -17,13 +17,16 @@ import { lerCopia, separarTaticas, separarTreinos } from "./copia";
 import { criarNaEquipe } from "./gravar";
 import { anotarLevada, lerLevadas } from "./levadas";
 import { lerMinhas } from "./minhas";
-import { NaoSubiu } from "./recusa";
+import type { DeQuem } from "./rascunhos";
+import { NaoSubiu, type Motivo } from "./recusa";
 
 export type ParaLevar = {
   /** As que recebem o que é desta pessoa. */
   equipes: readonly Equipe[];
   /** Nula se nenhuma recebe. */
   equipe: Equipe | null;
+  /** Em nome de quem o que se levar vai. */
+  pessoaId: string;
   /** O que há dos dois lados, ou por que não deu para ver o da equipe. */
   lido: { onde: Onde } | { falha: Falha };
 };
@@ -36,12 +39,13 @@ export async function temOQueLevar(): Promise<boolean> {
 
 /** Sem saber o que a equipe tem agora, levar poderia repetir ou desfazer o que ela fez. */
 export async function lerParaLevar(equipeId: string | undefined): Promise<ParaLevar> {
-  const equipes = ((await lerMinhas())?.equipes ?? []).filter(({ meuPapel }) =>
+  const minhas = await lerMinhas();
+  const equipes = (minhas?.equipes ?? []).filter(({ meuPapel }) =>
     pode(meuPapel, "editarConteudo"),
   );
   const equipe = equipes.find(({ id }) => id === equipeId) ?? equipes[0] ?? null;
   const lido = equipe ? await compararLugares(equipe.id) : { falha: "sem_permissao" as const };
-  return { equipes, equipe, lido };
+  return { equipes, equipe, pessoaId: minhas?.pessoaId ?? "", lido };
 }
 
 async function compararLugares(equipeId: string): Promise<{ onde: Onde } | { falha: Falha }> {
@@ -70,52 +74,72 @@ async function lerDoCelular(): Promise<DoCelular> {
   return { taticas, arquivadas, treinos: bons };
 }
 
+export type Faltou = Envio & {
+  porQue:
+    | Motivo
+    /** Quem encurta é a pessoa. */
+    | "nome_comprido"
+    /** O treino leva uma que não foi: chegaria à equipe com buraco. */
+    | "falta_tatica";
+};
 export type Levou = {
   /** Nesta tentativa, tudo o que era para ir. */
   eram: readonly Envio[];
-  faltaram: readonly Envio[];
-  /** Por que faltou. Nula quando foi tudo. */
-  falha: NaoSubiu["motivo"] | null;
+  faltaram: readonly Faltou[];
 };
 
 /**
  * Leva um por um, as táticas antes dos treinos. Tentar de novo relê a equipe e refaz o plano: o que já
- * chegou lá, mesmo sem resposta, é reconhecido pelo que diz, e não vai duas vezes.
+ * chegou lá, mesmo sem resposta, é reconhecido pelo que diz, e não vai duas vezes. O que a equipe não
+ * aceita não segura os outros.
  */
 export async function levar(
-  equipeId: string,
+  deQuem: DeQuem,
   marcados: Marcados,
   aoAndar: (feitos: number, total: number) => void,
 ): Promise<Levou | { falha: Falha }> {
+  const { equipeId } = deQuem;
   const lido = await compararLugares(equipeId);
   if ("falha" in lido) return lido;
   const envios = planejarEnvios(lido.onde, marcados, sortearId);
-  const faltaram: Envio[] = [];
-  let falha: Levou["falha"] = null;
-  let parou = false;
+  const faltaram: Faltou[] = [];
+  let parou: Motivo | null = null;
   for (const [i, envio] of envios.entries()) {
     aoAndar(i, envios.length);
-    if (parou || citaAlguma(envio, faltaram)) {
-      faltaram.push(envio);
-      continue;
-    }
-    try {
-      await criarNaEquipe(equipeId, envio.registro);
-    } catch (erro) {
-      falha ??= erro instanceof NaoSubiu ? erro.motivo : "defeito";
-      parou = !(erro instanceof NaoSubiu) || !SO_DESTE.includes(erro.motivo);
-      faltaram.push(envio);
-    }
+    const impede = envio.nomeComprido
+      ? "nome_comprido"
+      : citaAlguma(envio, faltaram)
+        ? "falta_tatica"
+        : null;
+    const porQue: Faltou["porQue"] | null = impede ?? parou ?? (await tentar(deQuem, envio));
+    if (porQue === null) continue;
+    faltaram.push({ ...envio, porQue });
+    if (impede === null && PARA_TUDO.includes(porQue)) parou = porQue as Motivo;
   }
   const semIr = new Set(faltaram.map(({ de }) => de));
   for (const id of [...marcados.taticas, ...marcados.treinos, ...envios.map(({ de }) => de)]) {
     if (!semIr.has(id)) await anotarLevada(equipeId, id);
   }
-  return { eram: envios, faltaram, falha };
+  return { eram: envios, faltaram };
 }
 
-/** O que impede um não impede os outros. */
-const SO_DESTE: readonly NaoSubiu["motivo"][] = ["documento_invalido", "mudou_no_servidor"];
+/** Nulo se foi. */
+async function tentar(deQuem: DeQuem, { registro }: Envio): Promise<Motivo | null> {
+  try {
+    await criarNaEquipe(deQuem, registro);
+    return null;
+  } catch (erro) {
+    return erro instanceof NaoSubiu ? erro.motivo : "defeito";
+  }
+}
+
+/** Com estes, nenhum outro iria. Qualquer outra recusa é só daquele. */
+const PARA_TUDO: readonly Faltou["porQue"][] = [
+  "sem_internet",
+  "sem_permissao",
+  "entre_de_novo",
+  "outra_conta",
+];
 
 /** Um treino sem as táticas dele chegaria à equipe com buracos. */
 function citaAlguma({ tipo, registro }: Envio, faltaram: readonly Envio[]): boolean {

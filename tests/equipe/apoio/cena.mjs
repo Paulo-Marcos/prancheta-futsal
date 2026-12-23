@@ -41,9 +41,8 @@ export async function montarAparelho(api, pessoaInicial) {
     }),
     async encerrarSessao() {
       await app.doAparelho.apagarDaSessao();
-      app.copia.esquecerCopias();
       pessoa = null;
-      return { valor: null };
+      return true;
     },
     equipes: criarEquipes(banco),
     conteudo: app.conteudo.criarConteudo(banco),
@@ -57,6 +56,8 @@ export async function montarAparelho(api, pessoaInicial) {
     mudarRede: (nova) => void (rede = nova),
     /** Roda antes de cada pedido chegar ao banco. */
     entrarNoMeio: (fazer) => void (noMeio = fazer),
+    /** Outra aba trocou de conta, e esta ainda não sabe. */
+    trocarSessao: (outra) => void (pessoa = outra),
     async entrar(outra) {
       pessoa = outra;
       const equipes = valorDe(await servidor.equipes.ler(pessoa.id));

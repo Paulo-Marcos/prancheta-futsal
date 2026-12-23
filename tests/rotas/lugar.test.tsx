@@ -4,6 +4,8 @@ import type { Papel } from "@/dominio/equipe/papeis";
 import { escreverLink } from "@/dominio/link/link";
 import type { Treino } from "@/dominio/treino/treino";
 import { TREINO as BASE } from "@/features/calendario/calendarioDeTeste";
+import { cabeConvidarParaInstalar } from "@/infraestrutura/aparelho/conviteDeInstalar";
+import { guardarRascunho } from "@/infraestrutura/equipe/rascunhos";
 import { esquecerCopias } from "@/infraestrutura/equipe/copiasSemLugar";
 import { contarGravacao } from "@/infraestrutura/equipe/atualizar";
 import { EQUIPE, montarServidor, montarTatica } from "./servidorDeMentira";
@@ -11,6 +13,14 @@ import { EQUIPE, montarServidor, montarTatica } from "./servidorDeMentira";
 /** As telas de verdade, com o roteador e o aparelho, para cada papel e em cada lugar. */
 
 jest.mock("@/infraestrutura/equipe/configuracao", () => ({ EQUIPE_LIGADA: true }));
+jest.mock("@/infraestrutura/aparelho/conviteDeInstalar", () => ({
+  cabeConvidarParaInstalar: jest.fn(async () => false),
+  dispensarConviteDeInstalar: jest.fn(),
+}));
+// Sem o endereço do banco, o app não tem de onde trazer as telas. As que se abrem aqui não são delas.
+jest.mock("@/features/equipe/buscarTelas", () => ({
+  buscarTelas: async () => ({ TelaDeEquipe: () => null }),
+}));
 
 const EXEMPLO = "Escanteio com bloqueio";
 const TREINO: Treino = { ...BASE, id: "t1", roteiro: [] };
@@ -67,6 +77,7 @@ describe("onde a pessoa está", () => {
     expect(screen.queryByText(EXEMPLO)).toBeNull();
     expect(screen.queryByText("Só minha")).toBeNull();
     await tocar("Equipe Leões. Trocar");
+    expect(screen.getAllByLabelText("Ver táticas de")[0]).toBeOnTheScreen();
     expect(ha(/^Só neste celular.*1 tática, ninguém mais vê/, "radio")).toBe(true);
     await tocar(/^Só neste celular/, "radio");
     expect(screen.getByText("Só minha")).toBeOnTheScreen();
@@ -74,7 +85,8 @@ describe("onde a pessoa está", () => {
     expect(screen.queryByText("Saída nossa")).toBeNull();
     await screen.unmount();
     await abrir("/treinos");
-    expect(ha(/^Só neste celular\. Trocar$/)).toBe(true);
+    await tocar(/^Só neste celular\. Trocar$/);
+    expect(screen.getAllByLabelText("Ver treinos de")[0]).toBeOnTheScreen();
   });
 
   it("o filtro de um lugar não vai para o outro", async () => {
@@ -159,7 +171,7 @@ describe("o que cada papel vê", () => {
 });
 
 describe("mudar na equipe", () => {
-  const RASCUNHO = `prancheta:equipe:rascunho:${EQUIPE}:tatica:a1`;
+  const RASCUNHO = `prancheta:equipe:rascunho:${EQUIPE}:Edi:tatica:a1`;
   async function editarNome(nome: string) {
     await abrir("/tatica/a1/detalhes");
     await fireEvent.changeText(screen.getByLabelText("Nome"), nome);
@@ -202,14 +214,106 @@ describe("mudar na equipe", () => {
     await editarNome("Pela metade");
     await screen.unmount();
     await abrir("/");
-    expect(screen.getByText("Você estava mudando Pela metade")).toBeOnTheScreen();
+    await tocar(/^Você estava mudando Pela metade/);
+    expect(endereco()).toBe("/tatica/a1/editar?continuar=sim");
+    expect(ha("Concluir")).toBe(true);
     await screen.unmount();
     await abrir("/tatica/a1/detalhes");
+    expect(screen.getByText("Você tem uma mudança que a equipe não viu")).toBeOnTheScreen();
+    await tocar("Continuar a minha");
     expect(screen.getByLabelText("Nome").props.value).toBe("Pela metade");
   });
 
+  it("descartar a mudança pede confirmação, e a edição parte do que a equipe tem agora", async () => {
+    const { estado } = await comEquipe("editor");
+    await editarNome("Pela metade");
+    await screen.unmount();
+    contarGravacao();
+    Object.assign(estado.copia.taticas[0]!, {
+      documento: montarTatica("a1", "Da Dani"),
+      revisao: "nova",
+    });
+    await abrir("/");
+    await screen.unmount();
+    await abrir("/tatica/a1/detalhes");
+    await tocar("Descartar a minha");
+    await tocar("Voltar");
+    expect(await lerJson(RASCUNHO)).toMatchObject({ registro: { nome: "Pela metade" } });
+    await tocar("Descartar a minha");
+    await tocar("Descartar de vez");
+    expect(await guardado("prancheta:equipe:rascunho:")).toEqual([]);
+    expect(screen.getByLabelText("Nome").props.value).toBe("Da Dani");
+    await fireEvent.changeText(screen.getByLabelText("Nome"), "Minha outra");
+    await tocar("Salvar tática");
+    expect(estado.gravadas).toMatchObject([
+      { documento: { nome: "Minha outra" }, revisao: "nova" },
+    ]);
+  });
+
+  it("o treino também pergunta antes de continuar", async () => {
+    await comEquipe("editor");
+    await abrir("/treinos/t1/editar");
+    await fireEvent.changeText(screen.getByLabelText("Foco do treino"), "Só meu");
+    await passar();
+    await screen.unmount();
+    await abrir("/treinos/t1/editar");
+    expect(screen.getByText("Você tem uma mudança que a equipe não viu")).toBeOnTheScreen();
+    await tocar("Continuar a minha");
+    expect(screen.getByLabelText("Foco do treino").props.value).toBe("Só meu");
+  });
+
+  it("desfazer tudo o que se escreveu não deixa nada por enviar", async () => {
+    await comEquipe("editor");
+    await editarNome("Outro");
+    expect(await guardado("prancheta:equipe:rascunho:")).toHaveLength(1);
+    await fireEvent.changeText(screen.getByLabelText("Nome"), "Saída nossa");
+    await passar();
+    expect(await guardado("prancheta:equipe:rascunho:")).toEqual([]);
+  });
+
+  it("outra pessoa entrou em outra aba: não grava em nome dela, e diz", async () => {
+    const { estado } = await comEquipe("dono");
+    await abrir("/tatica/a1/detalhes");
+    estado.eu = "Edi";
+    await fireEvent.changeText(screen.getByLabelText("Nome"), "Da Dani");
+    await tocar("Salvar tática");
+    expect(estado.gravadas).toEqual([]);
+    expect(screen.getByText("Outra pessoa entrou neste celular")).toBeOnTheScreen();
+    await tocar("Guardar só neste celular");
+    expect(await lerJson("prancheta:tatica:a1")).toMatchObject({ nome: "Da Dani" });
+    expect(await guardado("prancheta:equipe:rascunho:")).toEqual([]);
+  });
+
+  it("o papel mudou no meio: diz isso", async () => {
+    const { estado } = await comEquipe("editor");
+    await editarNome("Do Edi");
+    estado.recusa = "sem_permissao";
+    estado.equipes = [{ ...estado.equipes[0]!, meuPapel: "atleta" }];
+    await tocar("Salvar tática");
+    expect(screen.getByText("Você não pode mais mudar a equipe")).toBeOnTheScreen();
+    expect(screen.getByText(/^O seu papel nela mudou\./)).toBeOnTheScreen();
+  });
+
+  it("o treino foi cancelado: a pessoa sabe antes de trocar, e ele continua cancelado", async () => {
+    const { estado } = await comEquipe("editor");
+    await abrir("/treinos/t1/editar");
+    await fireEvent.changeText(screen.getByLabelText("Foco do treino"), "Do Edi");
+    Object.assign(estado.copia.treinos[0]!, {
+      documento: { ...TREINO, cancelado: true },
+      revisao: "nova",
+    });
+    estado.recusa = "mudou_no_servidor";
+    await tocar("Salvar treino");
+    expect(screen.getByText(/O treino foi cancelado, e continua cancelado/)).toBeOnTheScreen();
+    estado.recusa = null;
+    await tocar("Trocar pela minha");
+    expect(estado.gravadas).toMatchObject([
+      { documento: { foco: "Do Edi", cancelado: true }, revisao: "nova" },
+    ]);
+  });
+
   it.each([
-    ["sem_permissao", "Você não pode mais mudar a equipe"],
+    ["sem_permissao", "A equipe não aceitou esta mudança"],
     ["documento_invalido", "A equipe não aceitou esta tática"],
     ["limite_atingido", "A equipe já tem 500 táticas"],
   ] as const)("%s: diz, e o que a pessoa fez fica com ela", async (recusa, titulo) => {
@@ -232,7 +336,7 @@ describe("mudar na equipe", () => {
     estado.recusa = "mudou_no_servidor";
     await tocar("Salvar tática");
     expect(screen.getByText("Dani mudou esta tática")).toBeOnTheScreen();
-    expect(ha("Ficar com a de agora")).toBe(false);
+    expect(ha("Trocar pela minha")).toBe(false);
     estado.recusa = null;
     await tocar("Guardar a minha como cópia");
     expect(estado.gravadas).toMatchObject([
@@ -240,14 +344,14 @@ describe("mudar na equipe", () => {
     ]);
   });
 
-  it("foi ela mesma, em outro celular: pode ficar com a de agora", async () => {
+  it("foi ela mesma, em outro celular: pode trocar pela de agora", async () => {
     const { estado } = await comEquipe("dono");
     await editarNome("De agora");
     estado.recusa = "mudou_no_servidor";
     await tocar("Salvar tática");
     expect(screen.getByText("Você já tinha mudado esta tática")).toBeOnTheScreen();
     estado.recusa = null;
-    await tocar("Ficar com a de agora");
+    await tocar("Trocar pela minha");
     expect(estado.gravadas).toMatchObject([{ documento: { id: "a1", nome: "De agora" } }]);
   });
 });
@@ -279,6 +383,49 @@ it("levar: vem tudo marcado, leva, e o que é da pessoa continua no celular", as
   expect(screen.getByText("Pronto, a equipe já vê")).toBeOnTheScreen();
   expect(estado.gravadas).toMatchObject([{ documento: { id: "m1" }, revisao: null }]);
   expect(await guardado("prancheta:tatica:")).toEqual(["prancheta:tatica:m1"]);
+});
+
+it("levar: o nome comprido diz qual é e leva a encurtar, sem segurar os outros", async () => {
+  const { estado } = await comEquipe("dono");
+  const comprido = "Saída de pressão ".repeat(6).trim();
+  await plantarLocal("m1", comprido);
+  await plantarLocal("m2", "Curta");
+  await abrir("/levar");
+  await tocar("Levar 2 táticas");
+  expect(estado.gravadas).toMatchObject([{ documento: { id: "m2" } }]);
+  expect(
+    screen.getByText(
+      `Curta já está na equipe. O nome de ${comprido} passa de 80 letras. Encurte e tente de novo.`,
+    ),
+  ).toBeOnTheScreen();
+  await tocar("Encurtar o nome");
+  expect(endereco()).toBe("/tatica/m1/detalhes");
+  expect(screen.getByLabelText("Nome").props.value).toBe(comprido);
+});
+
+describe("um aviso de cada vez", () => {
+  const CONVITE = "Deixe na tela inicial";
+  it("sem internet ou com mudança por enviar, o convite de instalar espera", async () => {
+    jest.mocked(cabeConvidarParaInstalar).mockResolvedValue(true);
+    const { estado } = await comEquipe("editor");
+    await abrir("/");
+    expect(screen.getByText(CONVITE)).toBeOnTheScreen();
+    await screen.unmount();
+    contarGravacao();
+    estado.falha = "sem_internet";
+    await abrir("/");
+    expect(screen.queryByText(CONVITE)).toBeNull();
+    await screen.unmount();
+    estado.falha = null;
+    contarGravacao();
+    await guardarRascunho(
+      { equipeId: EQUIPE, pessoaId: "Edi" },
+      { tipo: "tatica", registro: montarTatica("a1", "Do Edi"), revisao: null, pronto: true },
+    );
+    await abrir("/");
+    expect(screen.getByText("Você criou Do Edi")).toBeOnTheScreen();
+    expect(screen.queryByText(CONVITE)).toBeNull();
+  });
 });
 
 it("tirada da equipe: a lista diz, e depois mostra só o que é dela", async () => {
@@ -314,10 +461,19 @@ describe("a sessão deixou de valer com mudança por enviar", () => {
     expect(
       screen.getByText(/A equipe ainda não viu: Do Edi\. Entre para enviar\./),
     ).toBeOnTheScreen();
-    expect(ha("Ver minhas táticas")).toBe(false);
     expect(await guardado("prancheta:equipe:rascunho:")).toHaveLength(1);
     await tocar("Entrar");
     expect(endereco()).toBe("/equipe");
+  });
+
+  it("ou vê o que é só dela, sem mexer no que espera, e o aviso volta quando o app abre", async () => {
+    await cair();
+    await tocar("Ver minhas táticas");
+    expect(screen.getByText(EXEMPLO)).toBeOnTheScreen();
+    expect(await guardado("prancheta:equipe:rascunho:")).toHaveLength(1);
+    expect(await guardado("prancheta:tatica:")).toEqual([]);
+    expect(await guardado("prancheta:equipe:quem-caiu")).toHaveLength(1);
+    expect(await guardado("prancheta:equipe:saida")).toHaveLength(1);
   });
 
   it("ou fica com ela só no celular; sem espaço, avisa e nada se perde", async () => {

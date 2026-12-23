@@ -30,7 +30,7 @@ export function Pendentes({ lugar, aoMudar }: Props) {
     ocupado.current = true;
     setEnviando(id);
     try {
-      await enviarRascunho({ equipeId: equipe!.id, tipo, id });
+      await enviarRascunho({ equipeId: equipe!.id, pessoaId: lugar.pessoaId, tipo, id });
     } catch (erro) {
       if (erro instanceof NaoSubiu) setFalha(erro);
     }
@@ -87,8 +87,12 @@ export function Pendentes({ lugar, aoMudar }: Props) {
   );
 }
 
+/** O editor pergunta se é para continuar, e ela acaba de dizer que sim. */
 const enderecarEdicao = (tipo: Rascunho["tipo"], id: string) =>
-  tipo === "tatica" ? (`/tatica/${id}/editar` as const) : (`/treinos/${id}/editar` as const);
+  ({
+    pathname: tipo === "tatica" ? "/tatica/[id]/editar" : "/treinos/[id]/editar",
+    params: { id, continuar: "sim" },
+  }) as const;
 
 const estilos = StyleSheet.create({
   cartao: {

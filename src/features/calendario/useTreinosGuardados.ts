@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { atualizarOLugar, lerTreinosDoLugar, treinosDoLugar } from "@/compartilhado/lugar/abertura";
+import { acharDeQuem } from "@/compartilhado/lugar/lugar";
 import { useGuarda } from "@/compartilhado/lugar/useGuarda";
 import { useLeitura, type Leitura as LeituraDe } from "@/compartilhado/useLeitura";
 import type { Treino } from "@/dominio/treino/treino";
@@ -25,7 +26,7 @@ export function useTreinosGuardados({ emEdicao, id }: Opcoes = {}) {
     atualizar: emEdicao ? undefined : atualizarOLugar,
   });
   const lugar = typeof leitura === "string" ? null : leitura.lugar;
-  const noLugar = treinosDoLugar(lugar?.equipe?.id ?? null);
+  const noLugar = treinosDoLugar(acharDeQuem(lugar));
   const { guardar, rascunhoDe } = useGuarda({
     tipo: "treino",
     lugar,

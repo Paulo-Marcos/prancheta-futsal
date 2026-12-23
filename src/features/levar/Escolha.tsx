@@ -22,25 +22,26 @@ import {
   type Marcados,
   type Onde,
 } from "@/dominio/equipe/levar";
-import { levar } from "@/infraestrutura/equipe/levar";
+import { levar, type Faltou } from "@/infraestrutura/equipe/levar";
 import { mudarDeLugar } from "@/infraestrutura/equipe/lugar";
-import type { NaoSubiu } from "@/infraestrutura/equipe/recusa";
 import { contarEnvios, contarOQueFaltou, descreverLevavel, pedirOResto } from "./frases";
 
 type Props = {
   equipe: Equipe;
   equipes: readonly Equipe[];
+  /** Quem abriu a tela: nada vai em nome de outra pessoa que entre depois. */
+  pessoaId: string;
   onde: Onde;
   itens: readonly Levavel[];
   soEsta?: string;
   aoTrocarDeEquipe: (id: string) => void;
 };
 
-type Tentativa = { eram: readonly Envio[]; faltaram: readonly Envio[] };
+type Plano = { eram: readonly Envio[]; faltaram: readonly Envio[] };
 type Situacao =
   | { em: "escolhendo" }
   | { em: "levando"; feitos: number; total: number }
-  | (Tentativa & { em: "levou"; falha: NaoSubiu["motivo"] | null });
+  | { em: "levou"; eram: readonly Envio[]; faltaram: readonly Faltou[] };
 
 /** Os que se marcam num só lugar da tela vão em dois grupos. */
 const separar = (itens: readonly Pick<Levavel, "tipo" | "id">[]): Marcados => {
@@ -53,7 +54,7 @@ const separarEnvios = (envios: readonly Envio[]) =>
 
 /** Marca o que vai, leva, e diz o que foi e o que faltou. */
 export function Escolha(props: Props) {
-  const { equipe, equipes, onde, itens, soEsta, aoTrocarDeEquipe } = props;
+  const { equipe, equipes, pessoaId, onde, itens, soEsta, aoTrocarDeEquipe } = props;
   const [marcados, setMarcados] = useState<ReadonlySet<string>>(
     () =>
       new Set(
@@ -77,30 +78,32 @@ export function Escolha(props: Props) {
   }
 
   /** `antes` é como ficou a última vez: o aviso do fim fala de tudo o que era para ir. */
-  async function mandar(oQue: Marcados, antes: Tentativa = { eram: vao, faltaram: vao }) {
+  async function mandar(oQue: Marcados, antes: Plano = { eram: vao, faltaram: vao }) {
     if (ocupado.current || ehEco()) return;
     ocupado.current = true;
-    const fim = await levar(equipe.id, oQue, (feitos, total) =>
+    const fim = await levar({ equipeId: equipe.id, pessoaId }, oQue, (feitos, total) =>
       setSituacao({ em: "levando", feitos, total }),
     );
     ocupado.current = false;
     marcarMudanca();
     // Sem ver o que a equipe tem agora, nada foi.
-    if (!("eram" in fim)) return setSituacao({ em: "levou", ...antes, falha: fim.falha });
-    const faltam = new Set(fim.faltaram.map(({ de }) => de));
-    const faltaram = antes.eram.filter(({ de }) => faltam.has(de));
-    setSituacao({ em: "levou", eram: antes.eram, faltaram, falha: fim.falha });
+    const faltaram =
+      "falha" in fim ? antes.faltaram.map((e) => ({ ...e, porQue: fim.falha })) : fim.faltaram;
+    setSituacao({ em: "levou", eram: antes.eram, faltaram });
   }
 
   if (situacao.em === "levou") {
-    const { eram, faltaram, falha } = situacao;
+    const { eram, faltaram } = situacao;
+    const comprida = faltaram.find(({ porQue }) => porQue === "nome_comprido");
+    const encurtar = (id: string) =>
+      void mudarDeLugar(null).then(() => router.push(`/tatica/${id}/detalhes`));
     const soTreinos = eram.every(({ tipo }) => tipo === "treino");
     const irPara = (destino: "/" | "/treinos") =>
       void mudarDeLugar(equipe.id).then(() => router.dismissTo(destino));
     return (
       <Moldura titulo={`Levar para ${equipe.nome}`}>
         <View style={estilos.fim}>
-          {falha === null || faltaram.length === 0 ? (
+          {faltaram.length === 0 ? (
             <Aviso
               icone="certo"
               titulo="Pronto, a equipe já vê"
@@ -112,15 +115,26 @@ export function Escolha(props: Props) {
             </Aviso>
           ) : (
             <Aviso
-              icone={falha === "sem_internet" ? "semSinal" : "alerta"}
+              icone={
+                faltaram.every(({ porQue }) => porQue === "sem_internet") ? "semSinal" : "alerta"
+              }
               titulo={`${faltaram.length === 1 ? "Faltou" : "Faltaram"} ${faltaram.length} de ${eram.length}`}
-              texto={contarOQueFaltou(eram, faltaram, falha)}
+              texto={contarOQueFaltou(eram, faltaram)}
             >
               <View style={estilos.botoes}>
-                <Botao aoTocar={() => void mandar(separarEnvios(faltaram), { eram, faltaram })}>
+                {comprida && (
+                  <Botao aoTocar={() => !ehEco() && encurtar(comprida.de)}>Encurtar o nome</Botao>
+                )}
+                <Botao
+                  tipo={comprida ? "secundario" : "principal"}
+                  aoTocar={() => void mandar(separarEnvios(faltaram), situacao)}
+                >
                   {pedirOResto(faltaram)}
                 </Botao>
-                <Botao tipo="secundario" aoTocar={() => !ehEco() && irPara("/")}>
+                <Botao
+                  tipo={comprida ? "texto" : "secundario"}
+                  aoTocar={() => !ehEco() && irPara("/")}
+                >
                   Deixar para depois
                 </Botao>
               </View>

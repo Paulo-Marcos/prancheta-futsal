@@ -47,12 +47,15 @@ async function abrirComPendente() {
   entrarCom(equipe);
   await guardarSessaoDe(EU.pessoaId);
   await guardarMinhas({ pessoaId: EU.pessoaId, equipes: [equipe] });
-  await guardarRascunho("leoes", {
-    tipo: "tatica",
-    registro: TATICA,
-    revisao: null,
-    pronto: true,
-  });
+  await guardarRascunho(
+    { equipeId: "leoes", pessoaId: EU.pessoaId },
+    {
+      tipo: "tatica",
+      registro: TATICA,
+      revisao: null,
+      pronto: true,
+    },
+  );
   await render(<TelaDeEquipe />);
 }
 

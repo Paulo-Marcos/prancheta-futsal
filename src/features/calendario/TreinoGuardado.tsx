@@ -4,7 +4,7 @@ import { StyleSheet, View } from "react-native";
 import { Aviso } from "@/compartilhado/controles/Aviso";
 import { Carregando } from "@/compartilhado/controles/Carregando";
 import { podeEditar } from "@/compartilhado/lugar/lugar";
-import { SemCopia } from "@/compartilhado/lugar/pecas";
+import { RetomarRascunho, SemCopia } from "@/compartilhado/lugar/pecas";
 import type { Treino } from "@/dominio/treino/treino";
 import type { TreinosGuardados } from "@/infraestrutura/aparelho/treinos";
 import type { Lugar } from "@/infraestrutura/equipe/lerDoLugar";
@@ -27,7 +27,7 @@ type Props = {
   lugar?: Lugar | null;
   /** Só quem edita o que há neste lugar entra. */
   emEdicao?: boolean;
-  aoTentar: () => void;
+  aoTentar: () => unknown;
   children: (treino: Treino, aberto: Aberto) => ReactNode;
 };
 
@@ -46,24 +46,34 @@ export function TreinoGuardado(props: Props) {
       return <Redirect href={`/treinos/${id}/editar`} />;
     }
     const treino = guardado ?? (emEdicao ? rascunho : undefined);
-    if (treino) return children(treino, { todos: leitura.bons, rascunho, novo });
+    if (treino) {
+      const aberto = children(treino, { todos: leitura.bons, rascunho, novo });
+      if (!lugar || !emEdicao || !rascunho || novo) return aberto;
+      return (
+        <RetomarRascunho lugar={lugar} id={id} emoldurar={emoldurar} aoDescartar={aoTentar}>
+          {aberto}
+        </RetomarRascunho>
+      );
+    }
   }
-  return (
-    <Quadro titulo="Treino" volta={VOLTA_AOS_TREINOS}>
-      <View style={estilos.recado}>
-        {leitura === "lendo" ? (
-          <Carregando texto="Abrindo o treino…" />
-        ) : typeof leitura === "string" ? (
-          <NadaAbriu motivo={leitura} aoTentar={aoTentar} />
-        ) : lugar?.falha ? (
-          <SemCopia lugar={lugar} aoTentar={aoTentar} />
-        ) : (
-          <PorQueNaoAbriu id={id} guardados={leitura} naEquipe={Boolean(lugar?.equipe)} />
-        )}
-      </View>
-    </Quadro>
+  return emoldurar(
+    leitura === "lendo" ? (
+      <Carregando texto="Abrindo o treino…" />
+    ) : typeof leitura === "string" ? (
+      <NadaAbriu motivo={leitura} aoTentar={aoTentar} />
+    ) : lugar?.falha ? (
+      <SemCopia lugar={lugar} aoTentar={aoTentar} />
+    ) : (
+      <PorQueNaoAbriu id={id} guardados={leitura} naEquipe={Boolean(lugar?.equipe)} />
+    ),
   );
 }
+
+const emoldurar = (recado: ReactNode) => (
+  <Quadro titulo="Treino" volta={VOLTA_AOS_TREINOS}>
+    <View style={estilos.recado}>{recado}</View>
+  </Quadro>
+);
 
 function acharRascunho(lugar: Lugar | null, id: string): Treino | undefined {
   const rascunho = lugar?.rascunhos.find(({ registro }) => registro.id === id);

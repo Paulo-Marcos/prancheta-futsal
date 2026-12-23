@@ -1,3 +1,4 @@
+import { LIMITES } from "../tatica/limites";
 import type { Tatica } from "../tatica/tatica";
 import { nomearDia } from "../treino/dia";
 import type { Treino } from "../treino/treino";
@@ -27,9 +28,12 @@ export type Levavel =
 type Aviso = "apagada" | "outra versão" | null;
 
 /** Um envio. `de` é o id no celular, que muda quando a equipe já tem outra coisa com ele. */
-export type Envio =
-  | { tipo: "tatica"; de: string; nome: string; registro: Tatica }
-  | { tipo: "treino"; de: string; nome: string; registro: Treino };
+export type Envio = {
+  de: string;
+  nome: string;
+  /** A equipe não aceitaria, e quem resolve é a pessoa: o app não encolhe o nome por ela. */
+  nomeComprido?: boolean;
+} & ({ tipo: "tatica"; registro: Tatica } | { tipo: "treino"; registro: Treino });
 
 export type Onde = { doCelular: DoCelular; daEquipe: DaEquipe };
 
@@ -47,7 +51,7 @@ export function listarOQueLevar({ doCelular, daEquipe }: Onde, hoje: string): Le
     }));
   const treinos = [...doCelular.treinos]
     .sort((a, b) => ordenarDias(a.dia, b.dia, hoje))
-    .filter((treino) => !acharTreinoIgual(treino, mapa, daEquipe))
+    .filter((treino) => !acharTreinoIgual(treino, mapa, { doCelular, daEquipe }))
     .map((treino): Levavel => ({
       tipo: "treino",
       id: treino.id,
@@ -77,16 +81,26 @@ export function planejarEnvios(onde: Onde, marcados: Marcados, sortearId: () => 
     const id = acharIdLivre(tatica.id, daEquipe, sortearId);
     mapa.set(tatica.id, id);
     const registro = prepararTatica({ ...tatica, id });
-    envios.push({ tipo: "tatica", de: tatica.id, nome: tatica.nome, registro });
+    const nomeComprido = passaDoLimite(registro.nome);
+    envios.push({
+      tipo: "tatica",
+      de: tatica.id,
+      nome: tatica.nome,
+      registro,
+      ...(nomeComprido && { nomeComprido }),
+    });
   }
   for (const treino of treinos) {
-    if (acharTreinoIgual(treino, mapa, daEquipe)) continue;
+    if (acharTreinoIgual(treino, mapa, onde)) continue;
     const id = acharIdLivre(treino.id, daEquipe, sortearId);
-    const registro = { ...ajustarCitacoes(prepararTreino(treino), mapa), id };
+    const registro = { ...ajustarCitacoes(prepararTreino(treino), mapa, doCelular), id };
     envios.push({ tipo: "treino", de: treino.id, nome: nomearDia(treino.dia), registro });
   }
   return envios;
 }
+
+/** O banco conta cada emoji como um; o tamanho do texto, como dois. */
+const passaDoLimite = (nome: string): boolean => [...nome].length > LIMITES.nome;
 
 /** De cada tática do celular que a equipe já tem igual, o id com que ela está lá. */
 function acharGemeas({ taticas }: DoCelular, daEquipe: DaEquipe): Map<string, string> {
@@ -120,19 +134,32 @@ function citadasQueVao(treino: Treino, onde: Onde, mapa: ReadonlyMap<string, str
 function acharTreinoIgual(
   treino: Treino,
   mapa: ReadonlyMap<string, string>,
-  { treinos }: DaEquipe,
+  { doCelular, daEquipe }: Onde,
 ): boolean {
   const semId = (este: Treino) => ({ ...prepararTreino(este), id: undefined });
-  const levado = semId(ajustarCitacoes(treino, mapa));
-  return treinos.some((este) => ehIgual(semId(este), levado));
+  const levado = semId(ajustarCitacoes(treino, mapa, doCelular));
+  return daEquipe.treinos.some((este) => ehIgual(semId(este), levado));
 }
 
-function ajustarCitacoes(treino: Treino, mapa: ReadonlyMap<string, string>): Treino {
+/**
+ * Aponta para o id que cada tática tem na equipe. O roteiro guarda o nome da hora em que ela entrou: se a
+ * pessoa encurtou depois um que a equipe não aceitava, vale o de agora.
+ */
+function ajustarCitacoes(
+  treino: Treino,
+  mapa: ReadonlyMap<string, string>,
+  { taticas }: DoCelular,
+): Treino {
+  const nomear = ({ id, nome }: { id: string; nome: string }) =>
+    (passaDoLimite(nome) && taticas.find((tatica) => tatica.id === id)?.nome) || nome;
   return {
     ...treino,
     roteiro: treino.roteiro.map((item) =>
       item.tipo === "tatica"
-        ? { ...item, tatica: { ...item.tatica, id: mapa.get(item.tatica.id) ?? item.tatica.id } }
+        ? {
+            ...item,
+            tatica: { id: mapa.get(item.tatica.id) ?? item.tatica.id, nome: nomear(item.tatica) },
+          }
         : item,
     ),
   };

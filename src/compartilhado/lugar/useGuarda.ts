@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Lugar } from "@/infraestrutura/equipe/lerDoLugar";
 import type { Alvo } from "@/infraestrutura/equipe/rascunhos";
 import type { Guardou } from "@/infraestrutura/equipe/soNoAparelho";
+import { acharDeQuem } from "./lugar";
 import { pacote } from "./pacote";
 
 /** O que fica guardado enquanto a pessoa edita, para fechar o app no meio não perder nada. */
@@ -29,8 +30,8 @@ type Guarda<T> = {
  */
 export function useGuarda<T extends { id: string }>(pedido: Pedido<T>): Guarda<T> {
   const [gravadas] = useState(() => new Map<string, string | null>());
-  const equipeId = pedido.lugar?.equipe?.id;
-  if (equipeId) return pacote().montarGuarda({ ...pedido, equipeId }, gravadas);
+  const deQuem = acharDeQuem(pedido.lugar);
+  if (deQuem) return pacote().montarGuarda({ ...pedido, deQuem }, gravadas);
   return {
     guardar: async (registro) => (await pedido.guardarNoLugar(registro, null)) !== "recusou",
     rascunhoDe: () => undefined,

@@ -2,7 +2,6 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Equipe } from "@/dominio/equipe/equipe";
 import { acharAsQueSairam, acharEquipeAtiva } from "@/dominio/equipe/lugar";
 import { guardar, ler } from "../aparelho/memoria";
-import { acharChaves } from "../aparelho/registros";
 import { apagarCopia } from "./copia";
 import { esquecerCopias } from "./copiasSemLugar";
 import {
@@ -23,10 +22,10 @@ import {
   type Minhas,
   type Saida,
 } from "./minhas";
-import { acharEquipesComRascunho, apagarRascunhos } from "./rascunhos";
-import { prefixoDosEstudos } from "./estudos";
+import { acharRascunhos, apagarRascunho, type Alvo } from "./rascunhos";
+import { apagarEstudos } from "./estudos";
 import { chaveDasLevadas } from "./levadas";
-import { listarPendentes, resgatarRascunhos } from "./resgate";
+import { listarPendentes, resgatar, type Resgate } from "./resgate";
 
 /** Nula quando ela está em "Só neste celular". */
 export async function lerEquipeAtiva(): Promise<Equipe | null> {
@@ -58,19 +57,24 @@ export async function guardarMinhas(minhas: Minhas): Promise<void> {
   const mesmaPessoa = antes?.pessoaId === minhas.pessoaId;
   const sairam = acharAsQueSairam(antes?.equipes ?? [], mesmaPessoa ? minhas.equipes : []);
   const ativa = await lerEquipeAtiva();
-  if ((await lerSaida())?.motivo === "entre de novo") await AsyncStorage.removeItem(CHAVE_DA_SAIDA);
-  for (const equipe of sairam) {
-    const resgatados = await resgatarRascunhos(equipe.id);
-    await esquecerEquipe(equipe.id);
-    if (mesmaPessoa && (equipe.id === ativa?.id || resgatados.length > 0)) {
-      await avisarDaSaida({ motivo: "saiu", equipe: equipe.nome, resgatados });
-    }
+  if ((await lerSaida())?.motivo === "entre de novo") {
+    adiado = false;
+    await AsyncStorage.removeItem(CHAVE_DA_SAIDA);
   }
-  await guardar(CHAVE_DAS_EQUIPES, JSON.stringify(minhas));
-  // O que não coube no celular quando ela saiu tenta outra vez: pode ter sobrado lugar. E o que ninguém
-  // sabe de quem é não vai para a equipe em nome de quem entrou.
-  for (const id of await acharEquipesComRascunho()) {
-    if (!antes || !minhas.equipes.some((equipe) => equipe.id === id)) await resgatarRascunhos(id);
+  for (const { id } of sairam) {
+    await esquecerEquipe(id);
+    // O estudo de outra pessoa espera ela voltar.
+    if (mesmaPessoa) await apagarEstudos({ equipeId: id, pessoaId: minhas.pessoaId });
+  }
+  const guardou = await guardar(CHAVE_DAS_EQUIPES, JSON.stringify(minhas));
+  // Num aparelho cheio, as equipes de quem saiu não podem continuar valendo para quem entrou.
+  if (!guardou && !mesmaPessoa) await AsyncStorage.removeItem(CHAVE_DAS_EQUIPES);
+  const { guardados, semLugar } = await resgatarOsSemEquipe(minhas);
+  for (const equipe of mesmaPessoa ? sairam : []) {
+    const daqui = ({ equipeId }: Alvo) => equipeId === equipe.id;
+    if (equipe.id !== ativa?.id && ![...guardados, ...semLugar].some(daqui)) continue;
+    const resgatados = guardados.filter(daqui).map(({ nome }) => nome);
+    await avisarDaSaida({ motivo: "saiu", equipe: equipe.nome, resgatados });
   }
   if (caiu === null) return;
   // Volta para onde ficou o que ela ainda não enviou.
@@ -80,24 +84,54 @@ export async function guardarMinhas(minhas: Minhas): Promise<void> {
   await AsyncStorage.removeItem(CHAVE_DE_QUEM_CAIU);
 }
 
-/** A pessoa saiu porque quis, e já foi avisada do que se perde. */
-export async function deixarEquipe(equipeId: string): Promise<void> {
+/** A pessoa saiu porque quis, e já foi avisada do que se perde. O que não estava no aviso fica com ela. */
+export async function deixarEquipe(equipeId: string, avisados: readonly Alvo[]): Promise<void> {
   const minhas = await lerMinhas();
   if (minhas) {
     const equipes = minhas.equipes.filter(({ id }) => id !== equipeId);
     await guardar(CHAVE_DAS_EQUIPES, JSON.stringify({ ...minhas, equipes }));
+    await apagarEstudos({ equipeId, pessoaId: minhas.pessoaId });
   }
   await esquecerEquipe(equipeId);
-  await apagarRascunhos(equipeId);
+  for (const alvo of avisados) await apagarRascunho(alvo);
 }
 
-/** Tudo da equipe, menos os rascunhos. */
+/** Tudo da equipe, menos o que alguém fez e ela ainda não viu. */
 async function esquecerEquipe(equipeId: string): Promise<void> {
   await apagarCopia(equipeId);
-  await AsyncStorage.multiRemove([
-    ...(await acharChaves(prefixoDosEstudos(equipeId))),
-    chaveDasLevadas(equipeId),
-  ]);
+  await AsyncStorage.removeItem(chaveDasLevadas(equipeId));
+}
+
+/**
+ * O que não tem mais como ir para uma equipe daqui passa para "Só neste celular": o de outra conta, e o
+ * de uma equipe em que a pessoa não está mais. Sem ninguém dentro, só espera o de quem a entrada deixou
+ * de valer.
+ */
+async function resgatarOsSemEquipe(minhas: Minhas | null): Promise<Resgate> {
+  const alvos = await acharRascunhos();
+  if (alvos.length === 0) return { guardados: [], semLugar: [] };
+  const quem = minhas ?? (await lerGuardado<Minhas>(CHAVE_DE_QUEM_CAIU));
+  const temEquipe = ({ equipeId, pessoaId }: Alvo) =>
+    pessoaId === quem?.pessoaId && (!minhas || minhas.equipes.some(({ id }) => id === equipeId));
+  return resgatar(alvos.filter((alvo) => !temEquipe(alvo)));
+}
+
+/** A pessoa já viu o aviso, e ele ainda tem o que dizer: volta na próxima vez que o app abrir. */
+let adiado = false;
+
+/** O que a tela diz antes de mostrar a lista. A cada leitura, o que não tinha cabido tenta de novo. */
+export async function conferirSaida(): Promise<Saida | null> {
+  const { guardados, semLugar } = await resgatarOsSemEquipe(await lerMinhas());
+  let saida = await lerSaida();
+  if (saida?.motivo === "saiu" && guardados.length > 0) {
+    const resgatados = [...saida.resgatados, ...guardados.map(({ nome }) => nome)];
+    saida = { ...saida, resgatados };
+    await avisarDaSaida(saida);
+  }
+  if (adiado) return null;
+  if (semLugar.length === 0 || saida?.motivo === "entre de novo") return saida;
+  const faltam = semLugar.map(({ nome }) => nome);
+  return saida ? { ...saida, semLugar: faltam } : { motivo: "não coube", semLugar: faltam };
 }
 
 /**
@@ -108,13 +142,10 @@ async function esquecerEquipe(equipeId: string): Promise<void> {
  */
 export async function encerrarSemPerder(encerrar: () => Promise<boolean>): Promise<boolean> {
   const [minhas, ativa] = await Promise.all([lerMinhas(), lerEquipeAtiva()]);
-  const esperando: string[] = [];
-  const equipes: Equipe[] = [];
-  for (const equipe of minhas?.equipes ?? []) {
-    const nomes = await listarPendentes(equipe.id);
-    esperando.push(...nomes);
-    if (nomes.length > 0) equipes.push({ ...equipe, membros: [] });
-  }
+  const pendentes = minhas ? await listarPendentes(minhas.pessoaId) : [];
+  const equipes = (minhas?.equipes ?? [])
+    .filter(({ id }) => pendentes.some(({ equipeId }) => equipeId === id))
+    .map((equipe) => ({ ...equipe, membros: [] }));
   const espera = minhas !== null && equipes.length > 0;
   if (espera) await guardar(CHAVE_DE_QUEM_CAIU, JSON.stringify({ ...minhas, equipes }));
   const saiu = await encerrar();
@@ -128,20 +159,30 @@ export async function encerrarSemPerder(encerrar: () => Promise<boolean>): Promi
   esquecerCopias();
   // O login que tira a sessão sozinho leva a escolhida: a que tem algo a enviar diz mais.
   const equipe = equipes.find(({ id }) => id === ativa?.id) ?? equipes[0] ?? ativa;
+  const esperando = pendentes.map(({ nome }) => nome);
   if (equipe) await avisarDaSaida({ motivo: "entre de novo", equipe: equipe.nome, esperando });
   return true;
 }
 
 /** Em vez de entrar de novo, a pessoa fica com o que mudou. Diz se coube tudo no celular. */
 export async function ficarComOQueEspera(): Promise<boolean> {
-  for (const id of await acharEquipesComRascunho()) await resgatarRascunhos(id);
-  return (await acharEquipesComRascunho()).length === 0;
+  await resgatar(await acharRascunhos());
+  return (await acharRascunhos()).length === 0;
 }
 
-const avisarDaSaida = (saida: Saida) => guardar(CHAVE_DA_SAIDA, JSON.stringify(saida));
+function avisarDaSaida(saida: Saida): Promise<boolean> {
+  adiado = false;
+  return guardar(CHAVE_DA_SAIDA, JSON.stringify(saida));
+}
 
-/** Visto o aviso, ela fica com o que é só dela, como ele disse. */
-export async function dispensarSaida(): Promise<void> {
+/**
+ * Visto o aviso, ela fica com o que é só dela, como ele disse. O que ainda espera por ela, para entrar de
+ * novo ou para caber no celular, continua onde está, e o aviso volta quando o app abrir outra vez.
+ */
+export async function dispensarSaida(saida: Saida): Promise<void> {
+  adiado =
+    saida.motivo === "entre de novo" ? saida.esperando.length > 0 : Boolean(saida.semLugar?.length);
+  if (adiado && saida.motivo === "entre de novo") return;
   await mudarDeLugar(null);
-  await AsyncStorage.removeItem(CHAVE_DA_SAIDA).catch(() => undefined);
+  if (!adiado) await AsyncStorage.removeItem(CHAVE_DA_SAIDA).catch(() => undefined);
 }
