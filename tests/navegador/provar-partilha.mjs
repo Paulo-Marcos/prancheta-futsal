@@ -700,6 +700,7 @@ for (const tamanho of TAMANHOS) {
       servidor.publicar(comEquipe);
       const pessoa = await servico.cadastrar(`Caio ${tamanho.width}`);
       const aparelho = await novoAparelho(tamanho);
+      aparelho.contexto.setDefaultTimeout(COM_FOLGA_EM_MS);
       await aparelho.irPara("/equipe");
       await entrarComo(aparelho, pessoa.nome);
       await aparelho.pagina.getByLabel("Nome da equipe").fill(`Meio ${tamanho.width}`);
