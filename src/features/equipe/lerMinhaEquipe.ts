@@ -4,6 +4,7 @@ import type { Falha } from "@/dominio/equipe/falhas";
 import { banco, bancoDe } from "@/infraestrutura/equipe/cliente";
 import { concluirEntrada, lerConta, type VoltaDoGoogle } from "@/infraestrutura/equipe/conta";
 import { criarEquipes } from "@/infraestrutura/equipe/equipes";
+import { lerGravacoes } from "@/infraestrutura/equipe/gravacoes";
 import { lerMinhas } from "@/infraestrutura/equipe/minhas";
 import {
   lerDonoDaSessao,
@@ -58,6 +59,7 @@ async function ler(falhaAoEntrar: Falha | null, trocas = 0): Promise<Situacao> {
   if ("falha" in conta) return { estado: "nao abriu", falha: conta.falha };
   if (conta.valor === null) return semEntrada(falhaAoEntrar, trocas);
   const { pessoaId } = conta.valor;
+  const antes = lerGravacoes();
   const equipes = await equipesDe(pessoaId).ler(pessoaId);
   const { guardarMinhas } = await buscarPacote();
   // Outra pessoa entrou, ou esta saiu: vale quem está dentro agora, e nada se guarda do que se leu.
@@ -65,6 +67,8 @@ async function ler(falhaAoEntrar: Falha | null, trocas = 0): Promise<Situacao> {
   const mudou = (await lerDonoDaSessao()) !== pessoaId;
   if (mudou || ("falha" in equipes && equipes.falha === "outra_conta")) return lerDeNovo();
   if ("valor" in equipes) {
+    // O que se leu é de antes do que a pessoa acabou de mudar. Não é troca de conta: não conta como uma.
+    if (lerGravacoes() !== antes) return ler(falhaAoEntrar, trocas);
     await guardarMinhas({ pessoaId, equipes: equipes.valor });
     return {
       estado: "dentro",

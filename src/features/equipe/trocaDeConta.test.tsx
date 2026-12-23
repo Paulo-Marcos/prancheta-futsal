@@ -5,9 +5,9 @@ import { criarTatica } from "@/dominio/tatica/criar";
 import { atualizarDeNovo } from "@/infraestrutura/equipe/atualizar";
 import { sair } from "@/infraestrutura/equipe/conta";
 import { ligarServidor } from "@/infraestrutura/equipe/ligacao";
-import { conferirSaida } from "@/infraestrutura/equipe/lugar";
+import { conferirSaida, lerEquipeAtiva } from "@/infraestrutura/equipe/lugar";
 import { lerMinhas } from "@/infraestrutura/equipe/minhas";
-import { guardaDaSessao } from "@/infraestrutura/equipe/oQueFicaNoAparelho";
+import { guardaDaSessao, guardarEscolhida } from "@/infraestrutura/equipe/oQueFicaNoAparelho";
 import { servidor } from "@/infraestrutura/equipe/servidor";
 import { rotas } from "./equipeDeTeste";
 import { criarLeitura } from "./lerMinhaEquipe";
@@ -83,6 +83,18 @@ function segurar(tabela: string): (outra?: Response) => Promise<void> {
   };
 }
 
+type EquipeNoBanco = { id: string; nome: string; papel: Papel };
+/** As equipes de Dani no banco, que só mudam quando o teste diz. */
+let doBanco: { equipe: unknown[]; membro: unknown[] };
+function mudarEquipes(equipes: readonly EquipeNoBanco[]) {
+  doBanco.equipe = equipes.map(({ id, nome }) => ({ id, nome }));
+  doBanco.membro = equipes.map(({ id, papel }) => ({
+    ...{ equipe_id: id, pessoa_id: "dani", papel, posicao: null },
+  }));
+}
+/** O que o banco passa a ter quando aceita uma gravação. */
+let aoGravar = () => {};
+
 /** O banco: aceita tudo de qualquer pessoa, e anota quem pediu para gravar. */
 function abrirRede(papelDeDani: Papel, sozinha: boolean) {
   const membros = [
@@ -91,9 +103,9 @@ function abrirRede(papelDeDani: Papel, sozinha: boolean) {
     ...(sozinha ? [] : [{ pessoa_id: "cris", papel: "atleta" }]),
     ...(papelDeDani === "dono" ? [] : [{ pessoa_id: "rafa", papel: "dono" }]),
   ].map((este) => ({ ...este, equipe_id: "leoes", posicao: null }));
-  const tabelas: Record<string, unknown[]> = {
-    equipe: [{ id: "leoes", nome: "Leões" }],
-    membro: membros,
+  doBanco = { equipe: [{ id: "leoes", nome: "Leões" }], membro: membros };
+  aoGravar = () => {};
+  const outras: Record<string, unknown[]> = {
     perfil: Object.entries(NOMES).map(([id, nome]) => ({ id, nome })),
     convite: [{ id: "c1" }],
   };
@@ -107,7 +119,7 @@ function abrirRede(papelDeDani: Papel, sozinha: boolean) {
     const { pathname } = new URL(String(alvo));
     const metodo = opcoes.method ?? "GET";
     const tabela = pathname.split("/").at(-1)!;
-    const linhas = tabelas[tabela] ?? [];
+    const linhas = { ...outras, ...doBanco }[tabela] ?? [];
     const quem = new Headers(opcoes.headers).get("Authorization");
     if (noAr?.tabela === tabela) {
       const { fazer } = noAr;
@@ -126,6 +138,7 @@ function abrirRede(papelDeDani: Papel, sozinha: boolean) {
     if (metodo === "GET") return new Response(JSON.stringify(linhas));
     if (tabela !== "ver_convite") {
       gravacoes.push({ tabela, metodo, quem });
+      aoGravar();
     }
     const resposta = pathname.includes("/rpc/") ? (funcoes[tabela] ?? null) : [{ id: "x" }];
     return new Response(JSON.stringify(resposta));
@@ -507,6 +520,68 @@ describe("a leitura das equipes, que fica no aparelho", () => {
     ler.mockImplementation(deVerdade);
     expect(falha).toBeNull();
     expect((await lerMinhas())?.pessoaId).toBe("dani");
+  });
+});
+
+describe("a pessoa muda de equipe com uma leitura no ar", () => {
+  const LEOES = { id: "leoes", nome: "Leões", papel: "dono" } as const;
+  const TIGRES = { id: "tigres", nome: "Tigres", papel: "atleta" } as const;
+  const NOVA = { id: "nova", nome: "Azul", papel: "dono" } as const;
+  /** Em ordem de nome, como o app as guarda. */
+  const daPessoa = async () => (await lerMinhas())?.equipes.map(({ nome }) => nome);
+
+  type Mudanca = {
+    gesto: string;
+    antes: readonly EquipeNoBanco[];
+    depois: readonly EquipeNoBanco[];
+    ativa: string | undefined;
+  };
+  const MUDANCAS: readonly Mudanca[] = [
+    { gesto: "criar equipe", antes: [LEOES], depois: [NOVA, LEOES], ativa: "Azul" },
+    { gesto: CONVITE, antes: [TIGRES], depois: [LEOES, TIGRES], ativa: "Leões" },
+    { gesto: "sair da equipe", antes: [LEOES, TIGRES], depois: [TIGRES], ativa: "Tigres" },
+    { gesto: "excluir a equipe", antes: [LEOES, TIGRES], depois: [TIGRES], ativa: "Tigres" },
+    {
+      gesto: "excluir a equipe em que está só, ao sair dela",
+      ...{ antes: [LEOES], depois: [], ativa: undefined },
+    },
+  ];
+
+  describe.each(MUDANCAS)("$gesto", ({ gesto, antes, depois, ativa }) => {
+    /** A leitura começa antes do gesto, e a resposta dela só chega depois dele. */
+    async function mudarComLeituraNoAr(tabela: string, ler: () => Promise<unknown>) {
+      ligarServidor(async () => servidor);
+      const gravar = await chegarAoUltimoPasso(GRAVACOES.find(({ nome }) => nome === gesto)!);
+      mudarEquipes(antes);
+      await guardarEscolhida(antes[0]!.id);
+      await atualizarDeNovo(antes[0]!.id);
+      expect(await daPessoa()).toEqual(antes.map(({ nome }) => nome));
+      const soltar = segurar(tabela);
+      const lendo = ler();
+      await passar();
+      aoGravar = () => mudarEquipes(depois);
+      await gravar();
+      await soltar();
+      return lendo;
+    }
+    async function conferir() {
+      expect(await daPessoa()).toEqual(depois.map(({ nome }) => nome));
+      expect((await lerEquipeAtiva())?.nome).toBe(ativa);
+      expect(await conferirSaida()).toBeNull();
+    }
+
+    it("a da lista não desfaz o que ela fez, nem avisa de uma saída", async () => {
+      await mudarComLeituraNoAr("ler_taticas", () => atualizarDeNovo(antes[0]!.id));
+      await conferir();
+      await atualizarDeNovo(depois[0]?.id ?? "leoes");
+      await conferir();
+    });
+
+    it("nem a da aba Equipe, que mostra como ficou", async () => {
+      const lida = await mudarComLeituraNoAr("perfil", criarLeitura({}));
+      expect(lida).toMatchObject({ equipes: depois.map(({ nome }) => ({ nome })) });
+      await conferir();
+    });
   });
 });
 

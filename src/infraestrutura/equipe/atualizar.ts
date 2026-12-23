@@ -2,11 +2,14 @@ import type { Falha, Resposta } from "@/dominio/equipe/falhas";
 import type { Conta, Equipe } from "@/dominio/equipe/equipe";
 import { guardarCopia, lerCopia, type Copia, type Linha } from "./copia";
 import { esquecerEstudo, lerEstudosPendentes } from "./estudos";
+import { contarGravacao, lerGravacoes } from "./gravacoes";
 import { lerDonoDaSessao } from "./lembrado";
 import { pedirAoServidor } from "./pedir";
 import { encerrarSemPerder, guardarMinhas } from "./lugar";
 import { lerMinhas } from "./minhas";
 import type { Servidor } from "./servidor";
+
+export { contarGravacao };
 
 /** Como foi a última ida ao servidor, por equipe. Sem nada, ainda não houve nesta abertura do app. */
 const ultima = new Map<string, Falha | null>();
@@ -14,22 +17,19 @@ export const falhaDaUltima = (equipeId: string): Falha | null | undefined => ult
 
 /** Uma leitura por vez de cada equipe: a tela do treino lê táticas e treinos, e pede as duas. */
 const emVoo = new Map<string, Promise<boolean>>();
-/** Sobe a cada gravação deste app. A leitura que começou antes dela traria de volta o que já mudou. */
-let gravacoes = 0;
-export function contarGravacao(): void {
-  gravacoes++;
-  trazidaEm.clear();
-}
 
-/** Ir da lista para a tática e voltar não busca a equipe três vezes. */
+/** Ir da lista para a tática e voltar não busca a equipe três vezes. Depois de gravar, busca. */
 const FRESCA_EM_MS = 10_000;
-const trazidaEm = new Map<string, number>();
+const trazidas = new Map<string, { em: number; gravacoes: number }>();
+function estaFresca(equipeId: string): boolean {
+  const trazida = trazidas.get(equipeId);
+  if (trazida?.gravacoes !== lerGravacoes()) return false;
+  return Date.now() - trazida.em < FRESCA_EM_MS;
+}
 
 /** Traz a equipe do servidor para a cópia. Diz se há algo novo a mostrar. Nunca falha. */
 export function atualizar(equipeId: string): Promise<boolean> {
-  if (Date.now() - (trazidaEm.get(equipeId) ?? -Infinity) < FRESCA_EM_MS) {
-    return Promise.resolve(false);
-  }
+  if (estaFresca(equipeId)) return Promise.resolve(false);
   const andando = emVoo.get(equipeId);
   if (andando) return andando;
   const ida = trazer(equipeId).finally(() => emVoo.delete(equipeId));
@@ -50,17 +50,17 @@ export async function atualizarDeNovo(equipeId: string, pessoaId?: string): Prom
 }
 
 async function trazer(equipeId: string): Promise<boolean> {
-  const antes = gravacoes;
+  const antes = lerGravacoes();
   const falhaDeAntes = ultima.get(equipeId);
   const lido = await pedirAoServidor((servidor) => lerDoServidor(servidor, equipeId)).catch(
     () => ({ falha: "defeito" }) as const,
   );
-  if (gravacoes !== antes) return trazer(equipeId);
+  if (lerGravacoes() !== antes) return trazer(equipeId);
   const falha = "falha" in lido ? lido.falha : null;
   ultima.set(equipeId, falha);
   if ("falha" in lido) return falha === "entre_de_novo" || falha !== falhaDeAntes;
 
-  trazidaEm.set(equipeId, Date.now());
+  trazidas.set(equipeId, { em: Date.now(), gravacoes: antes });
   const { conta, equipes, copia } = lido.valor;
   const mudouGente = await guardarSeMudou(conta, equipes);
   // Quem não está mais na equipe não guarda nada dela.

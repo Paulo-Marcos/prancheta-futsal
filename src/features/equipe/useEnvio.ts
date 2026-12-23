@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import type { Falha, Resposta } from "@/dominio/equipe/falhas";
+import { contarGravacao } from "@/infraestrutura/equipe/gravacoes";
 
 /** Traz como a equipe ficou, sabendo o que falhou, se algo falhou. */
 export type Reler = (falha: Falha | null) => Promise<unknown>;
@@ -23,6 +24,8 @@ export function useEnvio(reler: Reler) {
     setEnviando(true);
     setFalha(null);
     const resposta = await pedir();
+    // Mesmo falhando: a resposta pode ter se perdido depois de o servidor gravar.
+    contarGravacao();
     if ("falha" in resposta) {
       setFalha(resposta.falha);
       terminar();
