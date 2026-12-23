@@ -1,5 +1,5 @@
 import { guardar, ler } from "../aparelho/memoria";
-import { ESTUDOS, PREFIXO_DA_CONTA, RASCUNHOS } from "./daConta";
+import { foiFeitoPorAlguem, PREFIXO_DA_CONTA } from "./daConta";
 
 /**
  * O que o aparelho lembra de quem entrou e de onde a pessoa está. Fica à parte de `oQueFicaNoAparelho.ts`
@@ -32,5 +32,4 @@ export async function lerDonoDaSessao(): Promise<string | null> {
 
 /** Espera a pessoa entrar de novo: o convite que ela não respondeu e o que ela fez e a equipe não viu. */
 export const espera = (chave: string) =>
-  [CHAVE_DO_CONVITE, CHAVE_DE_QUEM_CAIU].includes(chave) ||
-  [RASCUNHOS, ESTUDOS].some((comeco) => chave.startsWith(comeco));
+  [CHAVE_DO_CONVITE, CHAVE_DE_QUEM_CAIU].includes(chave) || foiFeitoPorAlguem(chave);

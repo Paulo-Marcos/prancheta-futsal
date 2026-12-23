@@ -1,5 +1,6 @@
 /** A parte da equipe que guarda e lê: só chega a quem tem uma. Quem a busca é `lugar/pacote.ts`. */
 export { taticasDoLugar, treinosDoLugar } from "./doLugar";
+export { acharEstudosPendentes } from "./estudos";
 export {
   atualizarOLugar,
   lerTaticasDe,

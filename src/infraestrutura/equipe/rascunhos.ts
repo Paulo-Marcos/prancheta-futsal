@@ -80,10 +80,12 @@ export async function apagarRascunhoSeFor(alvo: Alvo, enviado: Rascunho): Promis
  */
 export async function descartarRascunho(alvo: Alvo, aberto: Rascunho | undefined): Promise<void> {
   const guardado = lerSemConferir(await ler(chaveDoRascunho(alvo)));
-  if (!guardado) return;
-  const ehDaqui = guardado.aba === ESTA_ABA || (aberto && dizemOMesmo(guardado, aberto));
-  if (ehDaqui) await apagarRascunho(alvo);
+  if (guardado && !ehDeOutraAba(guardado, aberto)) await apagarRascunho(alvo);
 }
+
+/** Outra aba o guardou depois que a edição desta começou: aqui a pessoa não o viu. */
+export const ehDeOutraAba = (guardado: Rascunho, aberto: Rascunho | undefined): boolean =>
+  guardado.aba !== ESTA_ABA && !(aberto && dizemOMesmo(guardado, aberto));
 
 const dizemOMesmo = (um: Rascunho, outro: Rascunho): boolean =>
   ehIgual({ ...um, aba: undefined }, { ...outro, aba: undefined });

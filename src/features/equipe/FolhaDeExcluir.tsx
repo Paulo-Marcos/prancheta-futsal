@@ -47,7 +47,7 @@ function useContagem(equipeId: string): OQueTem | "contando" | null {
 function Confirmacao(props: Props & { tem: OQueTem | null }) {
   const { pessoaId, equipe, tem, reler, aoFechar } = props;
   const envio = useEnvio(reler);
-  const { alvos, avisos } = usePendentes(pessoaId, [equipe])(equipe);
+  const { alvos, avisos } = usePendentes(pessoaId, [equipe]).acharPendentes(equipe);
   const [escrito, setEscrito] = useState("");
   const [falta, setFalta] = useState(false);
   const sozinho = (tem?.pessoas ?? equipe.membros.length) === 1;

@@ -77,6 +77,25 @@ it("sair da conta com mudança pendente pergunta antes, e voltar não perde nada
   expect(await comComeco("prancheta:tatica:")).toEqual([]);
 });
 
+it("sair da conta com “Já estudei” por enviar avisa, e só apaga o dela", async () => {
+  await abrirComPendente();
+  await screen.unmount();
+  await AsyncStorage.removeItem((await rascunhos())[0]!);
+  const estudo = (pessoa: string) => `prancheta:equipe:estudo:leoes:${pessoa}:a1`;
+  await AsyncStorage.setItem(estudo(EU.pessoaId), "sim");
+  await AsyncStorage.setItem(estudo(OUTRA.pessoaId), "sim");
+  await render(<TelaDeEquipe />);
+  await tocar("Sua conta");
+  await tocar("Sair da conta");
+  expect(conta.sair).not.toHaveBeenCalled();
+  expect(
+    screen.getByText(/^O “Já estudei” de uma tática ainda não chegou à equipe\. Se sair agora/),
+  ).toBeOnTheScreen();
+  conta.lerConta.mockResolvedValue(valor(null));
+  await tocar("Sair mesmo assim");
+  expect(await comComeco("prancheta:equipe:")).toEqual([estudo(OUTRA.pessoaId)]);
+});
+
 it("sair da equipe avisa do que se perde, e depois tira tudo dela do aparelho", async () => {
   await abrirComPendente();
   await tocar("Sua conta");

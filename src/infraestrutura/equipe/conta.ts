@@ -78,8 +78,8 @@ export async function lerConta(): Promise<Resposta<Conta | null>> {
  * Tira do aparelho tudo o que é da conta, com ou sem internet. As táticas, os treinos e as marcas da
  * pessoa ficam, e também o que ela mudou na equipe sem ter sido avisada de que se perderia.
  */
-export const sair = (rascunhosAvisados: readonly string[] = []): Promise<Resposta<null>> =>
-  encerrar(() => apagarDaConta(rascunhosAvisados));
+export const sair = (avisados: readonly string[] = []): Promise<Resposta<null>> =>
+  encerrar(() => apagarDaConta(avisados));
 
 /**
  * O banco não aceitou a sessão de `dono`: ela sai do aparelho para a pessoa entrar de novo, e o que

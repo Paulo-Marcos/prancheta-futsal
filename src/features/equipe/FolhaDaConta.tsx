@@ -39,8 +39,8 @@ type Props = {
 export function FolhaDaConta(props: Props) {
   const { conta, equipes, equipe, reler, aoExcluir, aoEscolherQuemFica, aoFechar } = props;
   const [saida, setSaida] = useState<"da conta" | "da equipe" | "excluir" | null>(null);
-  const acharPendentes = usePendentes(conta.pessoaId, equipes);
-  const sairDaConta = () => sair(acharPendentes().alvos.map(({ chave }) => chave));
+  const { acharPendentes, acharAoSairDaConta } = usePendentes(conta.pessoaId, equipes);
+  const sairDaConta = () => sair(acharAoSairDaConta().chaves);
   const envio = useEnvio(reler);
   const voltar = () => setSaida(null);
 
@@ -49,7 +49,7 @@ export function FolhaDaConta(props: Props) {
       <Gaveta titulo="Sair da conta?" comFechar aoFechar={aoFechar}>
         <Etapa key="da conta">
           <Pergunta
-            textos={acharPendentes().avisos}
+            textos={acharAoSairDaConta().avisos}
             falha={envio.falha}
             confirmar={{
               nome: envio.enviando ? "Saindo…" : "Sair mesmo assim",
@@ -208,7 +208,7 @@ export function FolhaDaConta(props: Props) {
           <Botao
             tipo="secundario"
             aoTocar={() =>
-              acharPendentes().avisos.length > 0
+              acharAoSairDaConta().avisos.length > 0
                 ? setSaida("da conta")
                 : void envio.enviar(sairDaConta)
             }

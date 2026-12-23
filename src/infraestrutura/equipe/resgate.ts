@@ -13,6 +13,7 @@ import {
   acharRascunhos,
   apagarRascunho,
   chaveDoRascunho,
+  ehDeOutraAba,
   lerRascunho,
   type Alvo,
   type Rascunho,
@@ -53,6 +54,15 @@ async function guardarTreino(treino: Treino): Promise<boolean> {
       treino.termina === treino.comeca ? somarMinutosAHora(treino.comeca, 90) : treino.termina,
   };
   return treinosNoAparelho.guardar(ocupado ? { ...completo, id: sortearId() } : completo);
+}
+
+/**
+ * Duas abas na mesma tática dividem um rascunho só. Antes de esta escrever por cima do que outra deixou e
+ * a pessoa não viu aqui, ele vai para "Só neste celular".
+ */
+export async function guardarODeOutraAba(alvo: Alvo, aberto: Rascunho | undefined): Promise<void> {
+  const guardado = await lerRascunho(alvo);
+  if (guardado && ehDeOutraAba(guardado, aberto)) await guardarNoCelular(guardado);
 }
 
 export type Resgate = {

@@ -38,6 +38,9 @@ beforeEach(async () => {
   };
 });
 
+const QUEM_CAIU = "prancheta:equipe:quem-caiu";
+const SESSAO = "prancheta:equipe:sessao";
+const ESTUDOS = "prancheta:equipe:estudo:";
 const emNomeDe = ({ id }) => ({ equipeId: equipe, pessoaId: id });
 const taticasDe = (pessoa) => app.porLugar.taticasDoLugar(emNomeDe(pessoa));
 const treinosDe = (pessoa) => app.porLugar.treinosDoLugar(emNomeDe(pessoa));
@@ -230,6 +233,63 @@ test("a recusa só diz que o papel mudou quando mudou, e que ela saiu quando sai
   assert.deepEqual(
     (await doEdi.taticas.taticasNoAparelho.ler()).taticas.map(({ nome }) => nome),
     ["X"],
+  );
+});
+
+test("o Edi entra enquanto a sessão recusada da Dani se encerra: a dele fica, e nada dela espera nem some", async () => {
+  app.mudarRede("fora");
+  await recusar(
+    taticasDe(dani).guardar(montarTatica("a1", { nome: "Da Dani" }), null),
+    "sem_internet",
+  );
+  const antes = app.memoria.chaves();
+  const caiu = await app.lugar.encerrarSemPerder(async () => {
+    assert.ok(app.memoria.chaves().includes(QUEM_CAIU), "já anotou de quem é");
+    await app.memoria.setItem(SESSAO, JSON.stringify({ user: { id: edi.id } }));
+    return true;
+  });
+  assert.equal(caiu, false);
+  assert.deepEqual(app.memoria.chaves(), [...antes, SESSAO].sort());
+  assert.deepEqual(await rascunhosDe(dani), ["a1"]);
+});
+
+test("com o celular cheio, quem entra não vê as equipes de quem saiu, e o desenho dela não some", async () => {
+  await valorDe(await app.servidor.equipes.criar("Só da Dani"));
+  await app.entrar(dani);
+  app.mudarRede("fora");
+  await recusar(
+    taticasDe(dani).guardar(montarTatica("a1", { nome: "Da Dani" }), null),
+    "sem_internet",
+  );
+  app.mudarRede("boa");
+  app.memoria.lotar(() => true);
+  await app.entrar(edi);
+  assert.equal((await app.verTaticas()).lugar, null);
+  assert.deepEqual(await rascunhosDe(dani), ["a1"]);
+  app.memoria.lotar(() => false);
+  await app.entrar(edi);
+  const { lugar, taticas } = await app.verTaticas();
+  assert.deepEqual(
+    [lugar.pessoaId, lugar.equipes.map(({ nome }) => nome), lugar.rascunhos],
+    [edi.id, ["Azul"], []],
+  );
+  assert.equal(taticas[0].nome, "Tática a1");
+  assert.deepEqual(
+    (await app.taticas.taticasNoAparelho.ler()).taticas.map(({ nome }) => nome),
+    ["Da Dani"],
+  );
+});
+
+test("sair da conta apaga só o “Já estudei” de que a pessoa foi avisada", async () => {
+  const [doEdi, daDani] = [`${ESTUDOS}${equipe}:${edi.id}:a1`, `${ESTUDOS}${equipe}:${dani.id}:a1`];
+  await app.memoria.setItem(doEdi, "sim");
+  await app.memoria.setItem(daDani, "sim");
+  const chaves = await app.estudos.acharEstudosPendentes(dani.id);
+  assert.deepEqual(chaves, [daDani]);
+  await app.daConta.apagarDaConta(chaves);
+  assert.deepEqual(
+    app.memoria.chaves().filter((chave) => chave.startsWith("prancheta:equipe:")),
+    [doEdi],
   );
 });
 

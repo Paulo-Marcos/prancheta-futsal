@@ -29,6 +29,12 @@ export async function lerEstudosPendentes(deQuem: DeQuem): Promise<Map<string, b
   );
 }
 
+/** As chaves dos dela, em todas as equipes. */
+export async function acharEstudosPendentes(pessoaId: string): Promise<string[]> {
+  const chaves = await acharChaves(ESTUDOS);
+  return chaves.filter((chave) => chave.slice(ESTUDOS.length).split(":")[1] === pessoaId);
+}
+
 /** Se a pessoa mudou de ideia enquanto este subia, o novo fica para a próxima. */
 export async function esquecerEstudo(
   deQuem: DeQuem,

@@ -3,6 +3,7 @@ import { act, renderHook } from "@testing-library/react-native";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { criarTatica } from "@/dominio/tatica/criar";
 import type { Lugar } from "@/infraestrutura/equipe/lerDoLugar";
+import { taticasNoAparelho } from "@/infraestrutura/aparelho/taticas";
 import { buscarPacote } from "./pacote";
 import { useGuarda } from "./useGuarda";
 
@@ -55,15 +56,63 @@ it("no celular não há rascunho nem revisão", async () => {
   expect(guardarNoLugar).toHaveBeenCalledWith(TATICA, null);
 });
 
-describe("largar a edição", () => {
-  const CHAVE = "prancheta:equipe:rascunho:leoes:eu:tatica:a1";
-  const DE_ANTES = { tipo: "tatica", registro: TATICA, revisao: "r0", pronto: true } as const;
-  const daOutraAba = (nome: string) =>
-    AsyncStorage.setItem(
-      CHAVE,
-      JSON.stringify({ ...DE_ANTES, registro: { ...TATICA, nome }, aba: "outra" }),
-    );
+const CHAVE = "prancheta:equipe:rascunho:leoes:eu:tatica:a1";
+const DE_ANTES = { tipo: "tatica", registro: TATICA, revisao: "r0", pronto: true } as const;
+const daOutraAba = (nome: string) =>
+  AsyncStorage.setItem(
+    CHAVE,
+    JSON.stringify({ ...DE_ANTES, registro: { ...TATICA, nome }, aba: "outra" }),
+  );
 
+describe("outra aba deixou um rascunho da mesma tática", () => {
+  const noCelular = async () =>
+    (await taticasNoAparelho.ler()).taticas.map(({ nome }) => nome).sort();
+  const nomear = (nome: string) => ({ ...TATICA, nome });
+
+  it("o que esta não viu vai para o celular antes de ela escrever por cima", async () => {
+    await daOutraAba("Da outra aba");
+    const guarda = (await montar(lugar())).rascunhoDe("a1")!;
+    await Promise.all([guarda.guardar(nomear("M")), guarda.guardar(nomear("Minha"))]);
+    expect(await noCelular()).toEqual(["Da outra aba"]);
+    expect(await AsyncStorage.getItem(CHAVE)).toContain('"nome":"Minha"');
+  });
+
+  it("salvar também espera por isso", async () => {
+    await daOutraAba("Da outra aba");
+    guardarNoLugar.mockImplementation(async () => {
+      expect(await noCelular()).toEqual(["Da outra aba"]);
+      return { revisao: "r2" };
+    });
+    expect(await (await montar(lugar())).guardar(TATICA)).toBe(true);
+  });
+
+  it("as duas mexendo ao mesmo tempo não enchem o celular de cópias", async () => {
+    const guarda = (await montar(lugar())).rascunhoDe("a1")!;
+    for (const vez of [1, 2, 3]) {
+      await daOutraAba(`Da outra ${vez}`);
+      await guarda.guardar(nomear(`Minha ${vez}`));
+    }
+    expect(await noCelular()).toEqual(["Da outra 1"]);
+  });
+
+  it("continuar o que já estava aqui não faz cópia, nem mexer duas vezes", async () => {
+    await daOutraAba(TATICA.nome);
+    const guarda = (await montar(lugar({ rascunhos: [DE_ANTES] }))).rascunhoDe("a1")!;
+    await guarda.guardar(nomear("Minha"));
+    // Outra edição na mesma aba.
+    await (await montar(lugar())).rascunhoDe("a1")!.guardar(nomear("Minha de novo"));
+    expect(await noCelular()).toEqual([]);
+  });
+
+  it("sem espaço para a cópia, o que está na tela ainda se guarda", async () => {
+    await daOutraAba("Da outra aba");
+    jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error("cheio"));
+    await (await montar(lugar())).rascunhoDe("a1")!.guardar(nomear("Minha"));
+    expect(await AsyncStorage.getItem(CHAVE)).toContain('"nome":"Minha"');
+  });
+});
+
+describe("largar a edição", () => {
   it("apaga o que esta aba guardou", async () => {
     const guarda = (await montar(lugar())).rascunhoDe("a1")!;
     await guarda.guardar(TATICA);

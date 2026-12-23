@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Lugar } from "@/infraestrutura/equipe/lerDoLugar";
 import type { Alvo } from "@/infraestrutura/equipe/rascunhos";
 import type { Guardou } from "@/infraestrutura/equipe/soNoAparelho";
+import type { Memoria } from "./guarda";
 import { acharDeQuem } from "./lugar";
 import { pacote } from "./pacote";
 
@@ -29,9 +30,9 @@ type Guarda<T> = {
  * que a primeira gravou: sem isso, a pessoa entraria em conflito com ela mesma.
  */
 export function useGuarda<T extends { id: string }>(pedido: Pedido<T>): Guarda<T> {
-  const [gravadas] = useState(() => new Map<string, string | null>());
+  const [memoria] = useState<Memoria>(() => ({ gravadas: new Map(), conferidas: new Map() }));
   const deQuem = acharDeQuem(pedido.lugar);
-  if (deQuem) return pacote().montarGuarda({ ...pedido, deQuem }, gravadas);
+  if (deQuem) return pacote().montarGuarda({ ...pedido, deQuem }, memoria);
   return {
     guardar: async (registro) => (await pedido.guardarNoLugar(registro, null)) !== "recusou",
     rascunhoDe: () => undefined,
