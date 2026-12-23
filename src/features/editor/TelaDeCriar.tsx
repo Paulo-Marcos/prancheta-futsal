@@ -8,6 +8,7 @@ import { FORMACOES_DA_PARTE, type Formacao } from "@/dominio/jogada/formacoes";
 import type { Parte } from "@/dominio/quadra/medidas";
 import { limparLinha } from "@/dominio/tatica/textos";
 import { TIPO_INICIAL, type GrupoDeTipos } from "@/dominio/tatica/tipos";
+import { NOME_ESCRITO } from "@/dominio/tatica/limites";
 import { Comecos } from "./Comecos";
 import { EscolhaDeParte } from "./EscolhaDeParte";
 import { EscolhaDeTipo } from "./EscolhaDeTipo";
@@ -91,7 +92,7 @@ export function TelaDeCriar({ grupos, aoCriarTipo, aoAbrirQuadra, aoCopiar }: Pr
         rotulo="Nome"
         value={escrito}
         onChangeText={setEscrito}
-        maxLength={60}
+        maxLength={NOME_ESCRITO}
         erro={conferido && semNome ? "Dê um nome à tática." : null}
       />
       <Grupo nome="Parte da quadra">

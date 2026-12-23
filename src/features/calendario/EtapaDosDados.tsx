@@ -13,6 +13,7 @@ import {
   type Falta,
   type Treino,
 } from "@/dominio/treino/treino";
+import { LIMITES_DO_TREINO } from "@/dominio/treino/limites";
 import type { Folha } from "./etapas";
 import { CampoQueAbre } from "./CampoQueAbre";
 import { EscolhaDeDia } from "./EscolhaDeDia";
@@ -69,7 +70,7 @@ export function EtapaDosDados(props: Props) {
           rotulo="Foco do treino"
           value={treino.foco}
           onChangeText={(foco) => aoMudar({ ...treino, foco })}
-          maxLength={60}
+          maxLength={LIMITES_DO_TREINO.foco}
           erro={faltas?.foco}
         />
         <CampoQueAbre
@@ -98,7 +99,7 @@ export function EtapaDosDados(props: Props) {
           rotulo="Local"
           value={treino.local}
           onChangeText={(local) => aoMudar({ ...treino, local })}
-          maxLength={60}
+          maxLength={LIMITES_DO_TREINO.local}
           erro={faltas?.local}
         />
         <CampoDeTexto
@@ -106,7 +107,7 @@ export function EtapaDosDados(props: Props) {
           value={treino.objetivo ?? ""}
           onChangeText={(objetivo) => aoMudar({ ...treino, objetivo: objetivo || undefined })}
           alto={72}
-          maxLength={140}
+          maxLength={LIMITES_DO_TREINO.objetivo}
         />
       </ScrollView>
       {folha === "dia" && (

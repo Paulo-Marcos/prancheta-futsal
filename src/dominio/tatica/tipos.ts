@@ -1,3 +1,4 @@
+import { LIMITES } from "./limites";
 import { limparLinha } from "./textos";
 
 export type GrupoDeTipos = { nome: string; tipos: readonly string[] };
@@ -25,7 +26,7 @@ export const TIPOS_DE_REFERENCIA = GRUPOS_DE_REFERENCIA.flatMap(({ tipos }) => t
 /** O que vem marcado ao criar uma tática. */
 export const TIPO_INICIAL = "Rotação";
 
-export const TAMANHO_DO_TIPO = 40;
+export const TAMANHO_DO_TIPO = LIMITES.tipo;
 
 /** Tira espaço sobrando nas pontas e no meio. Do que a pessoa escreve, quem cuida é `limparLinha`. */
 export function limparTipo(texto: string): string {

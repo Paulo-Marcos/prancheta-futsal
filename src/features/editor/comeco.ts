@@ -2,8 +2,9 @@ import { FORMACOES_DA_PARTE } from "@/dominio/jogada/formacoes";
 import { PARTES } from "@/dominio/quadra/medidas";
 import { copiarTatica, criarTatica } from "@/dominio/tatica/criar";
 import { ehTipo } from "@/dominio/tatica/lerTatica";
+import { NOME_ESCRITO } from "@/dominio/tatica/limites";
 import type { Tatica } from "@/dominio/tatica/tatica";
-import { limparLinha } from "@/dominio/tatica/textos";
+import { cortarTexto, limparLinha } from "@/dominio/tatica/textos";
 
 /** O que chega pelo endereço de `/criar/quadra`. Escrito à mão, um dado pode vir repetido. */
 export type Pedido = Partial<
@@ -19,7 +20,7 @@ export function comecarTatica(id: string, pedido: Pedido, prontas: readonly Tati
     pedido.formacao,
     pedido.copiar,
   ].map(primeiro);
-  const nome = limparLinha(nomePedido ?? "").slice(0, 60);
+  const nome = cortarTexto(limparLinha(nomePedido ?? ""), NOME_ESCRITO);
   if (copiar !== undefined) {
     const original = prontas.find((pronta) => pronta.id === copiar);
     return original ? copiarTatica(original, { id, nome }) : null;

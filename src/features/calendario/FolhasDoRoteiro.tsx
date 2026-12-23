@@ -6,6 +6,7 @@ import { Gaveta, LinhaDaGaveta, ParDeBotoes } from "@/compartilhado/controles/Ga
 import { limparLinha } from "@/dominio/tatica/textos";
 import { MINUTOS } from "@/dominio/treino/roteiro";
 import type { Item } from "@/dominio/treino/treino";
+import { LIMITES_DO_TREINO } from "@/dominio/treino/limites";
 import { Minutos } from "./Minutos";
 
 type NovaProps = {
@@ -30,7 +31,7 @@ export function NovaAtividade({ aoColocar, aoFechar }: NovaProps) {
         rotulo="Nome"
         value={escrito}
         onChangeText={setEscrito}
-        maxLength={60}
+        maxLength={LIMITES_DO_TREINO.atividade}
         erro={conferido && !nome ? "Dê um nome à atividade." : null}
       />
       <Minutos minutos={minutos} aoMudar={setMinutos} />

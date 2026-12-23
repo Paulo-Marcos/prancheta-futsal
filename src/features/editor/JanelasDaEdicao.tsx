@@ -21,6 +21,7 @@ export function JanelasDaEdicao({ aberta, aoAbrir, edicao, gestos, ajuda, aoSair
     return (
       <OpcoesDoPasso
         passo={edicao.passo}
+        variantes={edicao.tatica.variantes.length}
         ajuda={ajuda}
         aoCriarVariante={() => aoAbrir("variante")}
         aoApagar={() => {

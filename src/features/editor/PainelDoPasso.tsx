@@ -4,6 +4,7 @@ import { CampoDeTexto } from "@/compartilhado/controles/CampoDeTexto";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { cores } from "@/compartilhado/tema/tema";
 import type { Passo } from "@/dominio/jogada/jogada";
+import { LIMITES } from "@/dominio/tatica/limites";
 import { Ferramentas } from "./Ferramentas";
 import type { useGestos } from "./useGestos";
 
@@ -46,7 +47,7 @@ export function PainelDoPasso({ passo, gestos, peloTeclado, botaoCurvar }: Props
         rotulo="O que acontece neste passo"
         value={passo?.texto ?? ""}
         onChangeText={gestos.escrever}
-        maxLength={200}
+        maxLength={LIMITES.textoDoPasso}
       />
     </>
   );

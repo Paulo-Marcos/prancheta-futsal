@@ -12,26 +12,16 @@ import {
 } from "../jogada/jogada";
 import { PARTES, type Parte } from "../quadra/medidas";
 import { MAXIMO_DE_PASSOS } from "../jogada/validarDesenho";
+import { LIMITES } from "../tatica/limites";
 import type { Tatica } from "../tatica/tatica";
-import { TAMANHO_DO_TIPO } from "../tatica/tipos";
 import type { Fio } from "./compressao";
 import { criarEscriba, type Escriba } from "./escriba";
 
 /**
- * O que um link pode trazer. Os textos são os limites dos campos do app, e a conferência acontece
- * enquanto se lê: um link feito para travar o celular para no primeiro excesso.
+ * O que um link pode trazer são os limites dos campos do app, e a conferência acontece enquanto se lê: um
+ * link feito para travar o celular para no primeiro excesso.
  */
-export const LIMITES = {
-  id: 40,
-  nome: 80,
-  tipo: TAMANHO_DO_TIPO,
-  sistema: 20,
-  orientacao: 600,
-  variantes: 20,
-  nomeDaVariante: 60,
-  quandoUsar: 200,
-  textoDoPasso: 200,
-} as const;
+export { LIMITES };
 
 /** A tática que veio de alguém continua a mesma quando segue adiante. */
 export function idDeOrigem({ id, origem }: Tatica): string {
