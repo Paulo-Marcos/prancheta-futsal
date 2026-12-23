@@ -240,15 +240,15 @@ Só aparece com o banco ligado ([ADR 0008](adr/0008-entrar-com-o-google.md)). Na
 O porquê está no [ADR 0009](adr/0009-taticas-da-equipe-no-aparelho.md). Os endereços são os mesmos das telas do celular;
 o que muda é o lugar, escolhido no topo de Táticas e de Treinos. Sem equipe, o seletor não existe.
 
-| Tela                | Endereço                   | Desenho                                            |
-| ------------------- | -------------------------- | -------------------------------------------------- |
-| Lista e seletor     | `/`                        | EqTaticas, EqTrocar, EqVaziaTecnico, EqVaziaAtleta |
-| Treinos             | `/treinos`                 | EqTreinos, EqTreinosAtleta                         |
-| Tática              | `/tatica/<id>`             | EqOpcoes, EqQuemEstudou                            |
-| Gravar              | por cima do editor         | EqMudou, EqMudouTreino, EqEditorSemSinal           |
-| Faixas das listas   | `/` e `/treinos`           | EqSemSinal, EqPendente, EqTiraram                  |
-| Levar para a equipe | `/levar?equipe=…&tatica=…` | EqTrazer, EqLevou, EqLevouParte                    |
-| Guardar a recebida  | `/recebida#<código>`       | EqGuardarOnde                                      |
+| Tela                | Endereço                   | Desenho                                                                  |
+| ------------------- | -------------------------- | ------------------------------------------------------------------------ |
+| Lista e seletor     | `/`                        | EqTaticas, EqTrocar, EqVaziaTecnico, EqVaziaAtleta                       |
+| Treinos             | `/treinos`                 | EqTreinos, EqTreinosAtleta                                               |
+| Tática              | `/tatica/<id>`             | EqOpcoes, EqQuemEstudou                                                  |
+| Gravar              | por cima do editor         | EqMudou, EqMudouTreino, EqMudouCancelado, EqEditorSemSinal, EqOutraConta |
+| Faixas das listas   | `/` e `/treinos`           | EqSemSinal, EqPendente, EqTiraram, EqNaoCoube                            |
+| Levar para a equipe | `/levar?equipe=…&tatica=…` | EqTrazer, EqLevou, EqLevouParte, EqNomeComprido                          |
+| Guardar a recebida  | `/recebida#<código>`       | EqGuardarOnde                                                            |
 
 - **Faixa** é uma linha acima da lista, e a lista encolhe para ela caber. A de algo que espera envio é um botão.
 - **"Estudaram 3 de 5"** conta todas as pessoas da equipe, também técnico e editores. Sem leitura nesta abertura não há
@@ -266,8 +266,10 @@ o que muda é o lugar, escolhido no topo de Táticas e de Treinos. Sem equipe, o
 Estados sem desenho, montados com as mesmas peças: equipe nunca aberta neste celular e sem internet; servidor com
 defeito; tática apagada, permissão perdida, equipe cheia ou documento recusado na hora de gravar; sessão vencida; nada
 a levar; treinos vazios; edição interrompida; quem mudou antes foi a própria pessoa; sair com mudança pendente;
-continuar ou descartar a mudança; outra pessoa entrou no celular; treino cancelado por alguém; nome comprido em Levar; o que
-não coube no celular; "A equipe não abriu", quando o código dela não chega.
+continuar ou descartar a mudança; "O app foi atualizado", ao salvar; "A equipe não abriu", quando o código dela não
+chega.
+
+Em EqNaoCoube o app tem um botão a mais, "Ver minhas táticas": quem está sem espaço precisa chegar às suas para apagar alguma.
 
 ## Capturas
 

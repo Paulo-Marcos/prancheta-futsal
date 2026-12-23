@@ -18,14 +18,19 @@ A regra acima das outras: ninguém perde o que desenhou.
    guardado em outro lugar. Sem internet ele espera um toque: enviar sozinho, dias depois, surpreenderia a pessoa.
    Quem volta a editar o que tem rascunho escolhe entre continuar dele e descartá-lo, e descartar pergunta de novo.
    - **O rascunho e o estudo pendente têm dono**, a pessoa que a tela abriu, e o dono faz parte da chave. Só ela os vê,
-     envia e retoma. Antes de cada pedido o app confere quem está dentro: se outra aba trocou de conta, nada sai, e a
-     tela oferece guardar só no celular. O de outra conta passa para "Só neste celular" na leitura seguinte.
-   - **Cada aba descarta só o seu.** Largar a edição numa não apaga o que outra guardou na mesma tática.
+     envia e retoma. Cada pedido leva o nome de quem a tela mostra, e quem o assina confere com a mesma leitura da
+     sessão: se outra aba trocou de conta, nada sai, e a tela oferece guardar só no celular. O de outra conta passa para "Só neste celular" na leitura seguinte.
+   - **Duas abas da mesma conta dividem um rascunho por tática.** Largar a edição numa não apaga o que outra guardou.
+     Antes de escrever a primeira vez por cima do que outra deixou e esta não viu, o app o põe em "Só neste celular".
+     É uma vez por edição, para as duas abertas não encherem o celular de cópias.
+   - **App atualizado não é falta de internet.** Se o código que fala com o banco não chega e o site responde, saiu uma
+     versão nova: a tela pede para fechar e abrir de novo, e a mudança espera no rascunho.
 4. **Conflito é escolha de gente.** Na tática, a dela vira cópia; no treino, ela pode trocar pela dela, com a revisão lida
    de novo. Se quem mudou antes foi ela mesma, em outro celular ou num envio sem resposta, pode trocar também na tática.
    Trocar não descancela o treino que alguém cancelou, e a janela diz que ele foi cancelado.
 5. **Sair não apaga trabalho de surpresa.** Só duas saídas apagam rascunho, a da conta e a da equipe. As duas avisam
-   antes o que se perde e apagam só o que o aviso citou. Nas outras a cópia some e o rascunho não:
+   antes o que se perde e apagam só o que o aviso citou. A da conta avisa também do "Já estudei" por enviar, e deixa o
+   de outra pessoa. Nas outras a cópia some e o rascunho não:
    - **Sessão recusada ou vencida**, pelo banco ou pelo próprio pacote de login: ele espera a pessoa entrar de novo e sobe com a revisão de onde partiu. O aviso diz
      o que falta enviar e deixa, em vez disso, guardar só no celular ou ver o que é só da pessoa sem mexer no que espera.
      O estudo pendente espera junto. Se quem entrar for outra pessoa, ou não der para
@@ -57,7 +62,7 @@ mesma jogada daria um desenho que nenhuma fez.
 ## Consequências
 
 - Tudo fica sob `prancheta:equipe:`: a cópia, com os nomes e papéis de quem está na equipe, os rascunhos, os estudos
-  pendentes e o que já foi levado. Sair da conta apaga, menos rascunho que o aviso não citou.
+  pendentes e o que já foi levado. Sair da conta apaga, menos rascunho e estudo que o aviso não citou.
 - Quem tem equipe vê a cópia, e não os exemplos, já no primeiro desenho: um script no `<head>` os esconde, como faz
   com os arquivados. Só vai na exportação com o banco.
 - `src/compartilhado` e as telas nunca importam o servidor: `ligacao.ts` recebe dele, de `app/_layout.tsx`, o jeito de
@@ -65,7 +70,8 @@ mesma jogada daria um desenho que nenhuma fez.
 - O que as telas usam do pacote passa por `pecas.ts` e `pacote()`. Um `import` direto de `telas.ts` ou de
   `repositorio.ts` o traz de volta para a primeira tela. O que os dois pacotes da equipe dividem também vai para lá: por
   isso `lembrado.ts` e `nomes.ts` são pequenos e separados.
-- Duas abas editando a mesma tática com a mesma conta dividem um rascunho só: fica o da última que escreveu.
+- Com as duas abas editando ao mesmo tempo, o rascunho é o da última que escreveu. O que está na tela da outra continua
+  lá, e ela volta a guardá-lo na próxima mudança ou ao salvar.
 - Os limites dos campos ficam em `src/dominio/tatica/limites.ts` e `src/dominio/treino/limites.ts`. São os do banco, e
   um teste grava tudo no limite e um a mais.
 - O que vai para o banco passa por `src/dominio/equipe/documento.ts`, que monta só os campos do formato e tira metade
