@@ -53,7 +53,8 @@ export function montarServidor(meuPapel: Papel) {
   };
   const responder = async <T>(fazer: () => T) =>
     estado.falha ? { falha: estado.falha } : { valor: fazer() };
-  const gravar = async (documento: Tatica | Treino, revisao: string | null) => {
+  const gravar = async (de: string, documento: Tatica | Treino, revisao: string | null) => {
+    if (de !== estado.eu) return { falha: "outra_conta" as const };
     if (estado.falha ?? estado.recusa) return { falha: (estado.falha ?? estado.recusa)! };
     estado.gravadas.push({ documento, revisao });
     const nova = linha(documento);
@@ -75,14 +76,14 @@ export function montarServidor(meuPapel: Papel) {
       return true;
     },
     equipes: { ler: () => responder(() => estado.equipes) },
-    conteudo: {
+    conteudoDe: (pessoaId) => ({
       ler: () => responder(() => structuredClone(estado.copia)),
-      gravarTatica: (_, tatica, revisao) => gravar(tatica, revisao),
-      gravarTreino: (_, treino, revisao) => gravar(treino, revisao),
+      gravarTatica: (_, tatica, revisao) => gravar(pessoaId, tatica, revisao),
+      gravarTreino: (_, treino, revisao) => gravar(pessoaId, treino, revisao),
       arquivar: () => responder(() => null),
       apagarTatica: () => responder(() => null),
       marcarEstudo: () => responder(() => null),
-    },
+    }),
   };
   ligarServidor(async () => servidor);
   return {

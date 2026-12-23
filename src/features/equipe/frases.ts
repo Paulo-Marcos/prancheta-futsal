@@ -62,6 +62,11 @@ export const FRASES: Record<Falha, Frase> = {
     titulo: "Entre de novo",
     texto: "Sua entrada neste celular não vale mais. O que é só seu continua aqui.",
   },
+  outra_conta: {
+    titulo: "Outra pessoa entrou neste celular",
+    texto: "Nada foi feito em nome dela. Feche o app e abra de novo.",
+  },
+  app_mudou: { titulo: "O app foi atualizado", texto: "Feche o app e abra de novo." },
   nada_mudou: {
     titulo: "Nada mudou",
     texto: "Alguém mexeu na equipe antes de você. Confira como ela está agora.",

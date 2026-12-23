@@ -1,8 +1,9 @@
 import type { Resposta } from "@/dominio/equipe/falhas";
+import type { Conteudo } from "./conteudo";
 import { buscarServidor } from "./ligacao";
 import type { Servidor } from "./servidor";
 
-/** Faz um pedido ao servidor. O código dele que não chega é a internet que falta. */
+/** Faz um pedido ao servidor, depois de buscar o código que fala com ele. */
 export async function pedirAoServidor<T>(
   pedir: (servidor: Servidor) => Promise<Resposta<T>>,
 ): Promise<Resposta<T>> {
@@ -10,27 +11,30 @@ export async function pedirAoServidor<T>(
   try {
     servidor = await buscarServidor();
   } catch {
-    return { falha: "sem_internet" };
+    return { falha: (await oSiteResponde()) ? "app_mudou" : "sem_internet" };
   }
   if (servidor === null) return { falha: "defeito" };
   return pedir(servidor);
 }
 
-/**
- * Pede só como a pessoa que a tela mostra. Se outra aba trocou de conta, nada sai: o que uma fez não vai
- * para a equipe em nome da outra.
- */
-export async function pedirComo<T>(
+/** Pede só como a pessoa que a tela mostra. Se outra aba trocou de conta, nada sai. */
+export const pedirComo = <T>(
   pessoaId: string,
-  pedir: (servidor: Servidor) => Promise<Resposta<T>>,
-): Promise<Resposta<T> | { falha: "outra_conta" }> {
-  let ehOutra = false;
-  const resposta = await pedirAoServidor(async (servidor): Promise<Resposta<T>> => {
-    const agora = await servidor.lerConta();
-    if ("falha" in agora) return agora;
-    ehOutra = agora.valor !== null && agora.valor.pessoaId !== pessoaId;
-    if (ehOutra || agora.valor === null) return { falha: "entre_de_novo" };
-    return pedir(servidor);
-  });
-  return ehOutra ? { falha: "outra_conta" } : resposta;
+  pedir: (conteudo: Conteudo) => Promise<Resposta<T>>,
+): Promise<Resposta<T>> => pedirAoServidor((servidor) => pedir(servidor.conteudoDe(pessoaId)));
+
+const PRAZO_EM_MS = 4000;
+
+/** Com o site no ar, o código que não chegou saiu dele: há versão nova. O sw.js só responde a GET. */
+async function oSiteResponde(): Promise<boolean> {
+  try {
+    const { ok } = await fetch(`${process.env.EXPO_BASE_URL ?? ""}/`, {
+      method: "HEAD",
+      cache: "no-store",
+      signal: AbortSignal.timeout(PRAZO_EM_MS),
+    });
+    return ok;
+  } catch {
+    return false;
+  }
 }

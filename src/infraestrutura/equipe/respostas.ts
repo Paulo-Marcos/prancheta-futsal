@@ -36,9 +36,16 @@ export const contar = (pedido: Contagem): Promise<Resposta<number>> =>
 const PESSOA_NAO_EXISTE = "23503";
 const PERMISSAO_NEGADA = "42501";
 
+/** O pedido que nem chega a sair, com a cara de uma recusa do banco. */
+export const recusar = (falha: "outra_conta" | "entre_de_novo"): Response =>
+  new Response(JSON.stringify({ message: falha }), {
+    status: falha === "entre_de_novo" ? 401 : 409,
+  });
+
 function traduzir({ message, code }: Erro, status: number): Falha {
   if (status === 0) return "sem_internet";
   if (status === 401 || code === PESSOA_NAO_EXISTE) return "entre_de_novo";
+  if (message === "outra_conta") return message;
   const conhecido = CODIGOS_DO_BANCO.find((codigo) => codigo === message);
   return conhecido ?? (code === PERMISSAO_NEGADA ? "sem_permissao" : "defeito");
 }

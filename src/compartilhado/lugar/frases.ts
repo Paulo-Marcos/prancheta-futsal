@@ -23,13 +23,22 @@ const COM_VOCE = "O que você fez pode ficar só neste celular.";
 
 /** O que houve com o que a pessoa mandou salvar na equipe. */
 export function explicarRecusa(recusa: NaoSubiu, tipo: Tipo): Recusa {
-  const { motivo, quem, quando, foiEla, cancelado, semPapel } = recusa;
+  const { motivo, quem, quando, foiEla, cancelado, soCancelou, semPapel } = recusa;
   const cancelou = cancelado
     ? " O treino foi cancelado, e continua cancelado se você trocar pela sua."
     : "";
   const esta = tipo === "tatica" ? "esta tática" : "este treino";
   switch (motivo) {
     case "mudou_no_servidor":
+      if (soCancelou && quando) {
+        return {
+          titulo: foiEla
+            ? "Você já tinha cancelado este treino"
+            : `${primeiroNome(quem ?? "") || "Alguém"} cancelou este treino`,
+          texto: `${foiEla ? `Foi ${dizerQuando(quando)}, neste ou em outro celular.` : contarQuando("Foi", quando)} Se trocar pela sua versão, o treino continua cancelado.`,
+          saidas: "escolher",
+        };
+      }
       if (foiEla && quando) {
         return {
           titulo: `Você já tinha mudado ${esta}`,
@@ -39,7 +48,7 @@ export function explicarRecusa(recusa: NaoSubiu, tipo: Tipo): Recusa {
       }
       return {
         titulo: `${primeiroNome(quem ?? "") || "Alguém"} mudou ${esta}`,
-        texto: `${quando ? contarQuando(quando) : "Foi enquanto você editava."}${cancelou} ${NADA_SE_PERDEU}`,
+        texto: `${quando ? contarQuando("A mudança foi salva", quando) : "Foi enquanto você editava."}${cancelou} ${NADA_SE_PERDEU}`,
         saidas: "escolher",
       };
     case "apagada":
@@ -63,7 +72,8 @@ export function explicarRecusa(recusa: NaoSubiu, tipo: Tipo): Recusa {
     case "outra_conta":
       return {
         titulo: "Outra pessoa entrou neste celular",
-        texto: `Isto não foi para a equipe: iria em nome dela. ${COM_VOCE}`,
+        texto:
+          "A sua mudança não foi para a equipe, porque sairia no nome de quem entrou agora. Ela pode ficar só neste celular.",
         saidas: "ficar com ela",
       };
     case "limite_atingido":
@@ -77,6 +87,13 @@ export function explicarRecusa(recusa: NaoSubiu, tipo: Tipo): Recusa {
         titulo: `A equipe não aceitou ${esta}`,
         texto: `O problema é nosso, não seu. ${COM_VOCE}`,
         saidas: "ficar com ela",
+      };
+    case "app_mudou":
+      return {
+        titulo: "O app foi atualizado",
+        texto:
+          "Para a equipe ver esta mudança, feche o app e abra de novo. Ela está guardada neste celular.",
+        saidas: "tentar",
       };
     case "sem_internet":
       return {
@@ -107,9 +124,9 @@ const LIMITE: Record<Tipo, string> = {
   treino: "É o máximo, contando os cancelados.",
 };
 
-function contarQuando(quando: string): string {
+function contarQuando(oQue: string, quando: string): string {
   const foiHoje = lerRelogio(new Date(quando)).dia === lerRelogio().dia;
-  return `A mudança foi salva ${dizerQuando(quando)}${foiHoje ? ", enquanto você editava" : ""}.`;
+  return `${oQue} ${dizerQuando(quando)}${foiHoje ? ", enquanto você editava" : ""}.`;
 }
 
 function dizerQuando(quando: string): string {
@@ -122,6 +139,8 @@ function dizerQuando(quando: string): string {
 /** Numa linha, para o que não tinha rascunho: nada mudou, e a pessoa pode pedir outra vez. */
 export function resumirRecusa({ motivo }: NaoSubiu): string {
   switch (motivo) {
+    case "app_mudou":
+      return "O app foi atualizado. Feche e abra de novo.";
     case "sem_internet":
       return "Sem internet. Confira o sinal e tente de novo.";
     case "sem_permissao":

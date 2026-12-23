@@ -37,6 +37,7 @@ export async function ligarAparelho() {
     copiasSemLugar: "equipe/copiasSemLugar",
     daConta: "equipe/daConta",
     doAparelho: "equipe/oQueFicaNoAparelho",
+    estudos: "equipe/estudos",
     gravacao: "equipe/gravar",
     leitura: "equipe/lerDoLugar",
     levar: "equipe/levar",
@@ -54,6 +55,7 @@ export async function ligarAparelho() {
 }
 
 export const { criarEquipes } = await import(`${SRC}infraestrutura/equipe/equipes.ts`);
+export const { recusar } = await import(`${SRC}infraestrutura/equipe/respostas.ts`);
 export const { escreverLink } = await import(`${SRC}dominio/link/link.ts`);
 export const { LIMITES } = await import(`${SRC}dominio/tatica/limites.ts`);
 export const { LIMITES_DO_TREINO } = await import(`${SRC}dominio/treino/limites.ts`);

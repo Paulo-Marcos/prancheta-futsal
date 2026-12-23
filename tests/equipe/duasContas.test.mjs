@@ -182,6 +182,33 @@ test("o treino cancelado continua cancelado quando a pessoa troca pelo dela, e e
   assert.deepEqual([final.foco, final.cancelado], ["Da Dani", true]);
 });
 
+test("só diz que cancelaram quando foi só isso que mudou desde que ela abriu o treino", async () => {
+  const doEdi = await montarAparelho(api, edi);
+  await doEdi.entrar(edi);
+  const mudar = async (mudanca) => {
+    const [treino] = (await doEdi.verTreinos()).bons;
+    const treinos = doEdi.porLugar.treinosDoLugar(emNomeDe(edi));
+    await treinos.mudar(treino, (este) => ({ ...este, ...mudanca }));
+  };
+  const tentar = async (revisao) =>
+    recusar(
+      treinosDe(dani).guardar(montarTreino("t1", [], { foco: "Da Dani" }), revisao),
+      "mudou_no_servidor",
+    );
+  await mudar({ local: "Outra quadra" });
+  // A cópia dela já é de depois dessa mudança; o que ela editava, não.
+  const deAgora = (await app.verTreinos()).lugar.revisoes.get("t1");
+  await mudar({ cancelado: true });
+  const recusa = await tentar(revisoes.t1);
+  assert.deepEqual([recusa.cancelado, recusa.soCancelou], [true, false]);
+  await mudar({ cancelado: undefined });
+  const antes = (await app.verTreinos()).lugar.revisoes.get("t1");
+  assert.notEqual(antes, deAgora);
+  await mudar({ cancelado: true });
+  const outra = await tentar(antes);
+  assert.deepEqual([outra.cancelado, outra.soCancelou], [true, true]);
+});
+
 test("a recusa só diz que o papel mudou quando mudou, e que ela saiu quando saiu", async () => {
   const doEdi = await montarAparelho(api, edi);
   await doEdi.entrar(edi);

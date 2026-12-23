@@ -136,7 +136,7 @@ test("a tática que não entrou segura o treino que a cita, e só ele", async ()
     chegou = true;
     // Outra pessoa põe outra coisa com o mesmo id, entre a leitura e o envio.
     const outra = montarTatica("a1", { nome: "De outra pessoa" });
-    valorDe(await app.servidor.conteudo.gravarTatica(equipe, outra, null));
+    valorDe(await app.servidor.conteudoDe(pessoa.id).gravarTatica(equipe, outra, null));
   });
   const { faltaram } = await levar(marcar([], ["t1", "t2"]));
   assert.deepEqual(
@@ -195,6 +195,19 @@ test("nome com mais de 80 letras não segura os outros nem encolhe; encurtado, v
   const { treinos } = await lerEquipe();
   assert.equal(treinos.find(({ id }) => id === "t1").roteiro[0].tatica.nome, "Saída curta");
   assert.deepEqual((await levar(marcar(["a1"], ["t1"]))).eram, []);
+});
+
+test("o que o banco recusa sem dizer por quê também não segura os outros", async () => {
+  const [variante] = montarTatica("a1").variantes;
+  const variantes = [{ ...variante, nome: "v".repeat(90) }];
+  // A recusada vai no meio, para haver uma boa depois dela.
+  await noCelular(montarTatica("a1"), montarTatica("a2", { variantes }), montarTatica("a3"));
+  const { faltaram } = await levar(marcar(["a1", "a2", "a3"]));
+  assert.deepEqual(
+    faltaram.map(({ de, porQue }) => [de, porQue]),
+    [["a2", "defeito"]],
+  );
+  assert.deepEqual(idsDe((await lerEquipe()).taticas), ["a1", "a3"]);
 });
 
 test("um que o banco recusa não segura os outros", async () => {

@@ -87,13 +87,15 @@ async function lerDoServidor(
   await subirEstudos(servidor, equipeId, pessoaId);
   const [equipes, copia] = await Promise.all([
     servidor.equipes.ler(pessoaId),
-    servidor.conteudo.ler(equipeId),
+    servidor.conteudoDe(pessoaId).ler(equipeId),
   ]);
   const falha = "falha" in equipes ? equipes.falha : "falha" in copia ? copia.falha : null;
   if (falha === "entre_de_novo") return cair(pessoaId);
   const dentro = await lerDonoDaSessao();
   // Metade da resposta seria de uma conta e metade da outra.
-  if (dentro !== null && dentro !== pessoaId) return lerDoServidor(servidor, equipeId, trocas + 1);
+  if (falha === "outra_conta" || (dentro !== null && dentro !== pessoaId)) {
+    return lerDoServidor(servidor, equipeId, trocas + 1);
+  }
   if ("falha" in equipes) return equipes;
   if ("falha" in copia) return copia;
   return { valor: { conta: conta.valor, equipes: equipes.valor, copia: copia.valor } };
@@ -103,11 +105,8 @@ async function lerDoServidor(
 async function subirEstudos(servidor: Servidor, equipeId: string, pessoaId: string) {
   const deQuem = { equipeId, pessoaId };
   for (const [taticaId, marcado] of await lerEstudosPendentes(deQuem)) {
-    const conta = await servidor.lerConta();
-    // Outra aba trocou de conta: o banco anotaria o estudo em nome de quem entrou.
-    if (!("valor" in conta) || conta.valor?.pessoaId !== pessoaId) return;
     const estudo = { taticaId, pessoaId };
-    const subiu = await servidor.conteudo.marcarEstudo(equipeId, estudo, marcado);
+    const subiu = await servidor.conteudoDe(pessoaId).marcarEstudo(equipeId, estudo, marcado);
     if ("falha" in subiu) return;
     await esquecerEstudo(deQuem, taticaId, marcado);
   }

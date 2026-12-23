@@ -4,9 +4,7 @@ import type { Nomeado } from "./resgate";
 export type Motivo =
   | Falha
   /** Alguém apagou enquanto a pessoa editava. */
-  | "apagada"
-  /** Outra pessoa entrou neste aparelho depois que esta tela abriu. */
-  | "outra_conta";
+  | "apagada";
 
 type Detalhes = {
   /** Onde está o que a pessoa fez. Nulo quando não havia o que perder. */
@@ -18,6 +16,8 @@ type Detalhes = {
   foiEla?: boolean;
   /** O treino que está lá foi cancelado, e a pessoa não sabia. */
   cancelado?: boolean;
+  /** E, desde que ela abriu, nada além disso mudou nele. */
+  soCancelou?: boolean;
   /** Por que ela não pode mais, quando se sabe. */
   semPapel?: "mudou" | "saiu" | null;
 };
@@ -30,6 +30,7 @@ export class NaoSubiu extends Error {
   readonly quando: string | null;
   readonly foiEla: boolean;
   readonly cancelado: boolean;
+  readonly soCancelou: boolean;
   readonly semPapel: "mudou" | "saiu" | null;
 
   constructor(motivo: Motivo, detalhes: Detalhes = {}) {
@@ -41,6 +42,7 @@ export class NaoSubiu extends Error {
     this.quando = quando;
     this.foiEla = foiEla;
     this.cancelado = detalhes.cancelado ?? false;
+    this.soCancelou = detalhes.soCancelou ?? false;
     this.semPapel = detalhes.semPapel ?? null;
   }
 }

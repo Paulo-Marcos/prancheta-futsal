@@ -1,4 +1,4 @@
-import { prepararTatica, prepararTreino } from "@/dominio/equipe/documento";
+import { ehIgual, prepararTatica, prepararTreino } from "@/dominio/equipe/documento";
 import { copiarTatica } from "@/dominio/tatica/criar";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { manterCancelamento, type Treino } from "@/dominio/treino/treino";
@@ -51,7 +51,7 @@ export async function enviarRascunho(alvo: Alvo): Promise<void> {
 async function enviar(alvo: Alvo, rascunho: Rascunho): Promise<string> {
   const { equipeId, pessoaId } = alvo;
   const documento = preparar(rascunho);
-  const gravada = await pedirComo(pessoaId, ({ conteudo }) =>
+  const gravada = await pedirComo(pessoaId, (conteudo) =>
     documento.tipo === "tatica"
       ? conteudo.gravarTatica(equipeId, documento.registro, rascunho.revisao)
       : conteudo.gravarTreino(equipeId, documento.registro, rascunho.revisao),
@@ -74,6 +74,7 @@ async function explicar(alvo: Alvo, dela: Rascunho, falha: Motivo): Promise<NaoS
   const rascunho = { ...alvo, nome: nomearRascunho(dela) };
   const soOMotivo = new NaoSubiu(falha, { rascunho });
   if (falha !== "mudou_no_servidor" && falha !== "sem_permissao") return soOMotivo;
+  const antes = await acharLinha(alvo);
   if ((await atualizarDeNovo(alvo.equipeId)) !== null) return soOMotivo;
   const equipe = (await lerMinhas())?.equipes.find(({ id }) => id === alvo.equipeId);
   if (falha === "sem_permissao") {
@@ -83,14 +84,18 @@ async function explicar(alvo: Alvo, dela: Rascunho, falha: Motivo): Promise<NaoS
   const linha = await acharLinha(alvo);
   if (!linha) return new NaoSubiu("apagada", { rascunho });
   const quem = equipe?.membros.find(({ pessoaId }) => pessoaId === linha.mudouPor)?.nome;
-  const cancelado =
-    dela.tipo === "treino" && !dela.registro.cancelado && Boolean(lerTreinoDe(linha)?.cancelado);
+  const la = lerTreinoDe(linha);
+  const cancelado = dela.tipo === "treino" && !dela.registro.cancelado && Boolean(la?.cancelado);
+  // Só se sabe com o treino de que ela partiu: a cópia pode já ser de outra mudança.
+  const partiu = antes?.revisao === dela.revisao ? lerTreinoDe(antes!) : undefined;
+  const soCancelou = cancelado && partiu !== undefined && ehIgual({ ...partiu, cancelado }, la!);
   return new NaoSubiu(falha, {
     rascunho,
     quem,
     quando: linha.mudouEm,
     foiEla: linha.mudouPor === alvo.pessoaId,
     cancelado,
+    soCancelou,
   });
 }
 
@@ -148,7 +153,7 @@ export async function arquivarNaEquipe(
   taticaId: string,
   arquivada: boolean,
 ): Promise<void> {
-  const feito = await pedirComo(pessoaId, ({ conteudo }) =>
+  const feito = await pedirComo(pessoaId, (conteudo) =>
     conteudo.arquivar(equipeId, taticaId, arquivada),
   );
   if ("falha" in feito) throw new NaoSubiu(feito.falha);
@@ -166,7 +171,7 @@ export async function apagarDaEquipe(
 ): Promise<"apagou" | "em treino"> {
   const linha = await acharLinha({ equipeId, pessoaId, tipo: "tatica", id: taticaId });
   if (!linha) return "apagou";
-  const feito = await pedirComo(pessoaId, ({ conteudo }) =>
+  const feito = await pedirComo(pessoaId, (conteudo) =>
     conteudo.apagarTatica(equipeId, taticaId, linha.revisao),
   );
   if ("falha" in feito) {
@@ -198,7 +203,7 @@ export async function mudarTreinoNaEquipe(
     const treino = linha && lerTreinoDe(linha);
     if (!linha || !treino) throw new NaoSubiu("apagada");
     const mudado = prepararTreino(mudar(treino));
-    const gravada = await pedirComo(pessoaId, ({ conteudo }) =>
+    const gravada = await pedirComo(pessoaId, (conteudo) =>
       conteudo.gravarTreino(equipeId, mudado, linha.revisao),
     );
     if ("valor" in gravada) return porNaCopia(alvo, mudado, gravada.valor);
@@ -214,7 +219,7 @@ export async function criarNaEquipe(deQuem: DeQuem, novo: Tatica | Treino): Prom
   const ehTreino = "roteiro" in novo;
   const registro = ehTreino ? prepararTreino(novo) : prepararTatica(novo);
   const alvo: Alvo = { ...deQuem, tipo: ehTreino ? "treino" : "tatica", id: novo.id };
-  const gravada = await pedirComo(pessoaId, ({ conteudo }) =>
+  const gravada = await pedirComo(pessoaId, (conteudo) =>
     ehTreino
       ? conteudo.gravarTreino(equipeId, registro as Treino, null)
       : conteudo.gravarTatica(equipeId, registro as Tatica, null),

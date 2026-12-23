@@ -95,6 +95,8 @@ export function criarConteudo(banco: Banco) {
   };
 }
 
+export type Conteudo = ReturnType<typeof criarConteudo>;
+
 const CONTANDO = { count: "exact" } as const;
 const POR_PEDIDO = 1000;
 
