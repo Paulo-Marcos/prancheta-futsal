@@ -33,7 +33,9 @@ A regra acima das outras: ninguém perde o que desenhou.
    antes o que se perde e apagam só o que o aviso citou. A da conta avisa também do "Já estudei" por enviar, e deixa o
    de outra pessoa. Se outra entrou enquanto o servidor respondia, só sai o que é de quem saiu. Quem pediu para sair não
    lê que a entrada deixou de valer, e a leitura que estava no ar não traz a equipe de volta: só se guarda o que se leu
-   de quem ainda está dentro. Nas outras a cópia some e o rascunho não:
+   de quem ainda está dentro. No aparelho, esse pedido só existe no lugar da sessão: se o app fechar antes de ela sair, a
+   pessoa segue dentro como se não tivesse pedido. Toda gravação, também criar, aceitar convite, sair da equipe e
+   excluí-la, descarta a leitura que começou antes dela; vale para a aba aberta, e não entre duas. Nas outras a cópia some e o rascunho não:
    - **Sessão recusada ou vencida**, pelo banco ou pelo próprio pacote de login: ele espera a pessoa entrar de novo e sobe com a revisão de onde partiu. O aviso diz
      o que falta enviar e deixa, em vez disso, guardar só no celular ou ver o que é só da pessoa sem mexer no que espera.
      O estudo pendente espera junto. Se quem entrar for outra pessoa, ou não der para
