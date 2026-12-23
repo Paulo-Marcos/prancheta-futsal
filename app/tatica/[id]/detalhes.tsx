@@ -2,21 +2,23 @@ import { router, useLocalSearchParams } from "expo-router";
 import Head from "expo-router/head";
 import { TaticaPropria } from "@/features/editor/TaticaPropria";
 import { TelaDeDetalhes } from "@/features/editor/TelaDeDetalhes";
-import { enderecarTatica, type Origem } from "@/features/taticas/enderecarTatica";
+import { enderecarTatica, type Abrir, type Origem } from "@/features/taticas/enderecarTatica";
 import { TelaNaoEncontrada } from "@/features/taticas/TelaNaoEncontrada";
 
 export default function RotaDosDetalhes() {
-  const { id, variante, treino } = useLocalSearchParams<{ id: string } & Origem>();
+  const { id, variante, treino, abrir } = useLocalSearchParams<{ id: string } & Origem & Abrir>();
   const daTatica = enderecarTatica(id, { variante, treino });
   return (
     <TaticaPropria id={id} emEdicao senao={<TelaNaoEncontrada />}>
-      {(tatica, { grupos, criarTipo, rascunho, novo, guardar, rascunhoDe }) => (
+      {(tatica, { lugar, grupos, criarTipo, rascunho, novo, guardar, rascunhoDe }) => (
         <>
           <Head>
             <title>{`Detalhes de ${tatica.nome} | Prancheta`}</title>
           </Head>
           <TelaDeDetalhes
             tatica={tatica}
+            abrirNosVideos={abrir === "videos"}
+            semVideo={Boolean(lugar?.equipe)}
             rascunho={rascunho}
             guarda={rascunhoDe(id)}
             grupos={grupos}

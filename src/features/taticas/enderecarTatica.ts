@@ -5,13 +5,15 @@ import type { Href } from "expo-router";
  * edição, senão a seta da tática deixa de levar ao treino.
  */
 export type Origem = { variante?: string; treino?: string };
+/** O que a tela de Detalhes já mostra aberto. */
+export type Abrir = { abrir?: "videos" };
 
 export function enderecarTatica(
   id: string,
-  { variante, treino }: Origem = {},
+  { variante, treino, abrir }: Origem & Abrir = {},
   tela: "" | "/editar" | "/detalhes" = "",
 ): Href {
-  const dados = Object.entries({ variante, treino })
+  const dados = Object.entries({ variante, treino, abrir })
     .filter(([, valor]) => valor)
     .map(([nome, valor]) => `${nome}=${encodeURIComponent(valor!)}`);
   return `/tatica/${id}${tela}${dados.length > 0 ? `?${dados.join("&")}` : ""}` as Href;

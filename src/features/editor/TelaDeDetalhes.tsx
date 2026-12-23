@@ -1,13 +1,15 @@
 import type { Href } from "expo-router";
 import { useRef, useState, type ComponentRef } from "react";
-import type { TextInput } from "react-native";
+import { useWindowDimensions, type TextInput } from "react-native";
 import { CampoDeTexto } from "@/compartilhado/controles/CampoDeTexto";
 import { Chips } from "@/compartilhado/controles/Chips";
+import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
 import type { GuardaDoRascunho } from "@/compartilhado/lugar/useGuarda";
 import { SISTEMAS, type Tatica } from "@/dominio/tatica/tatica";
 import { limparLinha } from "@/dominio/tatica/textos";
 import type { GrupoDeTipos } from "@/dominio/tatica/tipos";
 import { LIMITES, NOME_ESCRITO } from "@/dominio/tatica/limites";
+import { abrirVideos, CampoDeVideos, recuarDaFolha, type FolhaAberta } from "./CampoDeVideos";
 import { EscolhaDeTipo } from "./EscolhaDeTipo";
 import { Formulario, Grupo } from "./Formulario";
 import { JanelasDaGravacao } from "@/compartilhado/gravacao/JanelasDaGravacao";
@@ -26,18 +28,45 @@ type Props = {
   /** Diz se guardou. */
   aoSalvar: (tatica: Tatica) => Promise<boolean>;
   aoConcluir: () => void;
+  /** Já abre a folha de vídeos: a pessoa veio de "+ Vídeo". */
+  abrirNosVideos?: boolean;
+  /** Na equipe, enquanto o banco não guarda vídeo: o campo não aparece. */
+  semVideo?: boolean;
 };
+
+/** Abaixo disto, os cinco campos só cabem sem rolar com respiros menores. */
+const ALTURA_CONFORTAVEL = 640;
+const DUAS_LINHAS = 72;
 
 const OPCOES_DE_SISTEMA = SISTEMAS.map((sistema) => ({ valor: sistema as string, nome: sistema }));
 
 export function TelaDeDetalhes(props: Props) {
   const { tatica: original, rascunho, guarda, grupos, aoCriarTipo, volta } = props;
-  const { aoSalvar, aoConcluir } = props;
+  const { aoSalvar, aoConcluir, abrirNosVideos = false, semVideo = false } = props;
   const campo = useRef<ComponentRef<typeof TextInput>>(null);
   const [tatica, setTatica] = useState(rascunho ?? original);
   const nome = limparLinha(tatica.nome);
   const mudou = rascunho !== undefined || JSON.stringify(tatica) !== JSON.stringify(original);
-  const gravacao = useGravacao({ valor: tatica, mudou, gravar, aoConcluir, rascunho: guarda });
+  const { videos = [] } = tatica;
+  const [folha, setFolha] = useState(() =>
+    abrirNosVideos && !semVideo ? abrirVideos(videos) : null,
+  );
+  // A folha fecha e "Salvar tática" aparece no lugar do botão dela.
+  const { marcarMudanca, ehEco } = useEcoDoToque();
+  const gravacao = useGravacao({
+    valor: tatica,
+    mudou,
+    gravar,
+    aoConcluir,
+    recuar: folha ? () => mudarFolha(recuarDaFolha(folha)) : undefined,
+    rascunho: guarda,
+  });
+  const baixa = useWindowDimensions().height < ALTURA_CONFORTAVEL;
+
+  function mudarFolha(nova: FolhaAberta | null) {
+    if (nova === null) marcarMudanca();
+    setFolha(nova);
+  }
 
   async function gravar(): Promise<Resultado> {
     if (!nome) {
@@ -55,8 +84,9 @@ export function TelaDeDetalhes(props: Props) {
         volta={volta}
         acao={{
           nome: gravacao.salvando ? "Salvando…" : "Salvar tática",
-          aoTocar: gravacao.concluir,
+          aoTocar: () => !ehEco() && gravacao.concluir(),
         }}
+        apertado={baixa}
       >
         <CampoDeTexto
           ref={campo}
@@ -85,9 +115,19 @@ export function TelaDeDetalhes(props: Props) {
           rotulo="Orientação para a equipe"
           value={tatica.texto ?? ""}
           onChangeText={(texto) => setTatica({ ...tatica, texto: texto || undefined })}
-          alto={100}
+          alto={baixa ? DUAS_LINHAS : 100}
           maxLength={LIMITES.orientacao}
         />
+        {!semVideo && (
+          <CampoDeVideos
+            videos={videos}
+            aoMudar={(novos) =>
+              setTatica({ ...tatica, videos: novos.length > 0 ? novos : undefined })
+            }
+            folha={folha}
+            aoMudarFolha={mudarFolha}
+          />
+        )}
       </Formulario>
       <JanelasDaGravacao
         gravacao={gravacao}

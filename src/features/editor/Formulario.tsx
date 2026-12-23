@@ -12,11 +12,13 @@ type Props = {
   volta?: Volta;
   /** Fica sempre à vista, no pé da tela. */
   acao?: { nome: string; aoTocar: () => void };
+  /** Respiros menores, para caber em tela baixa. */
+  apertado?: boolean;
   children: ReactNode;
 };
 
 /** Tela de preencher: topo, campos que rolam e a ação presa embaixo. */
-export function Formulario({ titulo, volta, acao, children }: Props) {
+export function Formulario({ titulo, volta, acao, apertado = false, children }: Props) {
   const margens = useSafeAreaInsets();
   return (
     <KeyboardAvoidingView
@@ -26,14 +28,14 @@ export function Formulario({ titulo, volta, acao, children }: Props) {
       <Coluna style={{ paddingBottom: margens.bottom }}>
         <Topo titulo={titulo} volta={volta} />
         <ScrollView
-          contentContainerStyle={estilos.campos}
+          contentContainerStyle={[estilos.campos, apertado && estilos.camposApertados]}
           keyboardShouldPersistTaps="handled"
           style={estilos.rolagem}
         >
           {children}
         </ScrollView>
         {acao && (
-          <View style={estilos.rodape}>
+          <View style={[estilos.rodape, apertado && estilos.rodapeApertado]}>
             <Botao aoTocar={acao.aoTocar}>{acao.nome}</Botao>
           </View>
         )}
@@ -63,9 +65,11 @@ export function Grupo({ nome, cresce = false, children }: PropsDoGrupo) {
 const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.fundo },
   rolagem: { flex: 1 },
-  // Embaixo, quem separa é o rodapé: em 360x560 os campos cabem também com o aviso do nome.
+  // Embaixo, quem separa é o rodapé.
   campos: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 4, gap: 12 },
+  camposApertados: { paddingTop: 8, gap: 8 },
   rodape: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 20 },
+  rodapeApertado: { paddingTop: 8, paddingBottom: 12 },
   grupo: { gap: 6 },
   cresce: { flexGrow: 1 },
 });
