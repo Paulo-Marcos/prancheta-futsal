@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { bancoDe } from "./cliente";
 import { criarConteudo } from "./conteudo";
 import { estaSemSinal } from "./navegador";
+import { servidor } from "./servidor";
 
 /** O cliente de verdade, com a rede de mentira: em nome de quem cada pedido sai. */
 jest.mock("./configuracao", () => ({
@@ -9,7 +10,7 @@ jest.mock("./configuracao", () => ({
   CHAVE_PUBLICA: "chave-publica",
 }));
 
-jest.mock("./navegador", () => ({ estaSemSinal: jest.fn(() => false) }));
+jest.mock("./navegador", () => ({ estaSemSinal: jest.fn(() => false), irPara: jest.fn() }));
 
 const rede = jest.fn<Promise<Response>, [URL | string, RequestInit]>();
 const entrar = (id: string, validade = 3600) =>
@@ -71,4 +72,15 @@ it("a sessão venceu e não há rede para renovar: é a internet, e não outra c
   rede.mockRejectedValue(new TypeError("Failed to fetch"));
   jest.mocked(estaSemSinal).mockReturnValueOnce(true);
   expect(await apagar()).toEqual({ falha: "sem_internet" });
+});
+
+it("as equipes que ficam no aparelho são lidas só com a chave de quem as pediu", async () => {
+  rede.mockImplementation(async () => new Response("[]"));
+  await entrar("dani");
+  expect(await servidor.equipes.ler("dani")).toEqual({ valor: [] });
+  expect(new Set(chaves())).toEqual(new Set(["Bearer chave-de-dani"]));
+  rede.mockClear();
+  await entrar("edi");
+  expect(await servidor.equipes.ler("dani")).toEqual({ falha: "outra_conta" });
+  expect(rede).not.toHaveBeenCalled();
 });

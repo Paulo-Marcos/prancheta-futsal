@@ -10,8 +10,8 @@ import { cair } from "./cair";
 
 type Equipes = ReturnType<typeof criarEquipes>;
 
-/** Em nome de quem estiver dentro. Só para ler: toda gravação é de `equipesDe`. */
-export const equipesNoBanco: Pick<Equipes, "ler" | "verConvite"> = criarEquipes(banco);
+/** Em nome de quem estiver dentro, ou de ninguém: um convite se vê antes de entrar. O resto é `equipesDe`. */
+export const equipesNoBanco: Pick<Equipes, "verConvite"> = criarEquipes(banco);
 
 /**
  * Pede só como a conta que a tela mostra: se outra aba trocou de conta, a nova não se apaga nem entra
@@ -53,10 +53,15 @@ async function ler(falhaAoEntrar: Falha | null, trocas = 0): Promise<Situacao> {
   const conta = await lerConta();
   if ("falha" in conta) return { estado: "nao abriu", falha: conta.falha };
   if (conta.valor === null) return semEntrada(falhaAoEntrar, trocas);
-  const equipes = await equipesNoBanco.ler(conta.valor.pessoaId);
+  const { pessoaId } = conta.valor;
+  const equipes = await equipesDe(pessoaId).ler(pessoaId);
+  // Outra aba trocou de conta: vale a que ficou, e nada se guarda da outra.
+  const lerDeNovo = () => ler(falhaAoEntrar, trocas + 1);
   if ("valor" in equipes) {
     const { guardarMinhas } = await buscarPacote();
-    await guardarMinhas({ pessoaId: conta.valor.pessoaId, equipes: equipes.valor });
+    const dentro = await lerDonoDaSessao();
+    if (dentro !== null && dentro !== pessoaId) return lerDeNovo();
+    await guardarMinhas({ pessoaId, equipes: equipes.valor });
     return {
       estado: "dentro",
       conta: conta.valor,
@@ -64,9 +69,9 @@ async function ler(falhaAoEntrar: Falha | null, trocas = 0): Promise<Situacao> {
       escolhida: await lerEscolhida(),
     };
   }
+  if (equipes.falha === "outra_conta") return lerDeNovo();
   if (equipes.falha !== "entre_de_novo") return { estado: "nao abriu", falha: equipes.falha };
-  // Outra aba trocou de conta enquanto o banco respondia: vale a que ficou.
-  if (!(await cair(conta.valor.pessoaId))) return ler(falhaAoEntrar, trocas + 1);
+  if (!(await cair(pessoaId))) return lerDeNovo();
   return { estado: "fora", falha: "entre_de_novo" };
 }
 

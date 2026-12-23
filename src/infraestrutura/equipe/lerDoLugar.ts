@@ -74,7 +74,9 @@ export async function lerTaticasDoLugar(procurado?: Procurado): Promise<TaticasD
 /** As de um lugar, esteja a pessoa nele ou não. */
 export async function lerTaticasDe(equipeId: string | null): Promise<Pick<Guardadas, "taticas">> {
   if (equipeId === null) return taticasNoAparelho.ler();
-  return { taticas: separarTaticas((await lerCopia(equipeId))?.taticas ?? []).bons };
+  const pessoaId = (await lerMinhas())?.pessoaId;
+  const copia = pessoaId === undefined ? null : await lerCopia({ equipeId, pessoaId });
+  return { taticas: separarTaticas(copia?.taticas ?? []).bons };
 }
 
 export async function lerTreinosDoLugar(procurado?: Procurado): Promise<TreinosDoLugar> {
@@ -98,7 +100,10 @@ async function acharOnde(tipo: Alvo["tipo"], procurado?: Procurado): Promise<Ond
   if (!EQUIPE_LIGADA) return { lugar: null, copia: null, saida: null };
   const achada = await (procurado ? irAteOndeEsta(procurado) : lerEquipeAtiva());
   // Sem cópia não há o que mostrar: espera a primeira.
-  if (achada && !(await lerCopia(achada.id))) await atualizar(achada.id);
+  const quem = (await lerMinhas())?.pessoaId;
+  if (achada && quem && !(await lerCopia({ equipeId: achada.id, pessoaId: quem }))) {
+    await atualizar(achada.id);
+  }
   // A ida ao servidor pode ter mudado as equipes da pessoa.
   const saida = await conferirSaida();
   const [equipe, minhas] = await Promise.all([lerEquipeAtiva(), lerMinhas()]);
@@ -107,7 +112,7 @@ async function acharOnde(tipo: Alvo["tipo"], procurado?: Procurado): Promise<Ond
     return { lugar: null, copia: null, saida };
   }
   const { pessoaId } = minhas;
-  const copia = equipe && (await lerCopia(equipe.id));
+  const copia = equipe && (await lerCopia({ equipeId: equipe.id, pessoaId }));
   const linhas = (tipo === "tatica" ? copia?.taticas : copia?.treinos) ?? [];
   const [taticasNoCelular, treinosNoCelular] = await Promise.all([
     contarNoCelular("tatica"),
@@ -172,7 +177,7 @@ async function irAteOndeEsta(procurado: Procurado): Promise<Equipe | null> {
 }
 
 async function estaNaEquipe({ tipo, id }: Procurado, deQuem: DeQuem): Promise<boolean> {
-  const copia = await lerCopia(deQuem.equipeId);
+  const copia = await lerCopia(deQuem);
   const linhas = tipo === "tatica" ? copia?.taticas : copia?.treinos;
   if (linhas?.some((linha) => linha.id === id)) return true;
   return (await listarRascunhos(deQuem)).some(

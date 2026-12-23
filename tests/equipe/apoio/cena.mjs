@@ -49,7 +49,11 @@ export async function montarAparelho(api, pessoaInicial) {
       pessoa = null;
       return true;
     },
-    equipes: criarEquipes(abrirBanco()),
+    equipes: {
+      ...criarEquipes(abrirBanco()),
+      // Como em servidor.ts: a leitura que fica no aparelho é de uma pessoa só.
+      ler: (pessoaId) => criarEquipes(abrirBanco(pessoaId)).ler(pessoaId),
+    },
     conteudoDe: (pessoaId) => app.conteudo.criarConteudo(abrirBanco(pessoaId)),
   };
   app.ligacao.ligarServidor(async () => servidor);

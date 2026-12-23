@@ -44,16 +44,20 @@ export async function lerParaLevar(equipeId: string | undefined): Promise<ParaLe
     pode(meuPapel, "editarConteudo"),
   );
   const equipe = equipes.find(({ id }) => id === equipeId) ?? equipes[0] ?? null;
-  const lido = equipe ? await compararLugares(equipe.id) : { falha: "sem_permissao" as const };
-  return { equipes, equipe, pessoaId: minhas?.pessoaId ?? "", lido };
+  const pessoaId = minhas?.pessoaId ?? "";
+  const lido = equipe
+    ? await compararLugares({ equipeId: equipe.id, pessoaId })
+    : { falha: "sem_permissao" as const };
+  return { equipes, equipe, pessoaId, lido };
 }
 
-async function compararLugares(equipeId: string): Promise<{ onde: Onde } | { falha: Falha }> {
+async function compararLugares(deQuem: DeQuem): Promise<{ onde: Onde } | { falha: Falha }> {
+  const { equipeId } = deQuem;
   const falha = await atualizarDeNovo(equipeId);
   if (falha !== null) return { falha };
   const [doCelular, copia, levadas] = await Promise.all([
     lerDoCelular(),
-    lerCopia(equipeId),
+    lerCopia(deQuem),
     lerLevadas(equipeId),
   ]);
   const daEquipe = {
@@ -99,7 +103,7 @@ export async function levar(
   aoAndar: (feitos: number, total: number) => void,
 ): Promise<Levou | { falha: Falha }> {
   const { equipeId } = deQuem;
-  const lido = await compararLugares(equipeId);
+  const lido = await compararLugares(deQuem);
   if ("falha" in lido) return lido;
   const envios = planejarEnvios(lido.onde, marcados, sortearId);
   const faltaram: Faltou[] = [];

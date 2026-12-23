@@ -337,3 +337,53 @@ test("ver o que é só dela não perde a volta: ao entrar, ela está onde ficou 
   const { lugar } = await app.verTaticas();
   assert.deepEqual([lugar.equipe?.nome, lugar.rascunhos.length], ["Azul", 1]);
 });
+
+test("a cópia é de quem a leu: a que a aba da Dani guarda depois não aparece para o Edi", async () => {
+  await taticasDe(dani).marcar("estudo", "a1", true);
+  await app.verTaticas();
+  const daDani = await app.copia.lerCopia(emNomeDe(dani));
+  assert.equal(daDani.estudos.length, 1);
+  await trocarDeConta();
+  const vistas = (await app.verTaticas()).taticas.map(({ nome }) => nome);
+  const taticas = daDani.taticas.map((linha) => ({
+    ...linha,
+    revisao: "de-antes",
+    documento: montarTatica("a1", { nome: "Leitura da Dani" }),
+  }));
+  await app.copia.guardarCopia(emNomeDe(dani), { ...daDani, taticas });
+  app.mudarRede("fora");
+  assert.deepEqual(
+    (await app.verTaticas()).taticas.map(({ nome }) => nome),
+    vistas,
+  );
+  // Nem no aparelho cheio, em que ela fica na memória.
+  app.memoria.lotar(() => true);
+  await app.copia.guardarCopia(emNomeDe(dani), { ...daDani, taticas, treinos: [] });
+  assert.deepEqual(
+    (await app.verTaticas()).taticas.map(({ nome }) => nome),
+    vistas,
+  );
+  // E sair da equipe leva as duas.
+  app.memoria.lotar(() => false);
+  await app.copia.apagarCopia(equipe);
+  assert.equal(await app.copia.lerCopia(emNomeDe(dani)), null);
+  assert.equal(await app.copia.lerCopia(emNomeDe(edi)), null);
+});
+
+test("o Edi entra enquanto a Dani resolve o conflito: ela ouve isso, e não que apagaram a tática", async () => {
+  const doEdi = await montarAparelho(api, edi);
+  await doEdi.entrar(edi);
+  await doEdi.verTaticas();
+  await doEdi.porLugar
+    .taticasDoLugar(emNomeDe(edi))
+    .guardar(montarTatica("a1", { nome: "Do Edi" }), revisoes.a1);
+  const trocarAoLer = () =>
+    app.entrarNoMeio((pedido) => pedido === "ler_taticas" && app.trocarSessao(edi));
+  const minha = montarTatica("a1", { nome: "Da Dani" });
+  await recusar(taticasDe(dani).guardar(minha, revisoes.a1), "mudou_no_servidor");
+  const alvo = { ...emNomeDe(dani), tipo: "tatica", id: "a1" };
+  trocarAoLer();
+  const recusa = await recusar(app.gravacao.enviarRascunho(alvo), "outra_conta");
+  assert.equal(recusa.rascunho.nome, "Da Dani");
+  assert.equal((await noBanco("tatica"))[0].documento?.nome ?? "Do Edi", "Do Edi");
+});

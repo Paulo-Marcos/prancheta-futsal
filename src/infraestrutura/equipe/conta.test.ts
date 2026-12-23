@@ -130,7 +130,7 @@ it("sair apaga tudo da conta e nada da pessoa, mesmo sem internet", async () => 
   await entrar();
   await guardarConvite(CODIGO);
   await AsyncStorage.setItem("prancheta:equipe:algo-novo", "de uma versão que ainda vem");
-  expect(await sair()).toEqual({ valor: null });
+  expect(await sair("p1")).toEqual({ valor: null });
   expect(await guardados()).toEqual(DA_PESSOA);
   expect(await lerConta()).toEqual({ valor: null });
 });
@@ -217,19 +217,65 @@ it("sair com a sessão vencida e a rede caindo não espera, e a renovação atra
   let chegar!: (resposta: Response) => void;
   rede.mockReturnValueOnce(new Promise((pronto) => (chegar = pronto)));
   const lendo = lerConta();
-  expect(await sair()).toEqual({ valor: null });
+  expect(await sair("p1")).toEqual({ valor: null });
   chegar(new Response(JSON.stringify(sessao())));
   await lendo;
   await new Promise((pronto) => setTimeout(pronto, 50));
   expect(await guardados()).toEqual(DA_PESSOA);
 }, 10_000);
 
+describe("sair quando outra pessoa já entrou neste aparelho", () => {
+  const DE_P1 = "prancheta:equipe:rascunho:leoes:p1:tatica:a1";
+  const DE_P2 = {
+    "prancheta:equipe:sessao": JSON.stringify({
+      ...sessao(),
+      access_token: "de-p2",
+      user: { id: "p2" },
+    }),
+    "prancheta:equipe:minhas": JSON.stringify({ pessoaId: "p2", equipes: [] }),
+    "prancheta:equipe:escolhida": "leoes",
+    "prancheta:equipe:copia:leoes:p2": "{}",
+    "prancheta:equipe:rascunho:leoes:p2:tatica:a1": "o que ela desenhou",
+    "prancheta:equipe:estudo:leoes:p2:a1": "sim",
+  };
+  /** Menos o segredo de cada ida ao Google, que ninguém mais usa. */
+  const semSegredos = async () =>
+    Object.fromEntries(
+      Object.entries(await guardados()).filter(([chave]) => !chave.endsWith("code-verifier")),
+    );
+  const entrarNoLugar = () => AsyncStorage.multiSet(Object.entries(DE_P2));
+
+  it("só tira o que a primeira soube que perderia", async () => {
+    await entrar();
+    await AsyncStorage.setItem(DE_P1, "avisado");
+    await entrarNoLugar();
+    const pedidos = rede.mock.calls.length;
+    expect(await sair("p1", [DE_P1])).toEqual({ valor: null });
+    expect(await semSegredos()).toEqual({ ...DA_PESSOA, ...DE_P2 });
+    // E a sessão dela não se encerra no servidor.
+    expect(rede).toHaveBeenCalledTimes(pedidos);
+  });
+
+  it("entrando enquanto a sessão vencida da primeira se renova, também", async () => {
+    await entrarComGoogle("/equipe");
+    responder({ ...sessao(-10), refresh_token: "de-p1" });
+    await concluirEntrada({ code: "codigo" });
+    await AsyncStorage.setItem(DE_P1, "avisado");
+    rede.mockImplementationOnce(async () => {
+      await entrarNoLugar();
+      return new Response(JSON.stringify(sessao()));
+    });
+    expect(await sair("p1", [DE_P1])).toEqual({ valor: null });
+    expect(await semSegredos()).toEqual({ ...DA_PESSOA, ...DE_P2 });
+  });
+});
+
 it("se o aparelho não apagar, sair diz que não deu", async () => {
   await entrar();
   const apagar = jest.mocked(AsyncStorage.multiRemove);
   const deVerdade = apagar.getMockImplementation();
   apagar.mockRejectedValue(new Error("não deu"));
-  expect(await sair()).toEqual({ falha: "defeito" });
+  expect(await sair("p1")).toEqual({ falha: "defeito" });
   apagar.mockImplementation(deVerdade);
 });
 

@@ -1,4 +1,4 @@
-import { banco, bancoDe } from "./cliente";
+import { bancoDe } from "./cliente";
 import { encerrarSessao, lerConta } from "./conta";
 import { criarConteudo } from "./conteudo";
 import { criarEquipes } from "./equipes";
@@ -7,10 +7,9 @@ import { criarEquipes } from "./equipes";
 export const servidor = {
   lerConta,
   encerrarSessao,
-  equipes: criarEquipes(banco),
-  /** Em nome de uma pessoa só: o que uma fez não vai para a equipe como se fosse de outra. */
+  // Em nome de uma pessoa só: o que uma fez não vai para a equipe como se fosse de outra, e o que uma lê
+  // não fica no aparelho como se fosse da outra.
+  equipes: { ler: (pessoaId: string) => criarEquipes(bancoDe(pessoaId)).ler(pessoaId) },
   conteudoDe: (pessoaId: string) => criarConteudo(bancoDe(pessoaId)),
 };
-export type Servidor = Pick<typeof servidor, "lerConta" | "encerrarSessao" | "conteudoDe"> & {
-  equipes: Pick<typeof servidor.equipes, "ler">;
-};
+export type Servidor = typeof servidor;

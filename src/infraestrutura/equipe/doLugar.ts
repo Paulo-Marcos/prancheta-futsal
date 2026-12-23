@@ -14,7 +14,6 @@ import type { Taticas, Treinos } from "./soNoAparelho";
 
 /** Onde se grava numa equipe, e em nome de quem abriu a tela. */
 export function taticasDoLugar(deQuem: DeQuem): Taticas {
-  const { equipeId } = deQuem;
   return {
     guardar: async (registro, revisao) => ({
       revisao: await gravarNaEquipe(deQuem, { tipo: "tatica", registro, revisao, pronto: true }),
@@ -38,7 +37,7 @@ export function taticasDoLugar(deQuem: DeQuem): Taticas {
     },
     async conferirUso(id) {
       const { bons, danificados, futuros } = separarTreinos(
-        (await lerCopia(equipeId))?.treinos ?? [],
+        (await lerCopia(deQuem))?.treinos ?? [],
       );
       return acharUso(id, { lidos: bons, semAbrir: danificados.length + futuros.length });
     },

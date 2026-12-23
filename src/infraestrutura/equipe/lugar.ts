@@ -64,7 +64,7 @@ export async function guardarMinhas(minhas: Minhas): Promise<void> {
     await AsyncStorage.removeItem(CHAVE_DA_SAIDA);
   }
   for (const { id } of sairam) {
-    await esquecerEquipe(id);
+    await esquecerEquipe(id, mesmaPessoa ? undefined : minhas.pessoaId);
     // O estudo de outra pessoa espera ela voltar.
     if (mesmaPessoa) await apagarEstudos({ equipeId: id, pessoaId: minhas.pessoaId });
   }
@@ -99,8 +99,8 @@ export async function deixarEquipe(equipeId: string, avisados: readonly Alvo[]):
 }
 
 /** Tudo da equipe, menos o que alguém fez e ela ainda não viu. */
-async function esquecerEquipe(equipeId: string): Promise<void> {
-  await apagarCopia(equipeId);
+async function esquecerEquipe(equipeId: string, menosDe?: string): Promise<void> {
+  await apagarCopia(equipeId, menosDe);
   await AsyncStorage.removeItem(chaveDasLevadas(equipeId));
 }
 

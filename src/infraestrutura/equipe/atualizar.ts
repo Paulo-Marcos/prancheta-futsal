@@ -37,11 +37,16 @@ export function atualizar(equipeId: string): Promise<boolean> {
   return ida;
 }
 
-/** Depois de uma recusa: a leitura em andamento pode ser de antes dela. */
-export async function atualizarDeNovo(equipeId: string): Promise<Falha | null> {
+/**
+ * Depois de uma recusa: a leitura em andamento pode ser de antes dela. Para quem vai decidir por
+ * `pessoaId` com o que veio, a leitura de outra pessoa que entrou não serve.
+ */
+export async function atualizarDeNovo(equipeId: string, pessoaId?: string): Promise<Falha | null> {
   contarGravacao();
   await atualizar(equipeId);
-  return ultima.get(equipeId) ?? null;
+  const falha = ultima.get(equipeId) ?? null;
+  if (falha !== null || pessoaId === undefined) return falha;
+  return (await lerMinhas())?.pessoaId === pessoaId ? null : "outra_conta";
 }
 
 async function trazer(equipeId: string): Promise<boolean> {
@@ -60,7 +65,8 @@ async function trazer(equipeId: string): Promise<boolean> {
   const mudouGente = await guardarSeMudou(conta, equipes);
   // Quem não está mais na equipe não guarda nada dela.
   if (!equipes.some(({ id }) => id === equipeId)) return true;
-  const mudouCopia = await guardarCopia(equipeId, manterIguais(await lerCopia(equipeId), copia));
+  const deQuem = { equipeId, pessoaId: conta.pessoaId };
+  const mudouCopia = await guardarCopia(deQuem, manterIguais(await lerCopia(deQuem), copia));
   return mudouGente || mudouCopia || falhaDeAntes !== null;
 }
 

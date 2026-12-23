@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, render, screen, userEvent } from "@testing-library/react-native";
 import type { Papel } from "@/dominio/equipe/papeis";
+import { criarTatica } from "@/dominio/tatica/criar";
 import { rotas } from "./equipeDeTeste";
 import { TelaDeConvite } from "./TelaDeConvite";
 import { TelaDeEquipe } from "./TelaDeEquipe";
@@ -55,6 +56,9 @@ function trocarNoMeio() {
 
 type Pedido = { tabela: string; metodo: string; quem: string | null };
 let gravacoes: Pedido[] = [];
+let leituras: Pedido[] = [];
+/** O que acontece neste celular enquanto o banco responde ao próximo pedido desta tabela. */
+let noAr: { tabela: string; fazer: () => Promise<unknown> } | null = null;
 
 /** O banco: aceita tudo de qualquer pessoa, e anota quem pediu para gravar. */
 function abrirRede(papelDeDani: Papel, sozinha: boolean) {
@@ -64,7 +68,7 @@ function abrirRede(papelDeDani: Papel, sozinha: boolean) {
     ...(sozinha ? [] : [{ pessoa_id: "cris", papel: "atleta" }]),
     ...(papelDeDani === "dono" ? [] : [{ pessoa_id: "rafa", papel: "dono" }]),
   ].map((este) => ({ ...este, equipe_id: "leoes", posicao: null }));
-  const leituras: Record<string, unknown[]> = {
+  const tabelas: Record<string, unknown[]> = {
     equipe: [{ id: "leoes", nome: "Leões" }],
     membro: membros,
     perfil: Object.entries(NOMES).map(([id, nome]) => ({ id, nome })),
@@ -81,15 +85,19 @@ function abrirRede(papelDeDani: Papel, sozinha: boolean) {
     const metodo = opcoes.method ?? "GET";
     if (!pathname.startsWith("/rest/v1/")) return new Response("{}");
     const tabela = pathname.split("/").at(-1)!;
-    const linhas = leituras[tabela] ?? [];
+    const linhas = tabelas[tabela] ?? [];
+    const quem = new Headers(opcoes.headers).get("Authorization");
+    if (noAr?.tabela === tabela) {
+      const { fazer } = noAr;
+      noAr = null;
+      await fazer();
+    }
     if (metodo === "HEAD") {
       return new Response(null, { headers: { "content-range": `*/${linhas.length}` } });
     }
+    if (metodo === "GET") leituras.push({ tabela, metodo, quem });
     if (metodo === "GET") return new Response(JSON.stringify(linhas));
-    if (tabela !== "ver_convite") {
-      const quem = new Headers(opcoes.headers).get("Authorization");
-      gravacoes.push({ tabela, metodo, quem });
-    }
+    if (tabela !== "ver_convite") gravacoes.push({ tabela, metodo, quem });
     const resposta = pathname.includes("/rpc/") ? (funcoes[tabela] ?? null) : [{ id: "x" }];
     return new Response(JSON.stringify(resposta));
   }) as typeof fetch;
@@ -247,5 +255,105 @@ describe.each(GRAVACOES)("$nome", (gravacao) => {
     expect(trocou).toBe(true);
     expect(pedidos()).toEqual(gravacao.emDuasIdas ? [] : [gravacao.pedido]);
     expect(gravacoes.filter(({ quem }) => quem !== "Bearer chave-de-dani")).toEqual([]);
+  });
+});
+
+describe("o que é de quem entrou fica como está", () => {
+  const rascunhoDe = (id: string) => `prancheta:equipe:rascunho:leoes:${id}:tatica:a1`;
+  const desenhar = (nome: string) =>
+    JSON.stringify({
+      tipo: "tatica",
+      registro: criarTatica({ id: "a1", nome, tipo: "Rotação", formacao: "3-1" }),
+      revisao: null,
+      pronto: true,
+    });
+  const DO_EDI = {
+    [rascunhoDe("edi")]: desenhar("Do Edi"),
+    "prancheta:equipe:estudo:leoes:edi:a1": "sim",
+    "prancheta:equipe:copia:leoes:edi": JSON.stringify({ taticas: [], treinos: [], estudos: [] }),
+    "prancheta:equipe:escolhida": "leoes",
+    "prancheta:equipe:convite": CODIGO,
+  };
+  /** Edi entra por outra aba, e já fez coisas na equipe. */
+  async function entrarComTrabalho() {
+    await entrar("edi");
+    await AsyncStorage.multiSet(Object.entries(DO_EDI));
+  }
+  async function conferirQueFicou() {
+    const guardados = Object.fromEntries(
+      await AsyncStorage.multiGet([SESSAO, ...Object.keys(DO_EDI)]),
+    );
+    expect(guardados).toEqual({ ...DO_EDI, [SESSAO]: expect.stringContaining("chave-de-edi") });
+    expect(await AsyncStorage.getAllKeys()).not.toContain("prancheta:tatica:a1");
+  }
+  async function abrirComPendente() {
+    await AsyncStorage.clear();
+    await entrar("dani");
+    await AsyncStorage.setItem(rascunhoDe("dani"), desenhar("Da Dani"));
+    abrirRede("editor", false);
+    rotas.parametros = {};
+    await render(<TelaDeEquipe />);
+    await dar("Sua conta");
+  }
+
+  it("excluir a conta com outra pessoa entrando enquanto o pedido está no ar", async () => {
+    await abrirComPendente();
+    await dar("Excluir minha conta");
+    noAr = { tabela: "excluir_conta", fazer: entrarComTrabalho };
+    await dar("Excluir minha conta");
+    await passar();
+    await conferirQueFicou();
+    // Do que é de quem excluiu, sai o que o aviso disse que sairia.
+    expect(await AsyncStorage.getItem(rascunhoDe("dani"))).toBeNull();
+    await dar("Sua conta");
+    expect(screen.getByText("edi@exemplo.test")).toBeOnTheScreen();
+  });
+
+  it("“Sair da conta” com outra pessoa já dentro", async () => {
+    await abrirComPendente();
+    await dar("Sair da conta");
+    await entrarComTrabalho();
+    await dar("Sair mesmo assim");
+    await passar();
+    await conferirQueFicou();
+    expect(await AsyncStorage.getItem(rascunhoDe("dani"))).toBeNull();
+    await dar("Sua conta");
+    expect(screen.getByText("edi@exemplo.test")).toBeOnTheScreen();
+  });
+});
+
+describe("a leitura das equipes, que fica no aparelho", () => {
+  const minhas = async () =>
+    JSON.parse((await AsyncStorage.getItem("prancheta:equipe:minhas")) ?? "null");
+  const guardadasPara = () =>
+    jest
+      .mocked(AsyncStorage.setItem)
+      .mock.calls.filter(([chave]) => chave === "prancheta:equipe:minhas")
+      .map(([, valor]) => JSON.parse(valor).pessoaId);
+
+  it.each([
+    ["entre a conferência e o envio", ["edi"], trocarNoMeio],
+    [
+      "enquanto o banco responde",
+      ["dani", "edi"],
+      () => (noAr = { tabela: "perfil", fazer: () => entrar("edi") }),
+    ],
+  ])("outra pessoa entra %s: só se guarda a de quem ficou", async (_, leram, trocar) => {
+    await AsyncStorage.clear();
+    await entrar("dani");
+    abrirRede("dono", false);
+    rotas.parametros = {};
+    jest.mocked(AsyncStorage.setItem).mockClear();
+    leituras = [];
+    trocar();
+    await render(<TelaDeEquipe />);
+    await passar();
+    // Nenhuma leitura pedida por uma sai com a chave da outra, nem para ser jogada fora.
+    const quemLeu = leituras.filter(({ tabela }) => tabela === "equipe").map(({ quem }) => quem);
+    expect(quemLeu).toEqual(leram.map((id) => `Bearer chave-de-${id}`));
+    expect(guardadasPara()).toEqual(["edi"]);
+    expect((await minhas()).equipes[0].meuPapel).toBe("editor");
+    await dar("Sua conta");
+    expect(screen.getByText("edi@exemplo.test")).toBeOnTheScreen();
   });
 });

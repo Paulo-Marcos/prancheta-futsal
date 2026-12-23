@@ -106,7 +106,7 @@ export function entrarCom(...equipes: Equipe[]) {
     pedido.mockReset().mockResolvedValue(valor(null));
   }
   // Como a de verdade: tira do aparelho o que é da conta.
-  conta.sair.mockImplementation(async (avisados) =>
+  conta.sair.mockImplementation(async (_dono, avisados) =>
     valor(await apagarDaConta(avisados).then(() => null)),
   );
   banco.ler.mockResolvedValue(valor(equipes));

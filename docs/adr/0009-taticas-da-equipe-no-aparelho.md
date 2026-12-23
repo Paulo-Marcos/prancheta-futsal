@@ -10,7 +10,7 @@ A regra acima das outras: ninguém perde o que desenhou.
 1. **Um lugar por vez**, lembrado no aparelho: uma das equipes da pessoa ou "Só neste celular". Ele escolhe de onde
    se lê e para onde se grava, e as telas não sabem qual é. Quem não tem equipe não vê nada disso. Um endereço de algo
    que está em outro lugar da pessoa abre lá, e ela passa a estar lá.
-2. **Ler é da cópia; o servidor vem depois.** Cada equipe tem uma cópia inteira no aparelho, numa chave só. A tela
+2. **Ler é da cópia; o servidor vem depois.** Cada equipe tem uma cópia inteira no aparelho, numa chave só, de quem a leu. A tela
    abre com ela, sem esperar o código que fala com o banco, e busca o novo ao abrir, ao voltar ao app e depois de
    gravar. Sem relógio e sem tempo real. O que não abre neste app continua na cópia como veio, e nunca é regravado.
 3. **Gravar é no servidor; até ele confirmar, é rascunho.** O rascunho nasce na primeira mudança, guarda a revisão de
@@ -63,6 +63,7 @@ mesma jogada daria um desenho que nenhuma fez.
 
 - Tudo fica sob `prancheta:equipe:`: a cópia, com os nomes e papéis de quem está na equipe, os rascunhos, os estudos
   pendentes e o que já foi levado. Sair da conta apaga, menos rascunho e estudo que o aviso não citou.
+  Se outra pessoa já entrou por outra aba, o que é dela fica como está.
 - Quem tem equipe vê a cópia, e não os exemplos, já no primeiro desenho: um script no `<head>` os esconde, como faz
   com os arquivados. Só vai na exportação com o banco.
 - `src/compartilhado` e as telas nunca importam o servidor: `ligacao.ts` recebe dele, de `app/_layout.tsx`, o jeito de

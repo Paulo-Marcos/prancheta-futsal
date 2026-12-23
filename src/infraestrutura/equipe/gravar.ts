@@ -75,7 +75,10 @@ async function explicar(alvo: Alvo, dela: Rascunho, falha: Motivo): Promise<NaoS
   const soOMotivo = new NaoSubiu(falha, { rascunho });
   if (falha !== "mudou_no_servidor" && falha !== "sem_permissao") return soOMotivo;
   const antes = await acharLinha(alvo);
-  if ((await atualizarDeNovo(alvo.equipeId)) !== null) return soOMotivo;
+  const semVer = await atualizarDeNovo(alvo.equipeId, alvo.pessoaId);
+  if (semVer !== null) {
+    return semVer === "outra_conta" ? new NaoSubiu(semVer, { rascunho }) : soOMotivo;
+  }
   const equipe = (await lerMinhas())?.equipes.find(({ id }) => id === alvo.equipeId);
   if (falha === "sem_permissao") {
     const semPapel = !equipe ? "saiu" : pode(equipe.meuPapel, "editarConteudo") ? null : "mudou";
@@ -106,7 +109,7 @@ export async function trocarPelaMinha(alvo: Alvo): Promise<void> {
   const rascunho = await lerRascunho(alvo);
   if (!rascunho) return;
   const deQuem = { rascunho: { ...alvo, nome: nomearRascunho(rascunho) } };
-  const falha = await atualizarDeNovo(alvo.equipeId);
+  const falha = await atualizarDeNovo(alvo.equipeId, alvo.pessoaId);
   if (falha !== null) throw new NaoSubiu(falha, deQuem);
   const linha = await acharLinha(alvo);
   if (!linha) throw new NaoSubiu("apagada", deQuem);
@@ -149,15 +152,16 @@ export async function passarParaOCelular(alvo: Alvo): Promise<boolean> {
 }
 
 export async function arquivarNaEquipe(
-  { equipeId, pessoaId }: DeQuem,
+  deQuem: DeQuem,
   taticaId: string,
   arquivada: boolean,
 ): Promise<void> {
+  const { equipeId, pessoaId } = deQuem;
   const feito = await pedirComo(pessoaId, (conteudo) =>
     conteudo.arquivar(equipeId, taticaId, arquivada),
   );
   if ("falha" in feito) throw new NaoSubiu(feito.falha);
-  await mudarCopia(equipeId, (copia) => ({
+  await mudarCopia(deQuem, (copia) => ({
     ...copia,
     taticas: copia.taticas.map((linha) =>
       linha.id === taticaId ? { ...linha, arquivada } : linha,
@@ -166,10 +170,11 @@ export async function arquivarNaEquipe(
 }
 
 export async function apagarDaEquipe(
-  { equipeId, pessoaId }: DeQuem,
+  deQuem: DeQuem,
   taticaId: string,
 ): Promise<"apagou" | "em treino"> {
-  const linha = await acharLinha({ equipeId, pessoaId, tipo: "tatica", id: taticaId });
+  const { equipeId, pessoaId } = deQuem;
+  const linha = await acharLinhaDaTela({ ...deQuem, tipo: "tatica", id: taticaId });
   if (!linha) return "apagou";
   const feito = await pedirComo(pessoaId, (conteudo) =>
     conteudo.apagarTatica(equipeId, taticaId, linha.revisao),
@@ -180,7 +185,7 @@ export async function apagarDaEquipe(
     if (feito.falha === "mudou_no_servidor") await atualizarDeNovo(equipeId);
     throw new NaoSubiu(feito.falha);
   }
-  await mudarCopia(equipeId, (copia) => ({
+  await mudarCopia(deQuem, (copia) => ({
     ...copia,
     taticas: copia.taticas.filter(({ id }) => id !== taticaId),
   }));
@@ -199,7 +204,7 @@ export async function mudarTreinoNaEquipe(
   const { equipeId, pessoaId } = deQuem;
   const alvo: Alvo = { ...deQuem, tipo: "treino", id: treinoId };
   for (let tentativa = 1; ; tentativa++) {
-    const linha = await acharLinha(alvo);
+    const linha = await acharLinhaDaTela(alvo);
     const treino = linha && lerTreinoDe(linha);
     if (!linha || !treino) throw new NaoSubiu("apagada");
     const mudado = prepararTreino(mudar(treino));
@@ -208,7 +213,7 @@ export async function mudarTreinoNaEquipe(
     );
     if ("valor" in gravada) return porNaCopia(alvo, mudado, gravada.valor);
     if (gravada.falha !== "mudou_no_servidor" || tentativa === 2) throw new NaoSubiu(gravada.falha);
-    const falha = await atualizarDeNovo(equipeId);
+    const falha = await atualizarDeNovo(equipeId, pessoaId);
     if (falha !== null) throw new NaoSubiu(falha);
   }
 }
@@ -228,15 +233,24 @@ export async function criarNaEquipe(deQuem: DeQuem, novo: Tatica | Treino): Prom
   await porNaCopia(alvo, registro, gravada.valor);
 }
 
-async function acharLinha({ equipeId, tipo, id }: Alvo): Promise<Linha | undefined> {
-  const copia = await lerCopia(equipeId);
+async function acharLinha(alvo: Alvo): Promise<Linha | undefined> {
+  const { tipo, id } = alvo;
+  const copia = await lerCopia(alvo);
   const linhas: readonly Linha[] = (tipo === "tatica" ? copia?.taticas : copia?.treinos) ?? [];
   return linhas.find((linha) => linha.id === id);
 }
 
+/** Se outra pessoa entrou, a cópia de quem a tela mostra já saiu daqui: não é que apagaram. */
+async function acharLinhaDaTela(alvo: Alvo): Promise<Linha | undefined> {
+  const linha = await acharLinha(alvo);
+  const dentro = linha ? alvo.pessoaId : (await lerMinhas())?.pessoaId;
+  if (dentro !== undefined && dentro !== alvo.pessoaId) throw new NaoSubiu("outra_conta");
+  return linha;
+}
+
 /** A tela já mostra o que o servidor confirmou, sem esperar a próxima leitura. */
 async function porNaCopia(alvo: Alvo, documento: Tatica | Treino, revisao: string): Promise<void> {
-  const { equipeId, pessoaId, tipo, id } = alvo;
+  const { pessoaId, tipo, id } = alvo;
   const linha: Linha = {
     id,
     documento,
@@ -244,7 +258,7 @@ async function porNaCopia(alvo: Alvo, documento: Tatica | Treino, revisao: strin
     mudouEm: new Date().toISOString(),
     mudouPor: pessoaId,
   };
-  await mudarCopia(equipeId, (copia) =>
+  await mudarCopia(alvo, (copia) =>
     tipo === "tatica"
       ? {
           ...copia,
@@ -265,8 +279,8 @@ function trocarLinha<L extends Linha>(linhas: readonly L[], nova: L): L[] {
   return [...linhas, nova].sort((a, b) => (a.id < b.id ? 1 : -1));
 }
 
-async function mudarCopia(equipeId: string, mudar: (copia: Copia) => Copia): Promise<void> {
+async function mudarCopia(deQuem: DeQuem, mudar: (copia: Copia) => Copia): Promise<void> {
   contarGravacao();
-  const copia = await lerCopia(equipeId);
-  if (copia) await guardarCopia(equipeId, mudar(copia));
+  const copia = await lerCopia(deQuem);
+  if (copia) await guardarCopia(deQuem, mudar(copia));
 }

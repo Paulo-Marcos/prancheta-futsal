@@ -40,7 +40,7 @@ export function FolhaDaConta(props: Props) {
   const { conta, equipes, equipe, reler, aoExcluir, aoEscolherQuemFica, aoFechar } = props;
   const [saida, setSaida] = useState<"da conta" | "da equipe" | "excluir" | null>(null);
   const { acharPendentes, acharAoSairDaConta } = usePendentes(conta.pessoaId, equipes);
-  const sairDaConta = () => sair(acharAoSairDaConta().chaves);
+  const sairDaConta = () => sair(conta.pessoaId, acharAoSairDaConta().chaves);
   const envio = useEnvio(reler);
   const voltar = () => setSaida(null);
 
