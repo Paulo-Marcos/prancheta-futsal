@@ -21,7 +21,7 @@ endereço.
 
 ## Desenvolvimento
 
-Requer Node 22 ou mais novo.
+Requer Node 22.18 ou mais novo: um teste importa TypeScript direto.
 
 ```bash
 npm install

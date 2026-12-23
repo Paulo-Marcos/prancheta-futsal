@@ -15,12 +15,13 @@ passo 3".
 
 - Tabelas normalizadas para tudo que se relaciona, num schema próprio, `prancheta`. Só `perfil`
   referencia o login do Supabase: é o único ponto a mexer numa troca de provedor.
-- O desenho é JSONB em `variante.desenho`, com número de versão, em metros da quadra.
+- O desenho é JSON em `variante.desenho`, com número de versão, em metros da quadra.
 - A parte da quadra (ataque, defesa ou inteira) mora no desenho, em `parte`: é dela que saem até onde as
   peças vão, o tamanho delas, as setas e a miniatura, e tudo isso já recebe o desenho. Sem o campo é
   ataque, como em todo desenho anterior, e o de ataque segue sendo gravado sem ele. Por isso a versão
   não subiu. As variantes de uma tática são todas da mesma parte; `lerTatica` confere.
-- `lerDesenho` valida ao ler; o banco confere versão, formato básico e tamanho ao gravar.
+- `lerDesenho` valida ao ler; o banco recusa o mesmo ao gravar, e ainda o tamanho
+  ([ADR 0007](0007-ids-do-aparelho-e-revisao.md)). É `json`, e não `jsonb`, para guardar a ordem das peças.
 - Variante guarda a jogada inteira, copiada até o passo em que a defesa reage. Corrigir o começo da
   principal não altera as variantes: preferimos repetir a surpreender.
 

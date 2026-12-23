@@ -8,32 +8,41 @@ acesso para todos e sem desculpa.
 ### Equipe e acesso
 
 - Entrar com o Google. Criar equipe; quem cria é o dono.
-- Convidar por link com papel, validade e revogação. Uma pessoa pode estar em várias equipes.
+- Convidar por link com papel, validade de até 30 dias e revogação. Quem abre o link vê o primeiro nome de quem
+  chamou e o nome da equipe antes de entrar. Uma pessoa pode estar em várias equipes.
+- Quem deixa de poder convidar, por sair ou virar atleta, não deixa link valendo.
+- Até 50 pessoas por equipe, com o dono. O link serve a quantas couberem enquanto valer.
 - O dono transfere a posse antes de sair ou de excluir a conta.
-- A conta guarda só nome, foto e e-mail do Google, e pode ser excluída dentro do app.
+- A conta guarda só nome, foto e e-mail do Google, e pode ser excluída dentro do app. A equipe em que a pessoa está
+  sozinha vai junto; o que ela criou nas outras fica, sem o nome dela.
+- A posição de cada atleta na equipe (fixo, alas, pivô ou goleiro) quem define é o dono ou o editor.
 
 ### Repositório de táticas
 
 - Quadra com atletas, marcadores opcionais, bola e passos, no ataque, na defesa ou inteira.
-- Nome, tipo, sistema e texto. Variantes, cada uma dizendo **quando usar**.
-- Links de vídeo e áudio gravado no app.
+- Nome, tipo, sistema e texto. O tipo é um dos de referência ou um que a pessoa cria. Variantes, cada uma dizendo **quando usar**.
+- Links de vídeo e áudio gravado no app. Ainda por fazer, numa entrega própria.
 - Busca e filtro por situação ("Falta estudar", "Já estudei") ou por tipo, um de cada vez.
 - Tática se arquiva: sai da lista e da escolha para o roteiro, e continua abrindo pelos treinos. Só se apaga a que
-  nenhum treino usa, nem cancelado.
+  não está agora no roteiro de nenhum treino, nem cancelado. Tirou do roteiro, pode apagar, mesmo que ela já tenha
+  sido treinada.
+- Duas pessoas editando a mesma tática, ou o mesmo treino: quem grava depois é avisado, e nada se perde.
+- Tetos contra abuso, bem acima do uso normal: 10 equipes por dono, 500 táticas e 2000 treinos por equipe.
 - Catálogo de movimentos prontos para copiar e ajustar.
 - Compartilhar por link, sem conta: quem abre vê a tática e pode guardar uma cópia. O que a pessoa já tem nunca muda por causa de um link.
 
 ### Aprender e treinar
 
 - A tática abre **pausada** e avança por toque, com rastro. "Ver tudo" está a um toque, e outro toque para.
-- "Eu sou": o atleta escolhe a posição e ela fica destacada em toda tática.
+- "Eu sou": o atleta escolhe a posição e ela fica destacada em toda tática. Fica no aparelho, e não depende da que
+  a equipe definiu.
 - Modo Treinar: antes de cada passo, o atleta toca onde deveria ir, vê a distância do combinado e, na hora, o movimento. Peça nunca pula de um lugar a outro.
 - Marca "já estudei", da tática inteira, em Opções ou ao fim de Treinar. Nunca se marca sozinha. Hoje fica só no
   aparelho; com a equipe, dono e editor a veem.
 
 ### Calendário
 
-- Treino com data, hora, local e objetivo, e roteiro em ordem: táticas e atividades livres, com minutos.
+- Treino com foco, dia, horas do relógio do ginásio (pode acabar no dia seguinte), local e objetivo, e roteiro em ordem: táticas e atividades livres, com minutos.
 - Do treino, um toque abre a tática, na variante do roteiro.
 - Treino se copia para outro dia, se cancela e se reativa. Cancelado continua no calendário.
 
@@ -51,6 +60,8 @@ acesso para todos e sem desculpa.
 | Treinar posição e marcar estudo              | sim  | sim    | sim    |
 | Ver quem estudou                             | sim  | sim    | não    |
 | Criar e editar táticas e treinos             | sim  | sim    | não    |
+| Arquivar tática, e apagar a fora de roteiros | sim  | sim    | não    |
+| Definir a posição de um atleta               | sim  | sim    | não    |
 | Convidar atleta                              | sim  | sim    | não    |
 | Convidar editor, mudar papel, remover pessoa | sim  | não    | não    |
 | Transferir ou excluir a equipe               | sim  | não    | não    |
