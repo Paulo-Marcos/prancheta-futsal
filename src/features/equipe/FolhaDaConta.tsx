@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { buscarPacote } from "@/compartilhado/lugar/pacote";
 import { Alerta } from "@/compartilhado/controles/Alerta";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { Gaveta } from "@/compartilhado/controles/Gaveta";
@@ -14,7 +15,6 @@ import {
 } from "@/dominio/equipe/equipe";
 import { pode } from "@/dominio/equipe/papeis";
 import { sair } from "@/infraestrutura/equipe/conta";
-import { deixarEquipe } from "@/infraestrutura/equipe/lugar";
 import { Etapa } from "./Etapa";
 import { FRASES } from "./frases";
 import { equipesNoBanco, pedirComo } from "./lerMinhaEquipe";
@@ -63,7 +63,7 @@ export function FolhaDaConta(props: Props) {
   }
   /** Sem isto, a leitura seguinte trataria a saída como surpresa e avisaria a pessoa dela. */
   const deixar = (id: string) => async () => {
-    await deixarEquipe(id);
+    await (await buscarPacote()).deixarEquipe(id);
     aoFechar();
   };
   if (saida === "da equipe" && equipe) {

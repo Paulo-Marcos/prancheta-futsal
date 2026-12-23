@@ -4,20 +4,26 @@ import { useMemo, useState } from "react";
 import { lerLink } from "@/dominio/link/link";
 import { adotarRecebida, procurarRecebida } from "@/dominio/link/recebida";
 import type { Tatica } from "@/dominio/tatica/tatica";
+import { taticasDoLugar } from "@/compartilhado/lugar/abertura";
+import { FaltouParteDoApp } from "@/compartilhado/lugar/FaltouParteDoApp";
 import { acharOndeEdita } from "@/compartilhado/lugar/lugar";
+import { pacote } from "@/compartilhado/lugar/pacote";
 import { useTaticasGuardadas } from "@/features/editor/useTaticasGuardadas";
 import { TATICAS_DE_EXEMPLO } from "@/features/exemplo/taticas";
-import { AbrindoRecebida, LinkQuebrado } from "@/features/taticas/compartilhar/CascaDaRecebida";
+import {
+  AbrindoRecebida,
+  Casca,
+  LinkQuebrado,
+} from "@/features/taticas/compartilhar/CascaDaRecebida";
 import { TelaRecebida } from "@/features/taticas/compartilhar/TelaRecebida";
 import { sortearId } from "@/infraestrutura/aparelho/registros";
-import { taticasDoLugar } from "@/infraestrutura/equipe/doLugar";
-import { lerTaticasDe, type Lugar } from "@/infraestrutura/equipe/lerDoLugar";
-import { mudarDeLugar } from "@/infraestrutura/equipe/lugar";
+import { taticasNoAparelho } from "@/infraestrutura/aparelho/taticas";
+import type { Lugar } from "@/infraestrutura/equipe/lerDoLugar";
 
 /** Abre a tática que veio inteira no endereço, depois de `#`. */
 export default function RotaRecebida() {
   const { "#": codigo = "" } = useLocalSearchParams<{ "#"?: string }>();
-  const { leitura, lugar } = useTaticasGuardadas();
+  const { leitura, lugar, tentarDeNovo } = useTaticasGuardadas();
   const link = useMemo(() => lerLink(codigo), [codigo]);
   return (
     <>
@@ -31,6 +37,10 @@ export default function RotaRecebida() {
         <AbrindoRecebida />
       ) : "problema" in link ? (
         <LinkQuebrado problema={link.problema} />
+      ) : leitura === "faltou parte" ? (
+        <Casca>
+          <FaltouParteDoApp aoTentar={tentarDeNovo} />
+        </Casca>
       ) : (
         <Recebida
           key={codigo}
@@ -61,7 +71,7 @@ function Recebida({ tatica, daPessoa, lugar }: Props) {
       const minha = adotarRecebida(tatica, id, la !== null);
       if (!(await taticasDoLugar(equipeId).criar(minha))) return false;
     }
-    if (lugar) await mudarDeLugar(equipeId);
+    if (lugar) await pacote().mudarDeLugar(equipeId);
     router.replace(`/tatica/${la?.igual ? la.id : id}`);
     return true;
   }
@@ -78,6 +88,6 @@ function Recebida({ tatica, daPessoa, lugar }: Props) {
 
 /** Quem escolhe outro lugar pode já ter a tática lá: guardar de novo faria duas. */
 async function procurarNoDestino(tatica: Tatica, equipeId: string | null) {
-  const { taticas } = await lerTaticasDe(equipeId);
+  const { taticas } = await (equipeId ? pacote().lerTaticasDe(equipeId) : taticasNoAparelho.ler());
   return procurarRecebida(tatica, equipeId ? taticas : [...taticas, ...TATICAS_DE_EXEMPLO]);
 }

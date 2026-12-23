@@ -1,17 +1,12 @@
 import { useCallback, useState } from "react";
+import { atualizarOLugar, lerTaticasDoLugar, taticasDoLugar } from "@/compartilhado/lugar/abertura";
 import { useGuarda } from "@/compartilhado/lugar/useGuarda";
 import { useLeitura, type Leitura as LeituraDe } from "@/compartilhado/useLeitura";
 import { SEM_MARCAS } from "@/dominio/tatica/lista";
 import { agruparTipos } from "@/dominio/tatica/tipos";
 import { marcasNoAparelho, type Marca } from "@/infraestrutura/aparelho/marcas";
 import type { Guardadas } from "@/infraestrutura/aparelho/taticas";
-import { taticasDoLugar } from "@/infraestrutura/equipe/doLugar";
-import {
-  atualizarOLugar,
-  lerTaticasDoLugar,
-  type Procurado,
-  type TaticasDoLugar,
-} from "@/infraestrutura/equipe/lerDoLugar";
+import type { Procurado, TaticasDoLugar } from "@/infraestrutura/equipe/lerDoLugar";
 
 export type Leitura = LeituraDe<Guardadas>;
 

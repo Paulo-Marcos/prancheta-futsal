@@ -1,12 +1,10 @@
 import Head from "expo-router/head";
 import { useEffect } from "react";
 import { ComAbas } from "@/compartilhado/controles/ComAbas";
-import { EquipeVazia } from "@/compartilhado/lugar/EquipeVazia";
-import { EscolhaDeLugar } from "@/compartilhado/lugar/EscolhaDeLugar";
-import { FaixaDoLugar, precisaDeFaixa, SemCopia } from "@/compartilhado/lugar/FaixaDoLugar";
+import { FaltouParteDoApp } from "@/compartilhado/lugar/FaltouParteDoApp";
 import { podeEditar } from "@/compartilhado/lugar/lugar";
-import { Pendentes } from "@/compartilhado/lugar/Pendentes";
-import { SaiuDaEquipe } from "@/compartilhado/lugar/SaiuDaEquipe";
+import { pacote } from "@/compartilhado/lugar/pacote";
+import { SaiuDaEquipe } from "@/compartilhado/lugar/pecas";
 import { useEquipeDaLista } from "@/compartilhado/lugar/useEquipeDaLista";
 import { AvisoDeLeitura } from "@/features/editor/AvisoDeLeitura";
 import { useTaticasGuardadas } from "@/features/editor/useTaticasGuardadas";
@@ -23,7 +21,20 @@ export default function Inicio() {
   const lida = typeof leitura === "string" ? null : leitura;
   const equipe = useEquipeDaLista(leitura === "lendo", lugar);
   const naEquipe = equipe !== null;
-  const semNenhuma = lida !== null && lida.danificadas.length + lida.futuras.length === 0;
+  // A pessoa tem equipe e ela não abriu: mostrar a lista de quem não tem esconderia isso.
+  const faltou = leitura === "faltou parte";
+  const daEquipe =
+    lugar &&
+    pacote().montarLista({
+      lugar,
+      lista: "táticas",
+      vazia:
+        lida !== null && lida.taticas.length + lida.danificadas.length + lida.futuras.length === 0,
+      reler: tentarDeNovo,
+    });
+  // Um aviso de cada vez: o da lista e o da equipe vazia pedem algo à pessoa antes deste.
+  const cabeConvite =
+    leitura !== "lendo" && !faltou && !daEquipe?.avisa && !(naEquipe && lida?.taticas.length === 0);
   return (
     <>
       <Head>
@@ -34,29 +45,26 @@ export default function Inicio() {
           <SaiuDaEquipe titulo="Táticas" saida={lida.saida} aoVer={tentarDeNovo} />
         ) : (
           <TelaDeTaticas
-            taticas={[...(lida?.taticas ?? []), ...(naEquipe ? [] : TATICAS_DE_EXEMPLO)]}
+            taticas={[...(lida?.taticas ?? []), ...(naEquipe || faltou ? [] : TATICAS_DE_EXEMPLO)]}
             marcas={marcas}
-            podeCriar={podeEditar({ equipe })}
+            podeCriar={!faltou && podeEditar({ equipe })}
             onde={lugar ? (lugar.equipe?.id ?? "celular") : undefined}
-            lugar={
-              lugar && (
-                <EscolhaDeLugar lugar={lugar} oQue={["tática", "táticas"]} aoMudar={tentarDeNovo} />
-              )
-            }
-            faixa={precisaDeFaixa(lugar) && <FaixaDoLugar lugar={lugar} />}
+            lugar={daEquipe?.escolha}
+            faixa={daEquipe?.faixa}
             vazio={
-              !naEquipe ? undefined : lugar?.semCopia ? (
-                <SemCopia lugar={lugar} aoTentar={tentarDeNovo} />
-              ) : lugar && semNenhuma ? (
-                <EquipeVazia lugar={lugar} />
-              ) : null
+              faltou ? (
+                <FaltouParteDoApp aoTentar={tentarDeNovo} />
+              ) : naEquipe ? (
+                (daEquipe?.noLugarDela ?? null)
+              ) : undefined
             }
             convite={
               <>
-                <Pendentes lugar={lugar} aoMudar={tentarDeNovo} />
-                <AvisoDeLeitura leitura={leitura} naEquipe={naEquipe} aoTentar={tentarDeNovo} />
-                {/* A equipe vazia já tem o que pedir à pessoa, e os dois não cabem na tela menor. */}
-                {!(naEquipe && lida?.taticas.length === 0) && <ConviteDeInstalar />}
+                {daEquipe?.pendentes}
+                {!faltou && (
+                  <AvisoDeLeitura leitura={leitura} naEquipe={naEquipe} aoTentar={tentarDeNovo} />
+                )}
+                {cabeConvite && <ConviteDeInstalar />}
               </>
             }
           />

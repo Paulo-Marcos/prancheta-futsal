@@ -7,17 +7,23 @@ import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
+import { adiantarPacote } from "@/compartilhado/lugar/abertura";
+import { buscarPacote, ligarPacote } from "@/compartilhado/lugar/pacote";
 import { cores } from "@/compartilhado/tema/tema";
 import { buscarTelas } from "@/features/equipe/buscarTelas";
+import { buscarDaEquipe } from "@/features/levar/buscarDaEquipe";
 import { adiantarFontes } from "@/infraestrutura/aparelho/fontes";
 import { ligarSemInternet } from "@/infraestrutura/aparelho/semInternet";
 import { ligarServidor } from "@/infraestrutura/equipe/ligacao";
-import { limparSeDesligada } from "@/infraestrutura/equipe/lugar";
+import { limparSeDesligada } from "@/infraestrutura/equipe/desligada";
 
 void SplashScreen.preventAutoHideAsync();
 
+ligarPacote(buscarDaEquipe);
 // Ler e gravar as táticas da equipe espera o mesmo pacote das telas dela.
 if (buscarTelas) ligarServidor(async () => (await buscarTelas!()).servidor);
+
+const resgatar = async () => (await buscarPacote()).ficarComOQueEspera();
 
 export default function Raiz() {
   const [carregadas, erro] = useFonts({
@@ -32,7 +38,8 @@ export default function Raiz() {
 
   useEffect(adiantarFontes, []);
   useEffect(ligarSemInternet, []);
-  useEffect(limparSeDesligada, []);
+  useEffect(() => void adiantarPacote(), []);
+  useEffect(() => void limparSeDesligada(resgatar), []);
 
   useEffect(() => {
     if (pronto) void SplashScreen.hideAsync();

@@ -12,14 +12,14 @@ import { nomearRascunho } from "@/infraestrutura/equipe/resgate";
 import { enderecarFim, JanelaDaRecusa, type Fim } from "./JanelaDaRecusa";
 import { podeEditar } from "./lugar";
 
-type Props = { lugar: Lugar | null; aoMudar: () => unknown };
+type Props = { lugar: Lugar; aoMudar: () => unknown };
 
 /** O que a pessoa mudou e a equipe ainda não vê, no alto da lista. */
 export function Pendentes({ lugar, aoMudar }: Props) {
   const [enviando, setEnviando] = useState<string | null>(null);
   const [falha, setFalha] = useState<NaoSubiu | null>(null);
   const ocupado = useRef(false);
-  const equipe = lugar?.equipe;
+  const { equipe } = lugar;
   if (!equipe) return null;
   const edita = podeEditar(lugar);
 

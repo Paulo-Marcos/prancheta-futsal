@@ -16,7 +16,7 @@ import { atualizarDeNovo } from "./atualizar";
 import { lerCopia, separarTaticas, separarTreinos } from "./copia";
 import { criarNaEquipe } from "./gravar";
 import { anotarLevada, lerLevadas } from "./levadas";
-import { lerMinhas } from "./lugar";
+import { lerMinhas } from "./minhas";
 import { NaoSubiu } from "./recusa";
 
 export type ParaLevar = {

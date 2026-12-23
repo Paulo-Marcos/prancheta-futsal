@@ -1,13 +1,13 @@
 import { lerCodigoDoConvite, type ConviteVisto } from "@/dominio/equipe/convite";
 import type { Conta } from "@/dominio/equipe/equipe";
 import type { Falha } from "@/dominio/equipe/falhas";
-import { concluirEntrada, encerrarSessao, lerConta } from "@/infraestrutura/equipe/conta";
-import { encerrarSemPerder } from "@/infraestrutura/equipe/lugar";
+import { concluirEntrada, lerConta } from "@/infraestrutura/equipe/conta";
 import {
   guardarConvite,
   lerConviteGuardado,
   lerDonoDaSessao,
 } from "@/infraestrutura/equipe/oQueFicaNoAparelho";
+import { cair } from "./cair";
 import { equipesNoBanco } from "./lerMinhaEquipe";
 import type { Chegada } from "./useChegada";
 
@@ -40,7 +40,7 @@ export function criarLeituraDoConvite(chegada: Chegada): () => Promise<SituacaoD
     let visto = await equipesNoBanco.verConvite(codigo);
     if (dono !== null && "falha" in visto && visto.falha === "entre_de_novo") {
       // Ver um convite não pede conta: sem a sessão que não vale mais, ele abre.
-      caiu = await encerrarSemPerder(() => encerrarSessao(dono));
+      caiu = await cair(dono);
       visto = await equipesNoBanco.verConvite(codigo);
     }
     if ("falha" in visto) {

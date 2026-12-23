@@ -8,6 +8,7 @@ import { ehDia } from "@/dominio/treino/dia";
 import { criarTreino } from "@/dominio/treino/treino";
 import { sortearId } from "@/infraestrutura/aparelho/registros";
 import { EQUIPE_LIGADA } from "@/infraestrutura/equipe/configuracao";
+import { NadaAbriu } from "./AvisoDeLeitura";
 import { EditorDeTreino } from "./EditorDeTreino";
 import { Quadro } from "./Quadro";
 import { VOLTA_AOS_TREINOS } from "./TreinoGuardado";
@@ -41,12 +42,19 @@ export function TreinoNovo({ taticas, ...resto }: Props) {
 type RascunhoProps = Props & { taticas: readonly Tatica[]; agora: Agora };
 
 function Rascunho({ dia, taticas, arquivadas, agora, aoConcluir }: RascunhoProps) {
-  const { leitura, lugar, guardar, rascunhoDe } = useTreinosGuardados(EM_EDICAO);
+  const { leitura, lugar, guardar, rascunhoDe, tentarDeNovo } = useTreinosGuardados(EM_EDICAO);
   const [rascunho] = useState(() =>
     criarTreino({ id: sortearId(), dia: ehDia(dia) ? dia : agora.dia }),
   );
   // Sem saber onde a pessoa está, o treino novo iria parar no lugar errado.
   if (EQUIPE_LIGADA && leitura === "lendo") return null;
+  if (leitura === "faltou parte") {
+    return (
+      <Quadro titulo="Marcar treino" volta={VOLTA_AOS_TREINOS}>
+        <NadaAbriu motivo={leitura} aoTentar={tentarDeNovo} />
+      </Quadro>
+    );
+  }
   if (!podeEditar(lugar)) return <Redirect href="/treinos" />;
   return (
     <EditorDeTreino

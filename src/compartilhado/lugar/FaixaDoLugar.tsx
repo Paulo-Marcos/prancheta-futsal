@@ -6,10 +6,6 @@ import { cores } from "@/compartilhado/tema/tema";
 import type { Lugar } from "@/infraestrutura/equipe/lerDoLugar";
 import { podeEditar } from "./lugar";
 
-/** Quando a leitura de agora não deu certo, e o que se vê é a última. */
-export const precisaDeFaixa = (lugar: Lugar | null): lugar is Lugar =>
-  Boolean(lugar?.equipe) && lugar!.falha !== null && !lugar!.semCopia;
-
 export function FaixaDoLugar({ lugar }: { lugar: Lugar }) {
   const semSinal = lugar.falha === "sem_internet";
   const muda = podeEditar(lugar);

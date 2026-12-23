@@ -3,6 +3,7 @@ import { act, renderHook } from "@testing-library/react-native";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { criarTatica } from "@/dominio/tatica/criar";
 import type { Lugar } from "@/infraestrutura/equipe/lerDoLugar";
+import { buscarPacote } from "./pacote";
 import { useGuarda } from "./useGuarda";
 
 const TATICA = criarTatica({ id: "a1", nome: "Saída", tipo: "Rotação", formacao: "3-1" });
@@ -25,6 +26,7 @@ const montar = async (onde: Lugar | null) =>
     .result.current;
 
 beforeEach(async () => {
+  await buscarPacote();
   await AsyncStorage.clear();
   guardarNoLugar.mockReset().mockResolvedValue({ revisao: "r2" });
 });

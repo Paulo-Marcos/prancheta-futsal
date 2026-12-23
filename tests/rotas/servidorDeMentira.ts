@@ -72,7 +72,7 @@ export function montarServidor(meuPapel: Papel) {
     lerConta: async () => ({ valor: { pessoaId: estado.eu, nome: estado.eu, email: "" } }),
     encerrarSessao: async () => {
       await apagarDaSessao();
-      return { valor: null };
+      return true;
     },
     equipes: { ler: () => responder(() => estado.equipes) },
     conteudo: {

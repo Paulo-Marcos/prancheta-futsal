@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from "expo-router";
 import Head from "expo-router/head";
-import { TelaDeLevar } from "@/features/levar/TelaDeLevar";
+import { SobDemanda } from "@/features/equipe/SobDemanda";
 import { TelaNaoEncontrada } from "@/features/taticas/TelaNaoEncontrada";
 import { EQUIPE_LIGADA } from "@/infraestrutura/equipe/configuracao";
 
@@ -12,7 +12,9 @@ export default function RotaDeLevar() {
       <Head>
         <title>Levar para a equipe | Prancheta</title>
       </Head>
-      <TelaDeLevar equipeId={equipe} taticaId={tatica} />
+      <SobDemanda>
+        {({ TelaDeLevar }) => <TelaDeLevar equipeId={equipe} taticaId={tatica} />}
+      </SobDemanda>
     </>
   );
 }

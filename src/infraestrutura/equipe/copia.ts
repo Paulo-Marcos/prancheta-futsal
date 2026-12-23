@@ -6,6 +6,7 @@ import { ehTreinoDeVersaoFutura, lerTreino } from "@/dominio/treino/lerTreino";
 import type { Treino } from "@/dominio/treino/treino";
 import { ler as lerDoAparelho } from "../aparelho/memoria";
 import type { Registros } from "../aparelho/registros";
+import { semLugar } from "./copiasSemLugar";
 import { PREFIXO_DA_CONTA } from "./daConta";
 
 /**
@@ -32,9 +33,6 @@ export type Copia = {
   /** Os que a pessoa pode ver: o atleta, só os dele. */
   estudos: Estudo[];
 };
-
-/** O aparelho cheio não guarda a cópia: ela vale enquanto o app estiver aberto. */
-const semLugar = new Map<string, Copia>();
 
 /** Nula se a equipe nunca abriu neste aparelho. */
 export async function lerCopia(equipeId: string): Promise<Copia | null> {
@@ -66,9 +64,6 @@ export async function apagarCopia(equipeId: string): Promise<void> {
   semLugar.delete(equipeId);
   await AsyncStorage.removeItem(chave(equipeId));
 }
-
-/** Tudo o que estava só na memória, na saída da conta. */
-export const esquecerCopias = (): void => semLugar.clear();
 
 export const separarTaticas = (linhas: readonly Linha[]): Registros<Tatica> =>
   separar(linhas, lerTatica, ehDeVersaoFutura);

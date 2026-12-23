@@ -1,4 +1,5 @@
-import { esconderOQueNaoEDaEquipe, mostrarOLugar } from "./naAbertura";
+import { mostrarOLugar } from "./mostrarOLugar";
+import { esconderOQueNaoEDaEquipe } from "./naAbertura";
 
 const BASE = "/prancheta-futsal";
 const CARTOES = 'a[href*="/tatica/"]';

@@ -1,15 +1,12 @@
+import { buscarPacote } from "@/compartilhado/lugar/pacote";
 import type { Conta, Equipe } from "@/dominio/equipe/equipe";
 import type { Falha, Resposta } from "@/dominio/equipe/falhas";
 import { banco } from "@/infraestrutura/equipe/cliente";
-import {
-  concluirEntrada,
-  encerrarSessao,
-  lerConta,
-  type VoltaDoGoogle,
-} from "@/infraestrutura/equipe/conta";
+import { concluirEntrada, lerConta, type VoltaDoGoogle } from "@/infraestrutura/equipe/conta";
 import { criarEquipes } from "@/infraestrutura/equipe/equipes";
-import { encerrarSemPerder, guardarMinhas, lerMinhas } from "@/infraestrutura/equipe/lugar";
+import { lerMinhas } from "@/infraestrutura/equipe/minhas";
 import { lerDonoDaSessao, lerEscolhida } from "@/infraestrutura/equipe/oQueFicaNoAparelho";
+import { cair } from "./cair";
 
 export const equipesNoBanco = criarEquipes(banco);
 
@@ -59,6 +56,7 @@ async function ler(falhaAoEntrar: Falha | null): Promise<Situacao> {
   if (conta.valor === null) return semEntrada(falhaAoEntrar);
   const equipes = await equipesNoBanco.ler(conta.valor.pessoaId);
   if ("valor" in equipes) {
+    const { guardarMinhas } = await buscarPacote();
     await guardarMinhas({ pessoaId: conta.valor.pessoaId, equipes: equipes.valor });
     return {
       estado: "dentro",
@@ -80,5 +78,3 @@ async function semEntrada(falhaAoEntrar: Falha | null): Promise<Situacao> {
   if (!(await cair(minhas.pessoaId))) return ler(falhaAoEntrar);
   return { estado: "fora", falha: falhaAoEntrar ?? "entre_de_novo" };
 }
-
-const cair = (dono: string) => encerrarSemPerder(() => encerrarSessao(dono));

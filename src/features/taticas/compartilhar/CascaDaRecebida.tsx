@@ -30,7 +30,8 @@ export function AbrindoRecebida() {
   );
 }
 
-function Casca({ children }: { children: ReactNode }) {
+/** O que se mostra enquanto a tática do link não pode aparecer. */
+export function Casca({ children }: { children: ReactNode }) {
   return (
     <View style={estilos.tela}>
       <Coluna>

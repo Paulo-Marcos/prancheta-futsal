@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
+import { buscarPacote } from "@/compartilhado/lugar/pacote";
 import { CampoDeTexto } from "@/compartilhado/controles/CampoDeTexto";
 import { Carregando } from "@/compartilhado/controles/Carregando";
 import { Gaveta } from "@/compartilhado/controles/Gaveta";
 import type { Equipe } from "@/dominio/equipe/equipe";
 import { repeteONome, type OQueTem } from "@/dominio/equipe/exclusao";
-import { deixarEquipe } from "@/infraestrutura/equipe/lugar";
 import { Etapa } from "./Etapa";
 import { dizerOQueSeApaga } from "./frases";
 import { equipesNoBanco } from "./lerMinhaEquipe";
@@ -56,7 +56,7 @@ function Confirmacao({ equipe, tem, reler, aoFechar }: Props & { tem: OQueTem | 
     void envio.enviar(
       () => (sozinho ? excluirSozinho : excluir)(equipe.id),
       async () => {
-        await deixarEquipe(equipe.id);
+        await (await buscarPacote()).deixarEquipe(equipe.id);
         aoFechar();
       },
     );

@@ -1,5 +1,6 @@
 import { Alerta } from "@/compartilhado/controles/Alerta";
 import { Aviso } from "@/compartilhado/controles/Aviso";
+import { FaltouParteDoApp } from "@/compartilhado/lugar/FaltouParteDoApp";
 import type { TreinosGuardados } from "@/infraestrutura/aparelho/treinos";
 
 const VERSAO_NOVA = "numa versão mais nova do app. Atualize o app para abrir.";
@@ -49,7 +50,14 @@ export function EsteNaoAbriu({ futuro, naEquipe }: { futuro: boolean; naEquipe: 
   );
 }
 
-export function NadaAbriu({ aoTentar }: { aoTentar: () => void }) {
+type NadaProps = {
+  /** O aparelho não deixou ler, ou o código da equipe não chegou. */
+  motivo: "falhou" | "faltou parte";
+  aoTentar: () => void;
+};
+
+export function NadaAbriu({ motivo, aoTentar }: NadaProps) {
+  if (motivo === "faltou parte") return <FaltouParteDoApp aoTentar={aoTentar} />;
   return (
     <Aviso
       icone="calendario"

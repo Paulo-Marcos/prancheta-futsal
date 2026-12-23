@@ -1,7 +1,6 @@
 import type { Equipe } from "@/dominio/equipe/equipe";
 import type { Falha } from "@/dominio/equipe/falhas";
 import type { Marcas } from "@/dominio/tatica/lista";
-import { marcasNoAparelho } from "../aparelho/marcas";
 import { acharChaves } from "../aparelho/registros";
 import { taticasNoAparelho, type Guardadas } from "../aparelho/taticas";
 import { treinosNoAparelho, type TreinosGuardados } from "../aparelho/treinos";
@@ -9,8 +8,10 @@ import { atualizar, falhaDaUltima } from "./atualizar";
 import { EQUIPE_LIGADA } from "./configuracao";
 import { lerCopia, separarTaticas, separarTreinos, type Copia } from "./copia";
 import { lerEstudosPendentes } from "./estudos";
-import { lerEquipeAtiva, lerMinhas, lerSaida, mudarDeLugar, type Saida } from "./lugar";
+import { lerEquipeAtiva, mudarDeLugar } from "./lugar";
+import { lerMinhas, lerSaida, type Saida } from "./minhas";
 import { listarRascunhos, type Alvo, type Rascunho } from "./rascunhos";
+import { lerTaticasSoNoAparelho } from "./soNoAparelho";
 
 /** O que a tela procura pelo endereço. */
 export type Procurado = Pick<Alvo, "tipo" | "id">;
@@ -50,11 +51,7 @@ export type TreinosDoLugar = TreinosGuardados & ComLugar;
 export async function lerTaticasDoLugar(procurado?: Procurado): Promise<TaticasDoLugar> {
   const { lugar, copia, saida } = await acharOnde("tatica", procurado);
   if (!lugar?.equipe) {
-    const [guardadas, marcas] = await Promise.all([
-      taticasNoAparelho.ler(),
-      marcasNoAparelho.ler(),
-    ]);
-    return { ...guardadas, marcas, lugar, saida };
+    return { ...(await lerTaticasSoNoAparelho()), lugar, saida };
   }
   const linhas = copia?.taticas ?? [];
   const { bons, danificados, futuros } = separarTaticas(linhas);

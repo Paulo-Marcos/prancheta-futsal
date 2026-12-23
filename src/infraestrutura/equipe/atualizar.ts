@@ -3,7 +3,8 @@ import type { Conta, Equipe } from "@/dominio/equipe/equipe";
 import { guardarCopia, lerCopia, type Copia, type Linha } from "./copia";
 import { esquecerEstudo, lerEstudosPendentes } from "./estudos";
 import { pedirAoServidor } from "./ligacao";
-import { encerrarSemPerder, guardarMinhas, lerMinhas } from "./lugar";
+import { encerrarSemPerder, guardarMinhas } from "./lugar";
+import { lerMinhas } from "./minhas";
 import type { Servidor } from "./servidor";
 
 /** Como foi a última ida ao servidor, por equipe. Sem nada, ainda não houve nesta abertura do app. */

@@ -3,8 +3,8 @@ import { Redirect, router } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { Aviso } from "@/compartilhado/controles/Aviso";
 import { Carregando } from "@/compartilhado/controles/Carregando";
-import { SemCopia } from "@/compartilhado/lugar/FaixaDoLugar";
 import { podeEditar } from "@/compartilhado/lugar/lugar";
+import { SemCopia } from "@/compartilhado/lugar/pecas";
 import type { Treino } from "@/dominio/treino/treino";
 import type { TreinosGuardados } from "@/infraestrutura/aparelho/treinos";
 import type { Lugar } from "@/infraestrutura/equipe/lerDoLugar";
@@ -53,8 +53,8 @@ export function TreinoGuardado(props: Props) {
       <View style={estilos.recado}>
         {leitura === "lendo" ? (
           <Carregando texto="Abrindo o treino…" />
-        ) : leitura === "falhou" ? (
-          <NadaAbriu aoTentar={aoTentar} />
+        ) : typeof leitura === "string" ? (
+          <NadaAbriu motivo={leitura} aoTentar={aoTentar} />
         ) : lugar?.falha ? (
           <SemCopia lugar={lugar} aoTentar={aoTentar} />
         ) : (

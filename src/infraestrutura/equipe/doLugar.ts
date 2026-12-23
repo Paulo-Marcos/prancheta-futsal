@@ -1,14 +1,4 @@
-import type { Tatica } from "@/dominio/tatica/tatica";
-import { manterCancelamento, type Treino } from "@/dominio/treino/treino";
-import { acharUso, type Uso } from "@/dominio/treino/uso";
-import { marcasNoAparelho, type Marca } from "../aparelho/marcas";
-import { taticasNoAparelho, type RepositorioDeTaticas } from "../aparelho/taticas";
-import {
-  conferirUso,
-  mudarTreino,
-  treinosNoAparelho,
-  type RepositorioDeTreinos,
-} from "../aparelho/treinos";
+import { acharUso } from "@/dominio/treino/uso";
 import { contarGravacao } from "./atualizar";
 import { lerCopia, separarTreinos } from "./copia";
 import { deixarEstudoPendente } from "./estudos";
@@ -19,44 +9,16 @@ import {
   gravarNaEquipe,
   mudarTreinoNaEquipe,
 } from "./gravar";
+import {
+  taticasSoNoAparelho,
+  treinosSoNoAparelho,
+  type Taticas,
+  type Treinos,
+} from "./soNoAparelho";
 
-/**
- * Onde se grava, conforme o lugar. Na equipe, tudo o que pede o servidor falha com `NaoSubiu` quando
- * ele não confirma; no aparelho, como sempre.
- */
-type Guardar<T> = (registro: T, revisao: string | null) => Promise<Guardou>;
-/**
- * Recebe a revisão de onde a edição partiu e devolve a de onde a próxima parte, ou diz que o aparelho
- * recusou. No aparelho não há revisão.
- */
-export type Guardou = { revisao: string | null } | "recusou";
-
-type Taticas = Omit<RepositorioDeTaticas, "ler" | "guardar"> & {
-  /** Como `Guardar`. */
-  guardar: Guardar<Tatica>;
-  /** Guarda uma que tem de onde refazer, como a que veio num link: sem rascunho. */
-  criar: (tatica: Tatica) => Promise<boolean>;
-  marcar: (marca: Marca, taticaId: string, ligar: boolean) => Promise<boolean>;
-  conferirUso: (taticaId: string) => Promise<Uso>;
-};
-
-type Treinos = {
-  /** Como `Guardar`. */
-  guardar: Guardar<Treino>;
-  criar: RepositorioDeTreinos["guardar"];
-  mudar: (lido: Treino, mudar: (guardado: Treino) => Treino) => Promise<boolean>;
-};
-
+/** Onde se grava, conforme o lugar. */
 export function taticasDoLugar(equipeId: string | null): Taticas {
-  if (equipeId === null) {
-    return {
-      ...taticasNoAparelho,
-      guardar: noAparelho(taticasNoAparelho.guardar),
-      criar: taticasNoAparelho.guardar,
-      marcar: marcasNoAparelho.marcar,
-      conferirUso,
-    };
-  }
+  if (equipeId === null) return taticasSoNoAparelho;
   return {
     guardar: async (registro, revisao) => ({
       revisao: await gravarNaEquipe(equipeId, { tipo: "tatica", registro, revisao, pronto: true }),
@@ -88,16 +50,7 @@ export function taticasDoLugar(equipeId: string | null): Taticas {
 }
 
 export function treinosDoLugar(equipeId: string | null): Treinos {
-  if (equipeId === null) {
-    return {
-      // Editar não cancela nem reativa: isso fica como está, que outra aba pode ter mudado.
-      guardar: noAparelho((editado) =>
-        mudarTreino(editado, (guardado) => manterCancelamento(editado, guardado)),
-      ),
-      criar: treinosNoAparelho.guardar,
-      mudar: mudarTreino,
-    };
-  }
+  if (equipeId === null) return treinosSoNoAparelho;
   return {
     guardar: async (registro, revisao) => ({
       revisao: await gravarNaEquipe(equipeId, { tipo: "treino", registro, revisao, pronto: true }),
@@ -112,8 +65,3 @@ export function treinosDoLugar(equipeId: string | null): Treinos {
     },
   };
 }
-
-const noAparelho =
-  <T>(guardar: (registro: T) => Promise<boolean>): Guardar<T> =>
-  async (registro) =>
-    (await guardar(registro)) ? { revisao: null } : "recusou";

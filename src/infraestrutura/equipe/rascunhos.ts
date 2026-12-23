@@ -5,13 +5,12 @@ import { lerTreino } from "@/dominio/treino/lerTreino";
 import type { Treino } from "@/dominio/treino/treino";
 import { guardarOuFalhar, ler } from "../aparelho/memoria";
 import { acharChaves } from "../aparelho/registros";
-import { PREFIXO_DA_CONTA } from "./daConta";
+import { RASCUNHOS } from "./daConta";
 
 /**
  * O que a pessoa mudou na equipe e o servidor ainda não confirmou. Fica no aparelho até lá, e só sai
  * por confirmação do servidor ou por escolha dela (ADR 0009).
  */
-export const RASCUNHOS = `${PREFIXO_DA_CONTA}rascunho:`;
 
 /** De que tática ou treino, em que equipe. */
 export type Alvo = { equipeId: string; tipo: "tatica" | "treino"; id: string };

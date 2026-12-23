@@ -1,5 +1,6 @@
 import { Alerta } from "@/compartilhado/controles/Alerta";
 import { Aviso } from "@/compartilhado/controles/Aviso";
+import { FaltouParteDoApp } from "@/compartilhado/lugar/FaltouParteDoApp";
 import { Carregando } from "@/compartilhado/controles/Carregando";
 import type { Leitura } from "./useTaticasGuardadas";
 
@@ -13,7 +14,7 @@ type Props = {
 /** O que a pessoa precisa saber da leitura do aparelho, no alto da lista. Sem problema, nada. */
 export function AvisoDeLeitura({ leitura, aoTentar, naEquipe = false }: Props) {
   if (leitura === "lendo") return <Carregando texto="Abrindo suas táticas…" />;
-  if (leitura === "falhou") return <NadaAbriu aoTentar={aoTentar} />;
+  if (typeof leitura === "string") return <NadaAbriu motivo={leitura} aoTentar={aoTentar} />;
   const { danificadas, futuras } = leitura;
   const onde = naEquipe ? "na equipe" : "guardadas no aparelho";
   return (
@@ -56,7 +57,14 @@ export function EstaNaoAbriu({ futura, naEquipe }: { futura: boolean; naEquipe: 
   );
 }
 
-export function NadaAbriu({ aoTentar }: { aoTentar: () => void }) {
+type NadaProps = {
+  /** O aparelho não deixou ler, ou o código da equipe não chegou. */
+  motivo: "falhou" | "faltou parte";
+  aoTentar: () => void;
+};
+
+export function NadaAbriu({ motivo, aoTentar }: NadaProps) {
+  if (motivo === "faltou parte") return <FaltouParteDoApp aoTentar={aoTentar} />;
   return (
     <Aviso
       icone="quadra"

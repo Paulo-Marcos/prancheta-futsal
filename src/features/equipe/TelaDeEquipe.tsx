@@ -1,14 +1,13 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useEffectEvent, useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { buscarPacote } from "@/compartilhado/lugar/pacote";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { Carregando } from "@/compartilhado/controles/Carregando";
 import { Gaveta } from "@/compartilhado/controles/Gaveta";
 import { useLeitura } from "@/compartilhado/useLeitura";
 import type { Conta, Equipe } from "@/dominio/equipe/equipe";
 import { pode } from "@/dominio/equipe/papeis";
-import { mudarDeLugar } from "@/infraestrutura/equipe/lugar";
-import { temOQueLevar } from "@/infraestrutura/equipe/levar";
 import { guardarEscolhida } from "@/infraestrutura/equipe/oQueFicaNoAparelho";
 import { CriarEquipe, NomeDaEquipe } from "./CriarEquipe";
 import { Entrar } from "./Entrar";
@@ -122,13 +121,13 @@ function Dentro({ conta, equipes, escolhida, reler, aoExcluir }: Props) {
       () => equipesNoBanco.criar(novo),
       async (id) => {
         criada = id;
-        await mudarDeLugar(id);
+        await (await buscarPacote()).mudarDeLugar(id);
         escolher(id);
         fechar();
       },
     );
     // Só com a equipe nova já lida: é nela que o que a pessoa tem no celular pode entrar.
-    if (criada && (await temOQueLevar())) {
+    if (criada && (await (await buscarPacote()).temOQueLevar())) {
       router.push({ pathname: "/levar", params: { equipe: criada } });
     }
   }

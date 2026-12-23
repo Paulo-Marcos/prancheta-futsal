@@ -1,10 +1,9 @@
 import { useCallback } from "react";
+import { atualizarOLugar, lerTreinosDoLugar, treinosDoLugar } from "@/compartilhado/lugar/abertura";
 import { useGuarda } from "@/compartilhado/lugar/useGuarda";
 import { useLeitura, type Leitura as LeituraDe } from "@/compartilhado/useLeitura";
 import type { Treino } from "@/dominio/treino/treino";
-import { treinosDoLugar } from "@/infraestrutura/equipe/doLugar";
 import type { TreinosGuardados } from "@/infraestrutura/aparelho/treinos";
-import { atualizarOLugar, lerTreinosDoLugar } from "@/infraestrutura/equipe/lerDoLugar";
 
 export type Leitura = LeituraDe<TreinosGuardados>;
 

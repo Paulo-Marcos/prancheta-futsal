@@ -3,9 +3,9 @@ import type { Equipe } from "@/dominio/equipe/equipe";
 import { acharAsQueSairam, acharEquipeAtiva } from "@/dominio/equipe/lugar";
 import { guardar, ler } from "../aparelho/memoria";
 import { acharChaves } from "../aparelho/registros";
-import { apagarCopia, esquecerCopias } from "./copia";
+import { apagarCopia } from "./copia";
+import { esquecerCopias } from "./copiasSemLugar";
 import {
-  CHAVE_DAS_EQUIPES,
   CHAVE_DE_QUEM_CAIU,
   CHAVE_DO_CELULAR,
   SIM,
@@ -13,32 +13,20 @@ import {
   guardarEscolhida,
   lerDonoDaSessao,
   lerEscolhida,
-} from "./oQueFicaNoAparelho";
-import { acharDaConta, PREFIXO_DA_CONTA } from "./daConta";
-import { EQUIPE_LIGADA } from "./configuracao";
-import { acharEquipesComRascunho, apagarRascunhos, RASCUNHOS } from "./rascunhos";
+} from "./lembrado";
+import {
+  CHAVE_DA_SAIDA,
+  CHAVE_DAS_EQUIPES,
+  lerGuardado,
+  lerMinhas,
+  lerSaida,
+  type Minhas,
+  type Saida,
+} from "./minhas";
+import { acharEquipesComRascunho, apagarRascunhos } from "./rascunhos";
 import { prefixoDosEstudos } from "./estudos";
 import { chaveDasLevadas } from "./levadas";
 import { listarPendentes, resgatarRascunhos } from "./resgate";
-
-/**
- * Este arquivo guarda as equipes da pessoa e onde ela está, como o aparelho sabe: a primeira tela não
- * espera a internet nem o código que fala com o banco (ADR 0009).
- */
-const CHAVE_DA_SAIDA = `${PREFIXO_DA_CONTA}saida`;
-
-export type Minhas = { pessoaId: string; equipes: readonly Equipe[] };
-
-/** Nula para quem não entrou. */
-export const lerMinhas = () => lerGuardado<Minhas>(CHAVE_DAS_EQUIPES);
-
-async function lerGuardado<T>(chave: string): Promise<T | null> {
-  try {
-    return JSON.parse((await ler(chave)) ?? "null") as T | null;
-  } catch {
-    return null;
-  }
-}
 
 /** Nula quando ela está em "Só neste celular". */
 export async function lerEquipeAtiva(): Promise<Equipe | null> {
@@ -150,38 +138,7 @@ export async function ficarComOQueEspera(): Promise<boolean> {
   return (await acharEquipesComRascunho()).length === 0;
 }
 
-/**
- * Desligada a equipe, não há mais tela de onde sair: o que ela deixou no aparelho, a sessão inclusive,
- * some na próxima abertura. O que a pessoa desenhou e a equipe não viu vai antes para o celular, e o que
- * não coube espera. Se o aparelho não deixar, a abertura seguinte tenta de novo.
- */
-export function limparSeDesligada(): void {
-  if (!EQUIPE_LIGADA) void limpar().catch(() => undefined);
-}
-
-async function limpar(): Promise<void> {
-  await ficarComOQueEspera();
-  const daConta = await acharDaConta();
-  await AsyncStorage.multiRemove(daConta.filter((chave) => !chave.startsWith(RASCUNHOS)));
-}
-
-export type Saida = {
-  equipe: string;
-} & (
-  | {
-      motivo: "saiu";
-      /** Nomes do que passou para "Só neste celular". */
-      resgatados: string[];
-    }
-  | {
-      motivo: "entre de novo";
-      /** Nomes do que a equipe ainda não viu, e só vai para ela com a pessoa dentro. */
-      esperando: string[];
-    }
-);
-
 const avisarDaSaida = (saida: Saida) => guardar(CHAVE_DA_SAIDA, JSON.stringify(saida));
-export const lerSaida = () => lerGuardado<Saida>(CHAVE_DA_SAIDA);
 
 /** Visto o aviso, ela fica com o que é só dela, como ele disse. */
 export async function dispensarSaida(): Promise<void> {

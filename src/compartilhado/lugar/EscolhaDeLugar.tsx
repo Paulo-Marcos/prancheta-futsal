@@ -12,20 +12,26 @@ import type { Lugar } from "@/infraestrutura/equipe/lerDoLugar";
 import { mudarDeLugar } from "@/infraestrutura/equipe/lugar";
 import { CartaoDeLugar } from "./CartaoDeLugar";
 
-export const SO_NESTE_CELULAR = "Só neste celular";
+const LISTAS = {
+  táticas: { um: "tática", titulo: "Ver táticas de" },
+  treinos: { um: "treino", titulo: "Ver treinos de" },
+};
+
+const SO_NESTE_CELULAR = "Só neste celular";
 const NO_CELULAR = "no celular";
 
 type Props = {
   lugar: Lugar;
-  /** O que a tela lista, no singular e no plural. */
-  oQue: [um: string, varios: string];
+  /** O que a tela lista. */
+  lista: keyof typeof LISTAS;
   /** Já se está no lugar novo: a tela lê de lá. */
   aoMudar: () => unknown;
 };
 
 /** Onde a pessoa está, no alto da lista, e o painel que troca de lugar. */
-export function EscolhaDeLugar({ lugar, oQue, aoMudar }: Props) {
+export function EscolhaDeLugar({ lugar, lista, aoMudar }: Props) {
   const { equipes, equipe, noCelular } = lugar;
+  const { um, titulo } = LISTAS[lista];
   const painel = usePainelLateral();
   const nome = equipe?.nome ?? SO_NESTE_CELULAR;
   const lugares = [...equipes.map(({ id }) => id), NO_CELULAR];
@@ -52,8 +58,8 @@ export function EscolhaDeLugar({ lugar, oQue, aoMudar }: Props) {
           <Icone nome="abre" cor={cores.azul} tamanho={18} />
         </View>
       </Pressable>
-      <PainelLateral titulo="Mostrar" painel={painel}>
-        <View role="radiogroup" aria-label="Mostrar" style={estilos.lugares}>
+      <PainelLateral titulo={titulo} painel={painel}>
+        <View role="radiogroup" aria-label={titulo} style={estilos.lugares}>
           {equipes.map((esta, i) => (
             <CartaoDeLugar
               key={esta.id}
@@ -67,7 +73,7 @@ export function EscolhaDeLugar({ lugar, oQue, aoMudar }: Props) {
             apoio={
               noCelular === 0
                 ? "Ninguém mais vê"
-                : `${noCelular} ${oQue[noCelular === 1 ? 0 : 1]}, ninguém mais vê`
+                : `${noCelular} ${noCelular === 1 ? um : lista}, ninguém mais vê`
             }
             opcao={{ marcada: aberto === NO_CELULAR, ...opcao(equipes.length) }}
           />

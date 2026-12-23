@@ -10,7 +10,8 @@ import { NaoGuardou } from "@/compartilhado/controles/NaoGuardou";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { cores } from "@/compartilhado/tema/tema";
 import { enumerar } from "@/dominio/equipe/equipe";
-import { dispensarSaida, ficarComOQueEspera, type Saida } from "@/infraestrutura/equipe/lugar";
+import { dispensarSaida, ficarComOQueEspera } from "@/infraestrutura/equipe/lugar";
+import type { Saida } from "@/infraestrutura/equipe/minhas";
 
 type Props = {
   /** O nome da aba em que a pessoa está. */

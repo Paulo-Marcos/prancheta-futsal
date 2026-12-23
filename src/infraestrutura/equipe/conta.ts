@@ -4,7 +4,7 @@ import type { Falha, Resposta } from "@/dominio/equipe/falhas";
 import { limparLinha } from "@/dominio/tatica/textos";
 import { enderecoCompleto } from "../aparelho/compartilhar";
 import { lerSessao, login } from "./cliente";
-import { esquecerCopias } from "./copia";
+import { esquecerCopias } from "./copiasSemLugar";
 import { esperarAte } from "./esperarAte";
 import { estaSemSinal, irPara } from "./navegador";
 import { apagarDaConta } from "./daConta";

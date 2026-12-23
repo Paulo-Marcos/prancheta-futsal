@@ -4,20 +4,28 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Aviso } from "@/compartilhado/controles/Aviso";
 import { Carregando } from "@/compartilhado/controles/Carregando";
 import { Coluna } from "@/compartilhado/controles/Coluna";
+import { buscarPacote, type Pacote } from "@/compartilhado/lugar/pacote";
 import { cores } from "@/compartilhado/tema/tema";
 import { buscarTelas, type Telas } from "./buscarTelas";
 
-type Props = { children: (telas: Telas) => ReactNode };
+type Trazido = Telas & Pick<Pacote, "TelaDeLevar">;
+type Props = { children: (telas: Trazido) => ReactNode };
+
+async function trazer(): Promise<Trazido> {
+  const [telas, { TelaDeLevar }] = await Promise.all([buscarTelas!(), buscarPacote()]);
+  return { ...telas, TelaDeLevar };
+}
 
 /**
  * Mostra uma tela da equipe assim que o código dela chega. Este arquivo vai na abertura do app: por
- * isso a frase dele fica aqui, e não com as outras.
+ * isso a frase dele fica aqui, e não com as outras. As telas usam o que guarda as táticas da equipe, para
+ * entrar e sair sem perder nenhuma: ele chega junto.
  */
 export function SobDemanda({ children }: Props) {
   const margens = useSafeAreaInsets();
-  const [telas, setTelas] = useState<Telas | "buscando" | "falhou">("buscando");
+  const [telas, setTelas] = useState<Trazido | "buscando" | "falhou">("buscando");
   const buscar = useCallback(() => {
-    buscarTelas?.().then(setTelas, () => setTelas("falhou"));
+    trazer().then(setTelas, () => setTelas("falhou"));
   }, []);
   useEffect(buscar, [buscar]);
 

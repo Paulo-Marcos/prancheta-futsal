@@ -7,7 +7,7 @@ import { sortearId } from "../aparelho/registros";
 import { atualizarDeNovo, contarGravacao } from "./atualizar";
 import { guardarCopia, lerCopia, separarTreinos, type Copia, type Linha } from "./copia";
 import { pedirAoServidor } from "./ligacao";
-import { lerMinhas } from "./lugar";
+import { lerMinhas } from "./minhas";
 import {
   apagarRascunho,
   apagarRascunhoSeFor,

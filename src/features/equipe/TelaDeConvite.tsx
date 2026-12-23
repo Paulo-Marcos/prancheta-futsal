@@ -3,6 +3,7 @@ import { StatusBar } from "expo-status-bar";
 import { useState, type ReactNode } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { buscarPacote } from "@/compartilhado/lugar/pacote";
 import { Alerta } from "@/compartilhado/controles/Alerta";
 import { Aviso } from "@/compartilhado/controles/Aviso";
 import { Botao } from "@/compartilhado/controles/Botao";
@@ -15,7 +16,6 @@ import { cores } from "@/compartilhado/tema/tema";
 import type { ConviteVisto } from "@/dominio/equipe/convite";
 import { NOME_DO_PAPEL, PESSOAS_MAXIMAS, type Conta } from "@/dominio/equipe/equipe";
 import type { Falha } from "@/dominio/equipe/falhas";
-import { mudarDeLugar } from "@/infraestrutura/equipe/lugar";
 import { esquecerConvite } from "@/infraestrutura/equipe/oQueFicaNoAparelho";
 import { BotaoDoGoogle } from "./BotaoDoGoogle";
 import { fraseDaEntrada, FRASES } from "./frases";
@@ -124,7 +124,7 @@ function JaDentro({ capa, visto, conta, codigo, reler }: PropsDeDentro) {
     enviar(
       () => pedirComo(conta.pessoaId, () => equipesNoBanco.aceitarConvite(codigo)),
       async (equipeId) => {
-        await mudarDeLugar(equipeId);
+        await (await buscarPacote()).mudarDeLugar(equipeId);
         await irPara("/equipe");
       },
     );

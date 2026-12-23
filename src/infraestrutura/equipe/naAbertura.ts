@@ -1,6 +1,6 @@
-import { CHAVE_DA_ESCOLHIDA, CHAVE_DAS_EQUIPES, CHAVE_DO_CELULAR, SIM } from "./oQueFicaNoAparelho";
-
-const ID = "na-equipe-ao-abrir";
+import { CHAVE_DA_ESCOLHIDA, CHAVE_DO_CELULAR, SIM } from "./lembrado";
+import { CHAVE_DAS_EQUIPES } from "./minhas";
+import { ID } from "./mostrarOLugar";
 
 /**
  * A página exportada mostra os cartões de exemplo e o "+" antes de o app ler o aparelho. Para quem está
@@ -28,8 +28,3 @@ export const esconderOQueNaoEDaEquipe = (base: string) => `(function () {
     document.head.appendChild(estilo);
   } catch (_) {}
 })();`;
-
-/** Depois de ler o aparelho, a tela sabe sozinha o que é de onde a pessoa está. */
-export function mostrarOLugar() {
-  if (typeof document !== "undefined") document.getElementById(ID)?.remove();
-}

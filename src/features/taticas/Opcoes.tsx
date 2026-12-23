@@ -11,6 +11,8 @@ import { Texto } from "@/compartilhado/controles/Texto";
 import { useOpcoesPorTeclado } from "@/compartilhado/controles/useOpcoesPorTeclado";
 import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
 import { LARGURA_DO_PAINEL } from "@/compartilhado/controles/usePainelLateral";
+import { BotaoDeQuemEstudou, FolhaDeQuemEstudou } from "@/compartilhado/lugar/pecas";
+import type { Turma } from "@/compartilhado/lugar/QuemEstudou";
 import { cores } from "@/compartilhado/tema/tema";
 import { tentarGuardar } from "@/compartilhado/tentarGuardar";
 import { NOME_DA_POSICAO, type Posicao, type Variante } from "@/dominio/jogada/jogada";
@@ -18,7 +20,6 @@ import type { Tatica } from "@/dominio/tatica/tatica";
 import { FolhaDeCompartilhar } from "./compartilhar/FolhaDeCompartilhar";
 import { enderecarTatica, type Origem } from "./enderecarTatica";
 import { FolhaDoArquivo, type Arquivo } from "./FolhaDoArquivo";
-import { BotaoDeQuemEstudou, FolhaDeQuemEstudou, type Turma } from "./QuemEstudou";
 import type { usePainelDeOpcoes } from "./usePainelDeOpcoes";
 
 export type PropsDasOpcoes = {

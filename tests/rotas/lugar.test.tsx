@@ -4,7 +4,7 @@ import type { Papel } from "@/dominio/equipe/papeis";
 import { escreverLink } from "@/dominio/link/link";
 import type { Treino } from "@/dominio/treino/treino";
 import { TREINO as BASE } from "@/features/calendario/calendarioDeTeste";
-import { esquecerCopias } from "@/infraestrutura/equipe/copia";
+import { esquecerCopias } from "@/infraestrutura/equipe/copiasSemLugar";
 import { contarGravacao } from "@/infraestrutura/equipe/atualizar";
 import { EQUIPE, montarServidor, montarTatica } from "./servidorDeMentira";
 

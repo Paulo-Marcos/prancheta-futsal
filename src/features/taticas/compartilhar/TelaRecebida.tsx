@@ -10,7 +10,7 @@ import { Texto } from "@/compartilhado/controles/Texto";
 import { Topo } from "@/compartilhado/controles/Topo";
 import { Gaveta } from "@/compartilhado/controles/Gaveta";
 import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
-import { CartaoDeLugar } from "@/compartilhado/lugar/CartaoDeLugar";
+import { CartaoDeLugar } from "@/compartilhado/lugar/pecas";
 import { usePeloTeclado } from "@/compartilhado/controles/usePeloTeclado";
 import { useMedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { Quadra } from "@/compartilhado/quadra/Quadra";

@@ -60,9 +60,9 @@ export function TelaDeTreinos(props: Props) {
           )}
         </View>
         {faixa && <View style={estilos.faixa}>{faixa}</View>}
-        {leitura === "falhou" ? (
+        {leitura === "falhou" || leitura === "faltou parte" ? (
           <View style={estilos.recado}>
-            <NadaAbriu aoTentar={aoTentar} />
+            <NadaAbriu motivo={leitura} aoTentar={aoTentar} />
           </View>
         ) : leitura === "lendo" || agora === null ? (
           <View style={estilos.recado}>

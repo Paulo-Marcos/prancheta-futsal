@@ -1,8 +1,10 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { AppState } from "react-native";
+import { FaltouParte } from "./lugar/pacote";
 
-export type Leitura<T extends object> = "lendo" | "falhou" | T;
+/** "faltou parte" é quando há uma equipe aqui e o código dela não chegou. */
+export type Leitura<T extends object> = "lendo" | "falhou" | "faltou parte" | T;
 
 type Opcoes = {
   /** Lê uma vez só: o que a pessoa está editando não pode ser trocado por baixo dela. */
@@ -33,10 +35,11 @@ export function useLeitura<T extends object>(
       try {
         const lido = await buscar();
         if (minha === vez.current) setLeitura(lido);
-      } catch {
+      } catch (falha) {
         // Reler e falhar não apaga da tela o que já se leu.
         if (minha === vez.current) {
-          setLeitura((antes) => (typeof antes === "object" ? antes : "falhou"));
+          const motivo = falha instanceof FaltouParte ? "faltou parte" : "falhou";
+          setLeitura((antes) => (typeof antes === "object" ? antes : motivo));
         }
       }
     };

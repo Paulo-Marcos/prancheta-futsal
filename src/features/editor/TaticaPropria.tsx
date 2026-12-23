@@ -4,10 +4,10 @@ import { StyleSheet, View } from "react-native";
 import { Carregando } from "@/compartilhado/controles/Carregando";
 import { Coluna } from "@/compartilhado/controles/Coluna";
 import { Topo } from "@/compartilhado/controles/Topo";
-import { SemCopia } from "@/compartilhado/lugar/FaixaDoLugar";
 import { podeEditar } from "@/compartilhado/lugar/lugar";
+import { pacote } from "@/compartilhado/lugar/pacote";
+import { SemCopia } from "@/compartilhado/lugar/pecas";
 import { cores } from "@/compartilhado/tema/tema";
-import { retomarTatica } from "@/dominio/equipe/documento";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import type { Lugar } from "@/infraestrutura/equipe/lerDoLugar";
 import { EstaNaoAbriu, NadaAbriu } from "./AvisoDeLeitura";
@@ -41,10 +41,10 @@ export function TaticaPropria({ id, emEdicao, children, senao }: Props) {
         <Carregando texto="Abrindo a tática…" />
       </Recado>
     );
-  if (leitura === "falhou")
+  if (typeof leitura === "string")
     return (
       <Recado>
-        <NadaAbriu aoTentar={tentarDeNovo} />
+        <NadaAbriu motivo={leitura} aoTentar={tentarDeNovo} />
       </Recado>
     );
   const { lugar } = resto;
@@ -76,10 +76,13 @@ export function TaticaPropria({ id, emEdicao, children, senao }: Props) {
 
 function acharRascunho(lugar: Lugar | null, id: string, guardada: Tatica | undefined) {
   const rascunho = lugar?.rascunhos.find(({ registro }) => registro.id === id);
-  return rascunho?.tipo === "tatica" ? retomarTatica(rascunho.registro, guardada) : undefined;
+  return rascunho?.tipo === "tatica"
+    ? pacote().retomarTatica(rascunho.registro, guardada)
+    : undefined;
 }
 
-function Recado({ children }: { children: ReactNode }) {
+/** A tela da tática com um aviso no lugar dela. */
+export function Recado({ children }: { children: ReactNode }) {
   return (
     <View style={estilos.tela}>
       <Coluna>

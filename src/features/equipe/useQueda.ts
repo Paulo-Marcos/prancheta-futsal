@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { encerrarSessao } from "@/infraestrutura/equipe/conta";
-import { encerrarSemPerder } from "@/infraestrutura/equipe/lugar";
+import { cair } from "./cair";
 import type { Reler } from "./useEnvio";
 
 /**
@@ -14,7 +13,7 @@ export function useQueda(reler: () => Promise<unknown>) {
   const relerDepoisDe =
     (dono: string): Reler =>
     async (falha) => {
-      setCaiu(falha === "entre_de_novo" && (await encerrarSemPerder(() => encerrarSessao(dono))));
+      setCaiu(falha === "entre_de_novo" && (await cair(dono)));
       await reler();
     };
   return { caiu, relerDepoisDe };
