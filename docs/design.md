@@ -190,7 +190,7 @@ link está no [ADR 0004](adr/0004-tatica-inteira-no-link.md).
 
 ## Treinos
 
-As abas de baixo levam a Táticas e a Treinos; Equipe entra com o login. Os treinos ficam no aparelho, e o
+As abas de baixo levam a Táticas e a Treinos, e a Equipe quando ela está ligada. Os treinos ficam no aparelho, e o
 calendário começa vazio.
 
 | Tela              | Endereço                                 | Desenho                                                                                       |
@@ -213,6 +213,27 @@ calendário começa vazio.
 - **Táticas marcadas e não colocadas** não somem caladas: voltar pergunta se entram no roteiro.
 - Só rolam os próximos, o roteiro e a escolha de táticas, cada um na própria área. Em 360 × 560, os dados do
   treino também, com o botão à vista. Com o teclado aberto, o campo em foco volta sozinho à vista.
+
+## Equipe
+
+Só aparece com o banco ligado ([ADR 0008](adr/0008-entrar-com-o-google.md)). Na tela, quem é dono da equipe é o **Técnico**.
+
+| Tela             | Endereço            | Desenho                                                        |
+| ---------------- | ------------------- | -------------------------------------------------------------- |
+| Entrar           | `/equipe`           | EqEntrar, EqEntreDeNovo                                        |
+| Criar a primeira | `/equipe`           | EqCriar                                                        |
+| Quem está aqui   | `/equipe`           | EqMembros, EqSemPosicao, EqPessoa, EqRemover, EqPosse, EqFalha |
+| Suas equipes     | `/equipe`           | EqSuasEquipes, EqNome, EqExcluirEquipe                         |
+| Convidar         | `/equipe`           | EqConvidar, EqConvitePronto                                    |
+| Sua conta        | `/equipe`           | EqConta, EqSairSozinho, EqSairDono, EqExcluirConta             |
+| Convite recebido | `/convite#<código>` | EqConvite, EqConviteDentro, EqConviteNaoVale, EqConviteCheia   |
+
+- O que o papel da pessoa não permite não aparece. Para quem é atleta, as linhas de "Quem está aqui" não abrem.
+- Posição e papel valem no toque, sem "Salvar". Remover, passar a posse, sair da equipe, excluir a equipe e excluir a conta perguntam antes.
+- Excluir a equipe diz quantas táticas, treinos e pessoas perde, contadas no banco; sem a contagem, fala sem números. Com mais gente, pede o nome da equipe escrito (acento e maiúscula não contam).
+- Quem é técnico com mais gente na equipe não sai nem exclui a conta: vai à lista, com a dica de quem tocar para passar a posse.
+- O link inteiro não aparece na tela, só o começo do código. Depois de fechada a folha ele não volta: cria-se outro.
+- Só a lista de pessoas rola, por dentro do cartão.
 
 ## Capturas
 

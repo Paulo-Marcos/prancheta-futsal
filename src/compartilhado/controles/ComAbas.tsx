@@ -2,17 +2,22 @@ import { Link, type Href } from "expo-router";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { EQUIPE_LIGADA } from "@/infraestrutura/equipe/configuracao";
 import { cores, LARGURA_DA_COLUNA } from "../tema/tema";
 import { Icone, type NomeDeIcone } from "./Icone";
 import { Texto } from "./Texto";
 
-/** "Equipe" entra aqui junto com o login. */
-const ABAS = [
+type Area = { id: "taticas" | "treinos" | "equipe"; nome: string; icone: NomeDeIcone; para: Href };
+
+const ABAS: readonly Area[] = [
   { id: "taticas", nome: "Táticas", icone: "quadra", para: "/" },
   { id: "treinos", nome: "Treinos", icone: "calendario", para: "/treinos" },
-] as const satisfies readonly { id: string; nome: string; icone: NomeDeIcone; para: Href }[];
+  ...(EQUIPE_LIGADA
+    ? [{ id: "equipe", nome: "Equipe", icone: "gente", para: "/equipe" } as const]
+    : []),
+];
 
-type Props = { aberta: (typeof ABAS)[number]["id"]; children: ReactNode };
+type Props = { aberta: Area["id"]; children: ReactNode };
 
 /** As áreas do app, no pé das telas principais. Quem abre uma tela de dentro sai delas. */
 export function ComAbas({ aberta, children }: Props) {

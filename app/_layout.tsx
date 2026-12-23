@@ -10,6 +10,7 @@ import { useEffect } from "react";
 import { cores } from "@/compartilhado/tema/tema";
 import { adiantarFontes } from "@/infraestrutura/aparelho/fontes";
 import { ligarSemInternet } from "@/infraestrutura/aparelho/semInternet";
+import { limparSeDesligada } from "@/infraestrutura/equipe/daConta";
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -26,6 +27,7 @@ export default function Raiz() {
 
   useEffect(adiantarFontes, []);
   useEffect(ligarSemInternet, []);
+  useEffect(limparSeDesligada, []);
 
   useEffect(() => {
     if (pronto) void SplashScreen.hideAsync();

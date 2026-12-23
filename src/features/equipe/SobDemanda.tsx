@@ -1,0 +1,52 @@
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Aviso } from "@/compartilhado/controles/Aviso";
+import { Carregando } from "@/compartilhado/controles/Carregando";
+import { Coluna } from "@/compartilhado/controles/Coluna";
+import { cores } from "@/compartilhado/tema/tema";
+import { buscarTelas, type Telas } from "./buscarTelas";
+
+type Props = { children: (telas: Telas) => ReactNode };
+
+/**
+ * Mostra uma tela da equipe assim que o código dela chega. Este arquivo vai na abertura do app: por
+ * isso a frase dele fica aqui, e não com as outras.
+ */
+export function SobDemanda({ children }: Props) {
+  const margens = useSafeAreaInsets();
+  const [telas, setTelas] = useState<Telas | "buscando" | "falhou">("buscando");
+  const buscar = useCallback(() => {
+    buscarTelas?.().then(setTelas, () => setTelas("falhou"));
+  }, []);
+  useEffect(buscar, [buscar]);
+
+  if (typeof telas === "object") return children(telas);
+  function tentarDeNovo() {
+    setTelas("buscando");
+    buscar();
+  }
+  return (
+    <View style={estilos.tela}>
+      <Coluna style={{ paddingTop: margens.top }}>
+        <View style={estilos.recado}>
+          {telas === "falhou" ? (
+            <Aviso
+              icone="semSinal"
+              titulo="Não abriu"
+              texto="Confira o sinal e tente de novo."
+              acao={{ nome: "Tentar de novo", aoTocar: tentarDeNovo, tipo: "secundario" }}
+            />
+          ) : (
+            <Carregando texto="Abrindo…" />
+          )}
+        </View>
+      </Coluna>
+    </View>
+  );
+}
+
+const estilos = StyleSheet.create({
+  tela: { flex: 1, backgroundColor: cores.fundo },
+  recado: { padding: 20 },
+});
