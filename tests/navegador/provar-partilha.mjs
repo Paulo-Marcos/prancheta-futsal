@@ -81,7 +81,13 @@ async function conferirTela({ pagina }, nome, { rola = false } = {}) {
     const janela = [...document.querySelectorAll('[role="dialog"]')].at(-1);
     // Com uma janela aberta, o que está atrás dela não se alcança.
     for (const peca of (janela ?? document).querySelectorAll("*")) {
-      if (podeRolar || !/auto|scroll/.test(getComputedStyle(peca).overflowY)) continue;
+      const { overflowX, overflowY } = getComputedStyle(peca);
+      if (!/auto|scroll/.test(overflowY)) continue;
+      // Uma lista que rola para baixo corta, sem rolar a página, o que passa dela para o lado.
+      if (overflowX === "hidden" && peca.scrollWidth > peca.clientWidth + 1) {
+        achados.push(`corta ${peca.scrollWidth - peca.clientWidth}px do lado`);
+      }
+      if (podeRolar) continue;
       const sobra = peca.scrollHeight - peca.clientHeight;
       if (sobra > 1 && peca.checkVisibility()) achados.push(`rola ${sobra}px`);
     }
@@ -440,6 +446,16 @@ for (const tamanho of TAMANHOS) {
     await conferirTela(editor, "EqMudouTreino");
     await editor.tocar("Trocar pela minha");
     await editor.ver("Foco do Gil");
+    await editor.irPara("/treinos/e2/editar");
+    await editor.pagina.getByLabel("Foco do treino").last().fill("Foco novo do Gil");
+    await tecnico.irPara("/treinos/e2");
+    await tecnico.tocar(/^Opções/);
+    await tecnico.tocar(/^Cancelar treino/);
+    await tecnico.ver("Cancelado");
+    await editor.tocar("Salvar treino");
+    await editor.ver("Bia cancelou este treino");
+    await conferirTela(editor, "EqMudouCancelado");
+    await editor.tocar("Ver a versão salva");
 
     // Um rascunho deixado no meio, sem salvar: fechar o app não perde.
     await editor.irPara("/tatica/e1/detalhes");
@@ -522,7 +538,7 @@ for (const tamanho of TAMANHOS) {
     await aba1.irPara("/levar");
     await aba1.tocar(/^Levar 2 táticas/);
     await aba1.ver(/passa de 80 letras\. Encurte e tente de novo/);
-    await conferirTela(aba1, "estado-nome-comprido");
+    await conferirTela(aba1, "EqNomeComprido");
     await aba1.tocar("Encurtar o nome");
     await aba1.pagina.waitForURL(/\/tatica\/c2\/detalhes/);
 
@@ -548,7 +564,7 @@ for (const tamanho of TAMANHOS) {
     await pausar(aba1, 800);
     await aba1.tocar("Salvar tática");
     await aba1.ver("Outra pessoa entrou neste celular");
-    await conferirTela(aba1, "estado-outra-conta");
+    await conferirTela(aba1, "EqOutraConta");
     await aba1.tocar("Guardar só neste celular");
     await pausar(aba1, 800);
     await aba2.irPara("/");
@@ -561,6 +577,64 @@ for (const tamanho of TAMANHOS) {
     assert.ok(JSON.stringify(await lerAparelho(aba1)).includes("O que a Dona fez"));
     assert.deepEqual(aba1.erros, []);
   };
+
+  provas[`nome comprido sem espaço não alarga a tela, e o que não coube diz, em ${marca}`] =
+    async () => {
+      servidor.publicar(comEquipe);
+      const sem = (letra, quantas) => letra.repeat(quantas);
+      const pessoa = await servico.cadastrar(`Iara ${tamanho.width}`);
+      const equipe = `${sem("W", 70)}${tamanho.width}`;
+      const aparelho = await novoAparelho(tamanho);
+      await aparelho.irPara("/equipe");
+      await entrarComo(aparelho, pessoa.nome);
+      await aparelho.pagina.getByLabel("Nome da equipe").fill(equipe);
+      await aparelho.tocar("Criar equipe");
+      await aparelho.ver("Quem está aqui");
+      await plantar(aparelho, {
+        "prancheta:tatica:w1": montarTatica("w1", { nome: sem("M", 80) }),
+        "prancheta:tatica:w2": montarTatica("w2", { nome: sem("W", 90) }),
+      });
+      await aparelho.irPara("/levar");
+      await conferirTela(aparelho, "levar-nome-sem-espaco", LISTA);
+      await aparelho.tocar(/^Levar 2 táticas/);
+      await aparelho.ver("Faltou 1 de 2");
+      await conferirTela(aparelho, "levou-nome-sem-espaco", LISTA);
+
+      await aparelho.irPara("/tatica/w1/detalhes");
+      await aparelho.pagina.getByLabel("Nome", { exact: true }).fill(sem("Q", 80));
+      await aparelho.contexto.setOffline(true);
+      await aparelho.tocar("Salvar tática");
+      await aparelho.ver("Sem internet para salvar");
+      await aparelho.tocar("Deixar para depois");
+      await aparelho.ver(/^Você mudou Q/);
+      await conferirTela(aparelho, "pendente-nome-sem-espaco", LISTA);
+      await aparelho.contexto.setOffline(false);
+      await aparelho.irPara("/equipe");
+      await aparelho.tocar("Sua conta");
+      await aparelho.tocar("Sair da conta");
+      await aparelho.ver(/^Você mudou Q/);
+      await conferirTela(aparelho, "sair-nome-sem-espaco", LISTA);
+
+      await servico.api.admin("delete from prancheta.equipe where nome = $1", [equipe]);
+      await aparelho.contexto.addInitScript(() => {
+        const guardar = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (chave, valor) {
+          if (chave.startsWith("prancheta:tatica:") && !window.coube) {
+            throw new DOMException("cheio", "QuotaExceededError");
+          }
+          return guardar.call(this, chave, valor);
+        };
+      });
+      await aparelho.irPara("/");
+      await aparelho.ver("Falta espaço neste celular");
+      await conferirTela(aparelho, "EqNaoCoube", LISTA);
+      await aparelho.tocar("Tentar de novo");
+      await aparelho.ver(/^O aparelho não guardou/);
+      await aparelho.pagina.evaluate(() => void (window.coube = true));
+      await aparelho.tocar("Tentar de novo");
+      await aparelho.ver(/ficou aqui: Q/);
+      assert.deepEqual(aparelho.erros, []);
+    };
 
   provas[`o código da equipe que não chega não esconde nada, em ${marca}`] = async () => {
     servidor.publicar(comEquipe);
@@ -596,6 +670,29 @@ for (const tamanho of TAMANHOS) {
     const antes = await doAparelho();
     assert.equal(antes.length, 2);
 
+    // O código que fala com o banco saiu do site numa publicação nova: não é a internet.
+    const queFala = /\/telas-/;
+    const semResposta = (rota) => rota.abort();
+    for (const [falhar, titulo] of [
+      [(rota) => rota.fulfill({ status: 404 }), "O app foi atualizado"],
+      [semResposta, "Sem internet para salvar"],
+    ]) {
+      await aparelho.contexto.route(queFala, falhar);
+      if (falhar === semResposta) await aparelho.contexto.route(`${site}/`, semResposta);
+      await aparelho.irPara(`/tatica/${id}/detalhes`);
+      await aparelho.tocar("Continuar a minha");
+      await aparelho.pagina.getByLabel("Nome", { exact: true }).fill("Mudei e não enviei");
+      await aparelho.tocar("Salvar tática");
+      await aparelho.ver(titulo);
+      if (falhar !== semResposta) await conferirTela(aparelho, "estado-app-atualizado");
+      await aparelho.contexto.unroute(queFala);
+      await aparelho.contexto.unroute(`${site}/`);
+    }
+    await aparelho.irPara("/");
+    await aparelho.ver("Você mudou Mudei e não enviei");
+    const depois = await doAparelho();
+    assert.equal(depois.length, 2);
+
     await aparelho.contexto.route(daEquipe, (rota) => rota.abort());
     for (const rota of ["/treinos", `/tatica/${id}/detalhes`, "/"]) {
       await aparelho.irPara(rota);
@@ -603,10 +700,10 @@ for (const tamanho of TAMANHOS) {
     }
     await conferirTela(aparelho, "estado-faltou-parte", LISTA);
     assert.equal(await aparelho.pagina.getByText("Escanteio com bloqueio").count(), 0);
-    assert.deepEqual(await doAparelho(), antes);
+    assert.deepEqual(await doAparelho(), depois);
     await aparelho.contexto.unroute(daEquipe);
     await aparelho.tocar("Tentar de novo");
-    await aparelho.ver("Você estava mudando Mudei e não enviei");
+    await aparelho.ver("Você mudou Mudei e não enviei");
     await aparelho.ver("Já é da equipe");
   };
 }
