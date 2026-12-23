@@ -398,6 +398,8 @@ it("levar: o nome comprido diz qual é e leva a encurtar, sem segurar os outros"
       `Curta já está na equipe. O nome de ${comprido} passa de 80 letras. Encurte e tente de novo.`,
     ),
   ).toBeOnTheScreen();
+  // Tentar de novo sem encurtar daria no mesmo.
+  expect(ha(/^Enviar/)).toBe(false);
   await tocar("Encurtar o nome");
   expect(endereco()).toBe("/tatica/m1/detalhes");
   expect(screen.getByLabelText("Nome").props.value).toBe(comprido);

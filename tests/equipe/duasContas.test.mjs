@@ -205,3 +205,48 @@ test("a recusa só diz que o papel mudou quando mudou, e que ela saiu quando sai
     ["X"],
   );
 });
+
+test("conta que não para de trocar não prende o app: a leitura desiste e a cópia continua", async () => {
+  app.trocarSessao(dani);
+  await app.memoria.setItem(
+    "prancheta:equipe:sessao",
+    JSON.stringify({ user: { id: "sempre-outra" } }),
+  );
+  assert.equal(await app.atualizacao.atualizarDeNovo(equipe), "defeito");
+  assert.deepEqual(
+    (await app.verTaticas()).taticas.map(({ id }) => id),
+    ["a1"],
+  );
+});
+
+test("quem entra não ouve que saiu de uma equipe que era de outra pessoa, e nada dela fica", async () => {
+  const soDaDani = valorDe(await app.servidor.equipes.criar("Só da Dani"));
+  await app.entrar(dani);
+  await app.lugar.mudarDeLugar(soDaDani);
+  await app.verTaticas();
+  await app.entrar(edi);
+  const { saida, lugar } = await app.verTaticas();
+  assert.equal(saida, null);
+  assert.deepEqual(
+    lugar.equipes.map(({ nome }) => nome),
+    ["Azul"],
+  );
+  assert.ok(!(await app.memoria.getAllKeys()).some((chave) => chave.includes(soDaDani)));
+});
+
+test("ver o que é só dela não perde a volta: ao entrar, ela está onde ficou o que falta enviar", async () => {
+  app.mudarRede("fora");
+  const mudada = montarTatica("a1", { nome: "No ônibus" });
+  await recusar(taticasDe(dani).guardar(mudada, revisoes.a1), "sem_internet");
+  app.mudarRede("boa");
+  api.encerrarSessao(dani.chave);
+  const { saida } = await app.verTaticas();
+  assert.equal(saida.motivo, "entre de novo");
+  await app.lugar.dispensarSaida(saida);
+  assert.equal((await app.verTaticas()).saida, null);
+  assert.deepEqual(await rascunhosDe(dani), ["a1"]);
+  api.abrirSessao(dani);
+  await app.entrar(dani);
+  const { lugar } = await app.verTaticas();
+  assert.deepEqual([lugar.equipe?.nome, lugar.rascunhos.length], ["Azul", 1]);
+});

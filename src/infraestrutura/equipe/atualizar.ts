@@ -66,14 +66,22 @@ async function trazer(equipeId: string): Promise<boolean> {
 
 type Lido = { conta: Conta; equipes: Equipe[]; copia: Copia };
 
-async function lerDoServidor(servidor: Servidor, equipeId: string): Promise<Resposta<Lido>> {
+/** Quantas trocas de conta em outra aba uma leitura acompanha antes de desistir. */
+const TROCAS = 3;
+
+async function lerDoServidor(
+  servidor: Servidor,
+  equipeId: string,
+  trocas = 0,
+): Promise<Resposta<Lido>> {
+  if (trocas > TROCAS) return { falha: "defeito" };
   const conta = await servidor.lerConta();
   if ("falha" in conta) return conta;
   const cair = async (dono: string): Promise<Resposta<Lido>> =>
     (await encerrarSemPerder(() => servidor.encerrarSessao(dono)))
       ? { falha: "entre_de_novo" }
       : // Outra aba trocou de conta enquanto o banco respondia: vale a que ficou.
-        lerDoServidor(servidor, equipeId);
+        lerDoServidor(servidor, equipeId, trocas + 1);
   if (conta.valor === null) return cair((await lerMinhas())?.pessoaId ?? "");
   const { pessoaId } = conta.valor;
   await subirEstudos(servidor, equipeId, pessoaId);
@@ -85,7 +93,7 @@ async function lerDoServidor(servidor: Servidor, equipeId: string): Promise<Resp
   if (falha === "entre_de_novo") return cair(pessoaId);
   const dentro = await lerDonoDaSessao();
   // Metade da resposta seria de uma conta e metade da outra.
-  if (dentro !== null && dentro !== pessoaId) return lerDoServidor(servidor, equipeId);
+  if (dentro !== null && dentro !== pessoaId) return lerDoServidor(servidor, equipeId, trocas + 1);
   if ("falha" in equipes) return equipes;
   if ("falha" in copia) return copia;
   return { valor: { conta: conta.valor, equipes: equipes.valor, copia: copia.valor } };

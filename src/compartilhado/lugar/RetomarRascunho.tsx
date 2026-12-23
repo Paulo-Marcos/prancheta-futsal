@@ -61,7 +61,7 @@ export function RetomarRascunho({ lugar, id, emoldurar, aoDescartar, children }:
         <Aviso
           icone="alerta"
           titulo="Você tem uma mudança que a equipe não viu"
-          texto={`É em ${nome}, e está guardada neste celular. Continue de onde parou, ou descarte para partir da versão da equipe.`}
+          texto={`O que você mudou em ${nome} está guardado neste celular. Continue de onde parou, ou descarte para partir da versão da equipe.`}
         >
           <View style={estilos.botoes}>
             <Botao aoTocar={() => setContinua(true)}>Continuar a minha</Botao>

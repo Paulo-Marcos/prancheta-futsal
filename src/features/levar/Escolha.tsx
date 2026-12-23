@@ -24,7 +24,13 @@ import {
 } from "@/dominio/equipe/levar";
 import { levar, type Faltou } from "@/infraestrutura/equipe/levar";
 import { mudarDeLugar } from "@/infraestrutura/equipe/lugar";
-import { contarEnvios, contarOQueFaltou, descreverLevavel, pedirOResto } from "./frases";
+import {
+  adiantaTentar,
+  contarEnvios,
+  contarOQueFaltou,
+  descreverLevavel,
+  pedirOResto,
+} from "./frases";
 
 type Props = {
   equipe: Equipe;
@@ -125,12 +131,15 @@ export function Escolha(props: Props) {
                 {comprida && (
                   <Botao aoTocar={() => !ehEco() && encurtar(comprida.de)}>Encurtar o nome</Botao>
                 )}
-                <Botao
-                  tipo={comprida ? "secundario" : "principal"}
-                  aoTocar={() => void mandar(separarEnvios(faltaram), situacao)}
-                >
-                  {pedirOResto(faltaram)}
-                </Botao>
+                {/* Só o nome comprido faltando, tentar de novo daria no mesmo. */}
+                {adiantaTentar(faltaram) && (
+                  <Botao
+                    tipo={comprida ? "secundario" : "principal"}
+                    aoTocar={() => void mandar(separarEnvios(faltaram), situacao)}
+                  >
+                    {pedirOResto(faltaram)}
+                  </Botao>
+                )}
                 <Botao
                   tipo={comprida ? "texto" : "secundario"}
                   aoTocar={() => !ehEco() && irPara("/")}

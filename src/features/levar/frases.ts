@@ -50,6 +50,10 @@ export function contarOQueFaltou(eram: readonly Envio[], faltaram: readonly Falt
 const dizer = (envios: readonly Envio[], um: string, varios: string) =>
   `${juntar(envios)} ${envios.length === 1 ? um : varios}`;
 
+/** Quem encurta o nome é a pessoa, e o treino que cita essa tática espera por ela. */
+export const adiantaTentar = (faltaram: readonly Faltou[]): boolean =>
+  faltaram.some(({ porQue }) => porQue !== "nome_comprido" && porQue !== "falta_tatica");
+
 /** "Enviar a que faltou", "Enviar os que faltaram". */
 export function pedirOResto(faltaram: readonly Envio[]): string {
   const artigo = faltaram.every(({ tipo }) => tipo === "tatica") ? "a" : "o";

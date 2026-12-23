@@ -50,10 +50,14 @@ export function criarLeitura(volta: VoltaDoGoogle): () => Promise<Situacao> {
   };
 }
 
-async function ler(falhaAoEntrar: Falha | null): Promise<Situacao> {
+/** Quantas trocas de conta em outra aba uma leitura acompanha antes de pedir para tentar de novo. */
+const TROCAS = 3;
+
+async function ler(falhaAoEntrar: Falha | null, trocas = 0): Promise<Situacao> {
+  if (trocas > TROCAS) return { estado: "nao abriu", falha: "defeito" };
   const conta = await lerConta();
   if ("falha" in conta) return { estado: "nao abriu", falha: conta.falha };
-  if (conta.valor === null) return semEntrada(falhaAoEntrar);
+  if (conta.valor === null) return semEntrada(falhaAoEntrar, trocas);
   const equipes = await equipesNoBanco.ler(conta.valor.pessoaId);
   if ("valor" in equipes) {
     const { guardarMinhas } = await buscarPacote();
@@ -67,14 +71,18 @@ async function ler(falhaAoEntrar: Falha | null): Promise<Situacao> {
   }
   if (equipes.falha !== "entre_de_novo") return { estado: "nao abriu", falha: equipes.falha };
   // Outra aba trocou de conta enquanto o banco respondia: vale a que ficou.
-  if (!(await cair(conta.valor.pessoaId))) return ler(falhaAoEntrar);
+  if (!(await cair(conta.valor.pessoaId))) return ler(falhaAoEntrar, trocas + 1);
   return { estado: "fora", falha: "entre_de_novo" };
 }
 
 /** Quem tinha equipe e não tem mais entrada não saiu porque quis: o que ela fez precisa ficar. */
-async function semEntrada(falhaAoEntrar: Falha | null): Promise<Situacao> {
+async function semEntrada(falhaAoEntrar: Falha | null, trocas: number): Promise<Situacao> {
   const minhas = await lerMinhas();
   if (minhas === null) return { estado: "fora", falha: falhaAoEntrar };
-  if (!(await cair(minhas.pessoaId))) return ler(falhaAoEntrar);
-  return { estado: "fora", falha: falhaAoEntrar ?? "entre_de_novo" };
+  if (await cair(minhas.pessoaId)) {
+    return { estado: "fora", falha: falhaAoEntrar ?? "entre_de_novo" };
+  }
+  // Alguém pode ter acabado de entrar em outra aba. Se continua sem ninguém, é o que a tela diz.
+  if (trocas < TROCAS) return ler(falhaAoEntrar, trocas + 1);
+  return { estado: "fora", falha: falhaAoEntrar };
 }

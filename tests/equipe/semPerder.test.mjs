@@ -63,6 +63,10 @@ test("passar para o celular cheio falha e o rascunho fica", async () => {
   cheioPara(TATICAS);
   await assert.rejects(app.gravacao.passarParaOCelular(alvo("a1")));
   assert.deepEqual(await nomesDosRascunhos(), ["Tática a1"]);
+  // Na navegação privada a recusa vem sem dizer que falta espaço.
+  app.memoria.lotar((chave) => chave.startsWith(TATICAS), "SecurityError");
+  assert.equal(await app.gravacao.passarParaOCelular(alvo("a1")), false);
+  assert.deepEqual(await nomesDosRascunhos(), ["Tática a1"]);
 });
 
 test("virar cópia sem lugar para ela falha e a original fica", async () => {
@@ -181,7 +185,7 @@ test("sem lugar para anotar quem saiu, o rascunho não some nem sobe: passa para
 test("quem fechou o app com o nome apagado também fica com o desenho", async () => {
   await app.rascunhos.guardarRascunho(dela(), {
     tipo: "tatica",
-    registro: montarTatica("a1", { nome: " " }),
+    registro: montarTatica("a1", { nome: "" }),
     revisao: null,
     pronto: false,
   });
@@ -190,6 +194,19 @@ test("quem fechou o app com o nome apagado também fica com o desenho", async ()
     (await noCelular()).map(({ nome }) => nome),
     ["Sem nome"],
   );
+});
+
+test("com o nome apagado e outra no mesmo lugar, a cópia ainda tem nome", async () => {
+  await app.taticas.taticasNoAparelho.guardar(montarTatica("a1"));
+  await app.rascunhos.guardarRascunho(dela(), {
+    tipo: "tatica",
+    registro: montarTatica("a1", { nome: "" }),
+    revisao: null,
+    pronto: false,
+  });
+  assert.equal(await app.lugar.ficarComOQueEspera(), true);
+  const nomes = (await noCelular()).map(({ nome }) => nome).sort();
+  assert.deepEqual(nomes, ["Sem nome (cópia)", "Tática a1"]);
 });
 
 test("sair de uma equipe só apaga o que estava no aviso dela", async () => {
