@@ -7,6 +7,7 @@ import { TREINO as BASE } from "@/features/calendario/calendarioDeTeste";
 import { cabeConvidarParaInstalar } from "@/infraestrutura/aparelho/conviteDeInstalar";
 import { guardarRascunho } from "@/infraestrutura/equipe/rascunhos";
 import { esquecerCopias } from "@/infraestrutura/equipe/copiasSemLugar";
+import { ligarServidor } from "@/infraestrutura/equipe/ligacao";
 import { contarGravacao } from "@/infraestrutura/equipe/atualizar";
 import { EQUIPE, montarServidor, montarTatica } from "./servidorDeMentira";
 
@@ -279,9 +280,36 @@ describe("mudar na equipe", () => {
     await tocar("Salvar tática");
     expect(estado.gravadas).toEqual([]);
     expect(screen.getByText("Outra pessoa entrou neste celular")).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        "A sua mudança não foi para a equipe, porque sairia no nome de quem entrou agora. Ela pode ficar só neste celular.",
+      ),
+    ).toBeOnTheScreen();
     await tocar("Guardar só neste celular");
     expect(await lerJson("prancheta:tatica:a1")).toMatchObject({ nome: "Da Dani" });
     expect(await guardado("prancheta:equipe:rascunho:")).toEqual([]);
+  });
+
+  describe("o código que fala com a equipe não chegou", () => {
+    const rede = jest.fn();
+    const deVerdade = global.fetch;
+    beforeEach(() => void (global.fetch = rede));
+    afterEach(() => void (global.fetch = deVerdade));
+
+    it.each([
+      ["o site responde: o app mudou", () => Promise.resolve({ ok: true }), "O app foi atualizado"],
+      ["nada responde", () => Promise.reject(new TypeError()), "Sem internet para salvar"],
+      ["a resposta não serve", () => Promise.resolve({ ok: false }), "Sem internet para salvar"],
+    ])("%s, e a mudança fica guardada", async (_, responder, titulo) => {
+      await comEquipe("editor");
+      await editarNome("Do Edi");
+      rede.mockReset().mockImplementation(responder);
+      ligarServidor(() => Promise.reject(new Error("o arquivo não veio")));
+      await tocar("Salvar tática");
+      expect(screen.getByText(titulo)).toBeOnTheScreen();
+      expect(rede).toHaveBeenCalledWith("/", expect.objectContaining({ method: "HEAD" }));
+      expect(await guardado("prancheta:equipe:rascunho:")).toHaveLength(1);
+    });
   });
 
   it("o papel mudou no meio: diz isso", async () => {
@@ -294,23 +322,40 @@ describe("mudar na equipe", () => {
     expect(screen.getByText(/^O seu papel nela mudou\./)).toBeOnTheScreen();
   });
 
-  it("o treino foi cancelado: a pessoa sabe antes de trocar, e ele continua cancelado", async () => {
-    const { estado } = await comEquipe("editor");
-    await abrir("/treinos/t1/editar");
-    await fireEvent.changeText(screen.getByLabelText("Foco do treino"), "Do Edi");
-    Object.assign(estado.copia.treinos[0]!, {
-      documento: { ...TREINO, cancelado: true },
-      revisao: "nova",
-    });
-    estado.recusa = "mudou_no_servidor";
-    await tocar("Salvar treino");
-    expect(screen.getByText(/O treino foi cancelado, e continua cancelado/)).toBeOnTheScreen();
-    estado.recusa = null;
-    await tocar("Trocar pela minha");
-    expect(estado.gravadas).toMatchObject([
-      { documento: { foco: "Do Edi", cancelado: true }, revisao: "nova" },
-    ]);
-  });
+  it.each([
+    [
+      "só cancelaram",
+      {},
+      "Dani cancelou este treino",
+      /^Foi às \d+h, enquanto você editava\. Se trocar pela sua versão, o treino continua cancelado\.$/,
+    ],
+    [
+      "cancelaram e mudaram",
+      { local: "Outra quadra" },
+      "Dani mudou este treino",
+      /O treino foi cancelado, e continua cancelado/,
+    ],
+  ])(
+    "%s o treino: a pessoa sabe antes de trocar, e ele continua cancelado",
+    async (_, mais, titulo, texto) => {
+      const { estado } = await comEquipe("editor");
+      await abrir("/treinos/t1/editar");
+      await fireEvent.changeText(screen.getByLabelText("Foco do treino"), "Do Edi");
+      Object.assign(estado.copia.treinos[0]!, {
+        documento: { ...TREINO, ...mais, cancelado: true },
+        revisao: "nova",
+      });
+      estado.recusa = "mudou_no_servidor";
+      await tocar("Salvar treino");
+      expect(screen.getByText(titulo)).toBeOnTheScreen();
+      expect(screen.getByText(texto)).toBeOnTheScreen();
+      estado.recusa = null;
+      await tocar("Trocar pela minha");
+      expect(estado.gravadas).toMatchObject([
+        { documento: { foco: "Do Edi", cancelado: true }, revisao: "nova" },
+      ]);
+    },
+  );
 
   it.each([
     ["sem_permissao", "A equipe não aceitou esta mudança"],
@@ -395,7 +440,7 @@ it("levar: o nome comprido diz qual é e leva a encurtar, sem segurar os outros"
   expect(estado.gravadas).toMatchObject([{ documento: { id: "m2" } }]);
   expect(
     screen.getByText(
-      `Curta já está na equipe. O nome de ${comprido} passa de 80 letras. Encurte e tente de novo.`,
+      "Curta já está na equipe. O nome de “Saída de pressão Saída de pressão…” passa de 80 letras. Encurte e tente de novo.",
     ),
   ).toBeOnTheScreen();
   // Tentar de novo sem encurtar daria no mesmo.
@@ -441,6 +486,34 @@ it("tirada da equipe: a lista diz, e depois mostra só o que é dela", async () 
   await tocar("Ver minhas táticas");
   expect(screen.getByText(EXEMPLO)).toBeOnTheScreen();
   expect(ha(/Trocar$/)).toBe(false);
+});
+
+it("tirada da equipe com o celular cheio: diz que falta espaço, e tentar de novo guarda", async () => {
+  const { estado } = await comEquipe("editor");
+  await guardarRascunho(
+    { equipeId: EQUIPE, pessoaId: "Edi" },
+    { tipo: "tatica", registro: montarTatica("a1", "Do Edi"), revisao: null, pronto: true },
+  );
+  estado.equipes = [];
+  const guardar = jest.mocked(AsyncStorage.setItem);
+  const deVerdade = guardar.getMockImplementation()!;
+  guardar.mockImplementation(async (chave, valor) => {
+    if (chave.startsWith("prancheta:tatica:")) throw new Error("cheio");
+    return deVerdade(chave, valor);
+  });
+  await abrir("/");
+  expect(screen.getByText("Falta espaço neste celular")).toBeOnTheScreen();
+  expect(
+    screen.getByText(
+      "Você não está mais em Leões, e a sua mudança em Do Edi ainda não coube em Só neste celular. Libere espaço e tente de novo.",
+    ),
+  ).toBeOnTheScreen();
+  await tocar("Tentar de novo");
+  expect(await guardado("prancheta:equipe:rascunho:")).toHaveLength(1);
+  guardar.mockImplementation(deVerdade);
+  await tocar("Tentar de novo");
+  expect(await guardado("prancheta:equipe:rascunho:")).toEqual([]);
+  expect(await lerJson("prancheta:tatica:a1")).toMatchObject({ nome: "Do Edi" });
 });
 
 describe("a sessão deixou de valer com mudança por enviar", () => {

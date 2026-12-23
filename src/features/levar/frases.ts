@@ -40,12 +40,19 @@ export function contarOQueFaltou(eram: readonly Envio[], faltaram: readonly Falt
     const destes = faltaram.filter((este) => este.porQue === porQue);
     frases.push(
       porQue === "nome_comprido"
-        ? `${destes.length === 1 ? "O nome de" : "Os nomes de"} ${dizer(destes, "passa", "passam")} de ${LIMITES.nome} letras. Encurte e tente de novo.`
+        ? `${destes.length === 1 ? "O nome de" : "Os nomes de"} ${enumerar(destes.map(citar))} ${destes.length === 1 ? "passa" : "passam"} de ${LIMITES.nome} letras. Encurte e tente de novo.`
         : `${dizer(destes, "não foi", "não foram")}, ${POR_QUE[porQue] ?? "por um problema nosso"}.`,
     );
   }
   return frases.join(" ");
 }
+
+/** O nome que não cabe na equipe também não cabe numa frase: vai o começo, até a última palavra inteira. */
+function citar({ nome }: Envio): string {
+  const comeco = [...nome].slice(0, NA_FRASE).join("");
+  return `“${(comeco.replace(/\s+\S*$/, "") || comeco).trim()}…”`;
+}
+const NA_FRASE = 36;
 
 const dizer = (envios: readonly Envio[], um: string, varios: string) =>
   `${juntar(envios)} ${envios.length === 1 ? um : varios}`;

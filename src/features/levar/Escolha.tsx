@@ -108,7 +108,7 @@ export function Escolha(props: Props) {
       void mudarDeLugar(equipe.id).then(() => router.dismissTo(destino));
     return (
       <Moldura titulo={`Levar para ${equipe.nome}`}>
-        <View style={estilos.fim}>
+        <ScrollView contentContainerStyle={estilos.fim}>
           {faltaram.length === 0 ? (
             <Aviso
               icone="certo"
@@ -149,7 +149,7 @@ export function Escolha(props: Props) {
               </View>
             </Aviso>
           )}
-        </View>
+        </ScrollView>
       </Moldura>
     );
   }

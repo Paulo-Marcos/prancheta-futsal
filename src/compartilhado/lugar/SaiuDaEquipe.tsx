@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Aviso } from "@/compartilhado/controles/Aviso";
@@ -48,8 +48,9 @@ export function SaiuDaEquipe({ titulo, saida, aoVer }: Props) {
             {titulo}
           </Texto>
         </View>
-        <View style={estilos.corpo}>
-          <Aviso icone={motivo === "não coube" ? "alerta" : "gente"} {...explicarSaida(saida)}>
+        {/* Muitos nomes, ou compridos, passam da altura: os botões continuam ao alcance. */}
+        <ScrollView contentContainerStyle={estilos.corpo}>
+          <Aviso icone={semLugar ? "alerta" : "gente"} {...explicarSaida(saida)}>
             <NaoGuardou
               falha={
                 naoCoube && (espera || semLugar)
@@ -68,14 +69,14 @@ export function SaiuDaEquipe({ titulo, saida, aoVer }: Props) {
                 </Botao>
               )}
               <Botao
-                tipo={espera ? "texto" : semLugar || motivo !== "saiu" ? "secundario" : "principal"}
+                tipo={espera || semLugar ? "texto" : motivo === "saiu" ? "principal" : "secundario"}
                 aoTocar={() => ver()}
               >
                 {verMinhas}
               </Botao>
             </View>
           </Aviso>
-        </View>
+        </ScrollView>
       </Coluna>
     </View>
   );
@@ -83,10 +84,7 @@ export function SaiuDaEquipe({ titulo, saida, aoVer }: Props) {
 
 function explicarSaida(saida: Saida): { titulo: string; texto: string } {
   if (saida.motivo === "não coube") {
-    return {
-      titulo: "O celular está sem espaço",
-      texto: `${dizerQueNaoCoube(saida.semLugar)} Nada se perdeu: está guardado à parte, à espera de lugar.`,
-    };
+    return { titulo: SEM_ESPACO, texto: `A ${dizerQueNaoCoube(saida.semLugar)}` };
   }
   const { equipe } = saida;
   if (saida.motivo === "entre de novo") {
@@ -101,27 +99,29 @@ function explicarSaida(saida: Saida): { titulo: string; texto: string } {
     };
   }
   const { resgatados, semLugar = [] } = saida;
+  const ficou =
+    resgatados.length > 0
+      ? [`O que você tinha mudado e a equipe não viu ficou aqui: ${enumerar(resgatados)}.`]
+      : [];
+  if (semLugar.length > 0) {
+    const naoCoube = `Você não está mais em ${equipe}, e a ${dizerQueNaoCoube(semLugar)}`;
+    return { titulo: SEM_ESPACO, texto: [naoCoube, ...ficou].join(" ") };
+  }
   return {
     titulo: `Você não está mais em ${equipe}`,
-    texto: [
-      "As táticas da equipe saíram deste celular.",
-      AS_SUAS_FICAM,
-      ...(resgatados.length > 0
-        ? [`O que você tinha mudado e a equipe não viu ficou aqui: ${enumerar(resgatados)}.`]
-        : []),
-      ...(semLugar.length > 0 ? [dizerQueNaoCoube(semLugar)] : []),
-    ].join(" "),
+    texto: ["As táticas da equipe saíram deste celular.", AS_SUAS_FICAM, ...ficou].join(" "),
   };
 }
 
 const AS_SUAS_FICAM = "As que são só suas continuam aqui.";
+const SEM_ESPACO = "Falta espaço neste celular";
 const dizerQueNaoCoube = (nomes: readonly string[]) =>
-  `Ainda não coube em Só neste celular: ${enumerar(nomes)}. Libere espaço e tente de novo.`;
+  `sua mudança em ${enumerar(nomes)} ainda não coube em Só neste celular. Libere espaço e tente de novo.`;
 
 const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.fundo },
   topo: { minHeight: 60, paddingHorizontal: 20, paddingVertical: 8, justifyContent: "center" },
   titulo: { letterSpacing: -0.5 },
-  corpo: { paddingHorizontal: 20, paddingTop: 10 },
+  corpo: { paddingHorizontal: 20, paddingVertical: 10 },
   botoes: { gap: 10 },
 });
