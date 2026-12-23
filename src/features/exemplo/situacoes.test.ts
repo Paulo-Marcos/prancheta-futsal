@@ -1,17 +1,19 @@
 import { ehAdversario, POSICOES, type Desenho, type Peca } from "@/dominio/jogada/jogada";
-import { quadroApos } from "@/dominio/jogada/quadro";
+import { pontoDaBola, quadroApos } from "@/dominio/jogada/quadro";
 import { bolaDoAdversario, comprimento, trajetoriasDoPasso } from "@/dominio/jogada/trajetoria";
 import { TOLERANCIA_EM_METROS } from "@/dominio/jogada/treinarPosicao";
 import { distancia, QUADRA, type Ponto } from "@/dominio/quadra/medidas";
 import { marcacao } from "./marcacao";
+import { saidaDePressao } from "./saidaDePressao";
 
 /** Metros por segundo de quem joga por lazer: arrancada, condução e passe rasteiro firme. */
 const VELOCIDADE = { corrida: 7, conducao: 5, bola: 12 };
 /** Dominar e levantar a cabeça antes do próximo toque. */
 const DOMINIO_EM_SEGUNDOS = 0.8;
 const NOSSO_GOL: Ponto = [QUADRA.largura / 2, QUADRA.comprimento];
+const LINHA_DO_MEIO = QUADRA.meioCampo;
 
-const variantes = [marcacao].flatMap(({ nome, variantes: opcoes }) =>
+const variantes = [marcacao, saidaDePressao].flatMap(({ nome, variantes: opcoes }) =>
   opcoes.map((variante) => ({ ...variante, nome: `${nome}, ${variante.nome}` })),
 );
 
@@ -110,6 +112,39 @@ describe("marcação em meia quadra", () => {
   });
 });
 
+describe.each(saidaDePressao.variantes)("saída com o goleiro: $nome", ({ desenho }) => {
+  const largada = desenho.passos.findIndex(({ bola }) => bola !== "G") + 1;
+
+  it("G solta a bola em até 4 segundos e não toca mais nela", () => {
+    const comG = passosDe(desenho).slice(0, largada - 1);
+    const total = comG.reduce((soma, numero) => soma + segundos(desenho, numero), 0);
+    expect(desenho.inicio.bola).toBe("G");
+    expect(total + DOMINIO_EM_SEGUNDOS).toBeLessThanOrEqual(4);
+    expect(desenho.passos.slice(largada - 1).map(({ bola }) => bola)).not.toContain("G");
+  });
+
+  it("vale também como arremesso de meta: G na área e eles fora dela até a bola sair", () => {
+    for (let passos = 0; passos < largada; passos++) {
+      const { pecas } = quadroApos(desenho, passos);
+      expect(distanciaDoNossoGol(pecas.G!)).toBeLessThan(QUADRA.raioDaArea);
+      for (const [peca, ponto] of Object.entries(pecas).filter(([p]) => ehAdversario(p as Peca))) {
+        expect([peca, distanciaDoNossoGol(ponto) > QUADRA.raioDaArea]).toEqual([peca, true]);
+      }
+    }
+  });
+
+  it("acaba no campo deles, com a bola à frente de quem pressionava", () => {
+    const fim = quadroApos(desenho, desenho.passos.length);
+    const [, bola] = pontoDaBola(fim, "inteira");
+    expect(bola).toBeLessThan(LINHA_DO_MEIO);
+    const inicio = quadroApos(desenho, 0).pecas;
+    const batidos = (["X1", "X2", "X3", "X4"] as const).filter(
+      (peca) => inicio[peca]![1] > LINHA_DO_MEIO && fim.pecas[peca]![1] > bola,
+    );
+    expect(batidos.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
 function passosDe(desenho: Desenho): number[] {
   return desenho.passos.map((_, i) => i + 1);
 }
@@ -147,4 +182,11 @@ function desvioDoGol(bola: Ponto, marcador: Ponto): number {
 
 function tamanho(valores: number[]): number {
   return Math.max(...valores) - Math.min(...valores);
+}
+
+/** A área é o que fica a 6 m do gol, contados da linha entre as traves. */
+function distanciaDoNossoGol([x, y]: Ponto): number {
+  const { esquerda, direita } = QUADRA.gol;
+  const naLinha: Ponto = [Math.min(Math.max(x, esquerda), direita), QUADRA.comprimento];
+  return distancia([x, y], naLinha);
 }

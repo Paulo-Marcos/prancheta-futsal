@@ -2,6 +2,7 @@ import type { Ponto } from "@/dominio/quadra/medidas";
 import type { Tatica } from "@/dominio/tatica/tatica";
 import { marcacao } from "./marcacao";
 import { desenho, passo, type Inicio, type Rota } from "./montar";
+import { saidaDePressao } from "./saidaDePressao";
 
 // Exemplos aceitos pelo dono do projeto; as regras que seguem estão em docs/catalogo.md.
 
@@ -318,4 +319,11 @@ const diagonal: Tatica = {
   ],
 };
 
-export const TATICAS_DE_EXEMPLO: readonly Tatica[] = [escanteio, lateral, oito, diagonal, marcacao];
+export const TATICAS_DE_EXEMPLO: readonly Tatica[] = [
+  escanteio,
+  lateral,
+  oito,
+  diagonal,
+  marcacao,
+  saidaDePressao,
+];

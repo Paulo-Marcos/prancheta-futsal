@@ -66,6 +66,19 @@ const ACOES: Record<string, string[][]> = {
     [parado, "aperta", parado, parado],
     [parado, parado, parado, "corre e rouba a bola"],
   ],
+  "saida-curta": [
+    ["corre", parado, "corre", parado],
+    ["recebe", parado, parado, parado],
+    ["conduz", "corre", "corre", parado],
+    ["passa", parado, parado, "corre e recebe"],
+    [parado, "corre", "corre e recebe", "passa"],
+  ],
+  "bola-longa-no-pivo": [
+    ["corre", "corre", "corre", parado],
+    [parado, "corre", "corre", "corre e recebe"],
+    ["corre", "corre e recebe", "corre", "passa"],
+    ["corre", "conduz", "corre", "corre"],
+  ],
 };
 
 const variantes = TATICAS_DE_EXEMPLO.flatMap((tatica) => tatica.variantes);
