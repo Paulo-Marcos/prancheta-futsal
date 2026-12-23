@@ -35,6 +35,24 @@ export const conta = {
   sair: jest.fn(),
   encerrarSessao: jest.fn(),
 };
+
+/**
+ * O `banco`, para quem estiver dentro ou só para `dono`. Como o cliente de verdade, que
+ * `trocaDeConta.test.tsx` usa: se quem está dentro é outra pessoa, ou ninguém, o pedido nem sai.
+ */
+export function simularEquipes(dono?: string) {
+  if (dono === undefined) return banco;
+  const soDe =
+    (pedir: jest.Mock) =>
+    async (...dados: unknown[]) => {
+      const dentro = await conta.lerConta();
+      if ("falha" in dentro) return dentro;
+      if (dentro.valor === null) return { falha: "entre_de_novo" };
+      return dentro.valor.pessoaId === dono ? pedir(...dados) : { falha: "outra_conta" };
+    };
+  return Object.fromEntries(Object.entries(banco).map(([nome, pedir]) => [nome, soDe(pedir)]));
+}
+
 export const rotas = { parametros: {}, setParams: jest.fn(), replace: jest.fn(), push: jest.fn() };
 
 /** O bastante do expo-router. Usado em `jest.mock`. */

@@ -1,28 +1,23 @@
 import { buscarPacote } from "@/compartilhado/lugar/pacote";
 import type { Conta, Equipe } from "@/dominio/equipe/equipe";
-import type { Falha, Resposta } from "@/dominio/equipe/falhas";
-import { banco } from "@/infraestrutura/equipe/cliente";
+import type { Falha } from "@/dominio/equipe/falhas";
+import { banco, bancoDe } from "@/infraestrutura/equipe/cliente";
 import { concluirEntrada, lerConta, type VoltaDoGoogle } from "@/infraestrutura/equipe/conta";
 import { criarEquipes } from "@/infraestrutura/equipe/equipes";
 import { lerMinhas } from "@/infraestrutura/equipe/minhas";
 import { lerDonoDaSessao, lerEscolhida } from "@/infraestrutura/equipe/oQueFicaNoAparelho";
 import { cair } from "./cair";
 
-export const equipesNoBanco = criarEquipes(banco);
+type Equipes = ReturnType<typeof criarEquipes>;
+
+/** Em nome de quem estiver dentro. Só para ler: toda gravação é de `equipesDe`. */
+export const equipesNoBanco: Pick<Equipes, "ler" | "verConvite"> = criarEquipes(banco);
 
 /**
  * Pede só como a conta que a tela mostra: se outra aba trocou de conta, a nova não se apaga nem entra
- * numa equipe no lugar dela.
+ * numa equipe no lugar dela. Quem confere é o cliente, na mesma leitura da sessão em que assina.
  */
-export async function pedirComo<T>(
-  pessoaId: string,
-  pedir: () => Promise<Resposta<T>>,
-): Promise<Resposta<T>> {
-  const agora = await lerConta();
-  if ("falha" in agora) return agora;
-  if (agora.valor === null) return { falha: "entre_de_novo" };
-  return agora.valor.pessoaId === pessoaId ? pedir() : { falha: "nada_mudou" };
-}
+export const equipesDe = (pessoaId: string): Equipes => criarEquipes(bancoDe(pessoaId));
 
 export type Situacao =
   /** Ninguém entrou neste aparelho. A falha, se há, é a de entrar. */

@@ -14,6 +14,7 @@ import {
   type PapelDoConvite,
   type Validade,
 } from "@/dominio/equipe/convite";
+import type { Falha } from "@/dominio/equipe/falhas";
 import { NOME_DO_PAPEL, PESSOAS_MAXIMAS, type Equipe } from "@/dominio/equipe/equipe";
 import { pode } from "@/dominio/equipe/papeis";
 import { nomearData } from "@/dominio/treino/dia";
@@ -22,13 +23,19 @@ import { lerRelogio } from "@/infraestrutura/aparelho/relogio";
 import { EscolhaDePapel } from "./EscolhaDePapel";
 import { Etapa } from "./Etapa";
 import { fraseDoLink } from "./frases";
-import { equipesNoBanco } from "./lerMinhaEquipe";
+import { equipesDe } from "./lerMinhaEquipe";
 import { useEnvio, type Reler } from "./useEnvio";
 
-type Props = { equipe: Equipe; reler: Reler; aoFechar: () => void };
+type Props = {
+  /** Quem usa o app. */
+  eu: string;
+  equipe: Equipe;
+  reler: Reler;
+  aoFechar: () => void;
+};
 
 /** Cria um link, mostra-o uma vez e deixa cancelar. O banco não o devolve depois. */
-export function FolhaDeConvidar({ equipe, reler, aoFechar }: Props) {
+export function FolhaDeConvidar({ eu, equipe, reler, aoFechar }: Props) {
   const [convite, setConvite] = useState<Convite | null>(null);
   const [recado, setRecado] = useState<string | null>(null);
 
@@ -36,7 +43,7 @@ export function FolhaDeConvidar({ equipe, reler, aoFechar }: Props) {
     return (
       <Gaveta titulo="Convidar" comFechar aoFechar={aoFechar}>
         <Etapa key="escolher">
-          <Escolha equipe={equipe} reler={reler} recado={recado} aoCriar={setConvite} />
+          <Escolha eu={eu} equipe={equipe} reler={reler} recado={recado} aoCriar={setConvite} />
         </Etapa>
       </Gaveta>
     );
@@ -48,13 +55,14 @@ export function FolhaDeConvidar({ equipe, reler, aoFechar }: Props) {
   return (
     <Gaveta titulo="Link pronto" comFechar aoFechar={aoFechar}>
       <Etapa key="pronto">
-        <Pronto equipe={equipe} reler={reler} convite={convite} aoCancelar={esquecer} />
+        <Pronto eu={eu} equipe={equipe} reler={reler} convite={convite} aoCancelar={esquecer} />
       </Etapa>
     </Gaveta>
   );
 }
 
 type PropsDaEscolha = {
+  eu: string;
   equipe: Equipe;
   reler: Reler;
   /** O que acabou de acontecer com o link anterior. */
@@ -62,14 +70,13 @@ type PropsDaEscolha = {
   aoCriar: (convite: Convite) => void;
 };
 
-function Escolha({ equipe, reler, recado, aoCriar }: PropsDaEscolha) {
+function Escolha({ eu, equipe, reler, recado, aoCriar }: PropsDaEscolha) {
   const [papel, setPapel] = useState<PapelDoConvite>("atleta");
   const [dias, setDias] = useState<Validade>(7);
   const [cancelados, setCancelados] = useState(false);
   const podeEditor = pode(equipe.meuPapel, "convidarEditor");
-  const { abertos, recontar } = useLinksAbertos(equipe.id, podeEditor);
-  /** Só a sessão que caiu muda a tela toda: o resto é a conta de links. */
-  const atualizar: Reler = (falha) => (falha === "entre_de_novo" ? reler(falha) : recontar());
+  const { abertos, recontar } = useLinksAbertos(eu, equipe.id, podeEditor);
+  const atualizar: Reler = (falha) => (mudaATela(falha) ? reler(falha) : recontar());
   const criacao = useEnvio(atualizar);
   const limpeza = useEnvio(atualizar);
   const falha = criacao.falha ?? limpeza.falha;
@@ -108,7 +115,7 @@ function Escolha({ equipe, reler, recado, aoCriar }: PropsDaEscolha) {
       )}
       <Botao
         aoTocar={() =>
-          void criacao.enviar(() => equipesNoBanco.convidar(equipe.id, papel, dias), aoCriar)
+          void criacao.enviar(() => equipesDe(eu).convidar(equipe.id, papel, dias), aoCriar)
         }
       >
         {criacao.enviando ? "Criando…" : "Criar link"}
@@ -119,7 +126,7 @@ function Escolha({ equipe, reler, recado, aoCriar }: PropsDaEscolha) {
           style={estilos.baixo}
           aoTocar={() =>
             void limpeza.enviar(
-              () => equipesNoBanco.cancelarConvites(equipe.id),
+              () => equipesDe(eu).cancelarConvites(equipe.id),
               () => setCancelados(true),
             )
           }
@@ -136,20 +143,20 @@ function Escolha({ equipe, reler, recado, aoCriar }: PropsDaEscolha) {
 }
 
 /** Os links já mandados não se veem de novo, mas dá para cancelar o que ainda abre. */
-function useLinksAbertos(equipeId: string, podeEditor: boolean) {
+function useLinksAbertos(eu: string, equipeId: string, podeEditor: boolean) {
   const [abertos, setAbertos] = useState(0);
   const contar = () =>
-    equipesNoBanco.contarConvites(equipeId, podeEditor ? ["atleta", "editor"] : ["atleta"]);
+    equipesDe(eu).contarConvites(equipeId, podeEditor ? ["atleta", "editor"] : ["atleta"]);
 
   useEffect(() => {
     let vale = true;
-    void equipesNoBanco
+    void equipesDe(eu)
       .contarConvites(equipeId, podeEditor ? ["atleta", "editor"] : ["atleta"])
       .then((resposta) => vale && "valor" in resposta && setAbertos(resposta.valor));
     return () => {
       vale = false;
     };
-  }, [equipeId, podeEditor]);
+  }, [eu, equipeId, podeEditor]);
 
   async function recontar() {
     const resposta = await contar();
@@ -158,12 +165,10 @@ function useLinksAbertos(equipeId: string, podeEditor: boolean) {
   return { abertos, recontar };
 }
 
-type PropsDoPronto = { equipe: Equipe; reler: Reler; convite: Convite; aoCancelar: () => void };
+type PropsDoPronto = Omit<Props, "aoFechar"> & { convite: Convite; aoCancelar: () => void };
 
-function Pronto({ equipe, reler, convite, aoCancelar }: PropsDoPronto) {
-  const cancelamento = useEnvio(async (falha) =>
-    falha === "entre_de_novo" ? reler(falha) : undefined,
-  );
+function Pronto({ eu, equipe, reler, convite, aoCancelar }: PropsDoPronto) {
+  const cancelamento = useEnvio(async (falha) => (mudaATela(falha) ? reler(falha) : undefined));
   const endereco = enderecoCompleto(escreverLinkDoConvite(convite.codigo));
   const vagas = PESSOAS_MAXIMAS - equipe.membros.length;
   const ateQuando = nomearData(lerRelogio(new Date(convite.expiraEm)).dia, lerRelogio().dia);
@@ -195,7 +200,7 @@ function Pronto({ equipe, reler, convite, aoCancelar }: PropsDoPronto) {
         tipo="perigo"
         style={estilos.baixo}
         aoTocar={() =>
-          void cancelamento.enviar(() => equipesNoBanco.cancelarConvite(convite.id), aoCancelar)
+          void cancelamento.enviar(() => equipesDe(eu).cancelarConvite(convite.id), aoCancelar)
         }
       >
         {cancelamento.enviando ? "Cancelando…" : "Cancelar este link"}
@@ -203,6 +208,9 @@ function Pronto({ equipe, reler, convite, aoCancelar }: PropsDoPronto) {
     </>
   );
 }
+
+/** Só a sessão que caiu ou trocou muda a tela toda: o resto se resolve nesta folha. */
+const mudaATela = (falha: Falha | null) => falha === "entre_de_novo" || falha === "outra_conta";
 
 /** "prancheta-futsal/convite#k3v…": o bastante para reconhecer, sem mostrar o código inteiro. */
 function encurtar(endereco: string): string {

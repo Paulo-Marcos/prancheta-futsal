@@ -7,7 +7,7 @@ import type { Equipe } from "@/dominio/equipe/equipe";
 import { repeteONome, type OQueTem } from "@/dominio/equipe/exclusao";
 import { Etapa } from "./Etapa";
 import { dizerOQueSeApaga } from "./frases";
-import { equipesNoBanco } from "./lerMinhaEquipe";
+import { equipesDe } from "./lerMinhaEquipe";
 import { Pergunta } from "./Pergunta";
 import { useEnvio, type Reler } from "./useEnvio";
 import { usePendentes } from "./usePendentes";
@@ -16,8 +16,8 @@ type Props = { pessoaId: string; equipe: Equipe; reler: Reler; aoFechar: () => v
 
 /** Apaga a equipe de todo mundo. Quem não está só escreve o nome dela antes. */
 export function FolhaDeExcluir(props: Props) {
-  const { equipe, aoFechar } = props;
-  const contagem = useContagem(equipe.id);
+  const { pessoaId, equipe, aoFechar } = props;
+  const contagem = useContagem(pessoaId, equipe.id);
   return (
     <Gaveta titulo={`Excluir ${equipe.nome}?`} comFechar aoFechar={aoFechar}>
       {contagem === "contando" ? (
@@ -32,15 +32,17 @@ export function FolhaDeExcluir(props: Props) {
 }
 
 /** Nula quando o banco não respondeu: a tela pergunta sem inventar número. */
-function useContagem(equipeId: string): OQueTem | "contando" | null {
+function useContagem(pessoaId: string, equipeId: string): OQueTem | "contando" | null {
   const [contagem, setContagem] = useState<OQueTem | "contando" | null>("contando");
   useEffect(() => {
     let vale = true;
-    void equipesNoBanco.contarOQueTem(equipeId).then((resposta) => {
-      if (vale) setContagem("valor" in resposta ? resposta.valor : null);
-    });
+    void equipesDe(pessoaId)
+      .contarOQueTem(equipeId)
+      .then((resposta) => {
+        if (vale) setContagem("valor" in resposta ? resposta.valor : null);
+      });
     return () => void (vale = false);
-  }, [equipeId]);
+  }, [pessoaId, equipeId]);
   return contagem;
 }
 
@@ -54,7 +56,7 @@ function Confirmacao(props: Props & { tem: OQueTem | null }) {
 
   function confirmar() {
     if (!sozinho && !repeteONome(equipe.nome, escrito)) return setFalta(true);
-    const { excluir, excluirSozinho } = equipesNoBanco;
+    const { excluir, excluirSozinho } = equipesDe(pessoaId);
     void envio.enviar(
       () => (sozinho ? excluirSozinho : excluir)(equipe.id),
       async () => {

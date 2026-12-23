@@ -18,7 +18,7 @@ import { FolhaDaPessoa } from "./FolhaDaPessoa";
 import { FolhaDeConvidar } from "./FolhaDeConvidar";
 import { FolhaDeExcluir } from "./FolhaDeExcluir";
 import { fraseDaAbertura } from "./frases";
-import { criarLeitura, equipesNoBanco } from "./lerMinhaEquipe";
+import { criarLeitura, equipesDe } from "./lerMinhaEquipe";
 import { Membros } from "./Membros";
 import { NaoAbriu } from "./NaoAbriu";
 import { Pagina } from "./Pagina";
@@ -118,7 +118,7 @@ function Dentro({ conta, equipes, escolhida, reler, aoExcluir }: Props) {
   async function criar(novo: string) {
     let criada: string | null = null;
     await nome.enviar(
-      () => equipesNoBanco.criar(novo),
+      () => equipesDe(conta.pessoaId).criar(novo),
       async (id) => {
         criada = id;
         await (await buscarPacote()).mudarDeLugar(id);
@@ -190,7 +190,7 @@ function Dentro({ conta, equipes, escolhida, reler, aoExcluir }: Props) {
       )}
 
       {folha === "convidar" && equipe && (
-        <FolhaDeConvidar equipe={equipe} reler={reler} aoFechar={fechar} />
+        <FolhaDeConvidar eu={conta.pessoaId} equipe={equipe} reler={reler} aoFechar={fechar} />
       )}
       {folha === "conta" && (
         <FolhaDaConta
@@ -234,7 +234,10 @@ function Dentro({ conta, equipes, escolhida, reler, aoExcluir }: Props) {
                 fazendo="Salvando…"
                 envio={nome}
                 aoConfirmar={(novo) =>
-                  void nome.enviar(() => equipesNoBanco.renomear(equipe.id, novo), fechar)
+                  void nome.enviar(
+                    () => equipesDe(conta.pessoaId).renomear(equipe.id, novo),
+                    fechar,
+                  )
                 }
               />
             )}
@@ -246,7 +249,7 @@ function Dentro({ conta, equipes, escolhida, reler, aoExcluir }: Props) {
           key={membro.pessoaId}
           equipe={equipe}
           membro={membro}
-          ehVoce={membro.pessoaId === conta.pessoaId}
+          eu={conta.pessoaId}
           reler={reler}
           aoFechar={fechar}
         />

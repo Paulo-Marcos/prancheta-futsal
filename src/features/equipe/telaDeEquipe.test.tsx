@@ -16,9 +16,9 @@ import {
 import { dizerOQueSeApaga, FRASES } from "./frases";
 import { TelaDeEquipe } from "./TelaDeEquipe";
 
-jest.mock("@/infraestrutura/equipe/cliente", () => ({ banco: {} }));
+jest.mock("@/infraestrutura/equipe/cliente", () => ({ bancoDe: (dono: string) => dono }));
 jest.mock("@/infraestrutura/equipe/equipes", () => ({
-  criarEquipes: () => jest.requireActual("./equipeDeTeste").banco,
+  criarEquipes: (dono?: string) => jest.requireActual("./equipeDeTeste").simularEquipes(dono),
 }));
 jest.mock("@/infraestrutura/equipe/conta", () => jest.requireActual("./equipeDeTeste").conta);
 jest.mock("expo-router", () => jest.requireActual("./equipeDeTeste").simularRotas());

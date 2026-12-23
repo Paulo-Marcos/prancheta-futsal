@@ -20,7 +20,7 @@ import { esquecerConvite } from "@/infraestrutura/equipe/oQueFicaNoAparelho";
 import { BotaoDoGoogle } from "./BotaoDoGoogle";
 import { fraseDaEntrada, FRASES } from "./frases";
 import { criarLeituraDoConvite } from "./lerConvite";
-import { equipesNoBanco, pedirComo } from "./lerMinhaEquipe";
+import { equipesDe } from "./lerMinhaEquipe";
 import { NaoAbriu } from "./NaoAbriu";
 import { useChegada, type Chegada } from "./useChegada";
 import { useEntrar } from "./useEntrar";
@@ -122,7 +122,7 @@ function JaDentro({ capa, visto, conta, codigo, reler }: PropsDeDentro) {
   const papel = NOME_DO_PAPEL[visto.papel].toLowerCase();
   const aceitar = () =>
     enviar(
-      () => pedirComo(conta.pessoaId, () => equipesNoBanco.aceitarConvite(codigo)),
+      () => equipesDe(conta.pessoaId).aceitarConvite(codigo),
       async (equipeId) => {
         await (await buscarPacote()).mudarDeLugar(equipeId);
         await irPara("/equipe");

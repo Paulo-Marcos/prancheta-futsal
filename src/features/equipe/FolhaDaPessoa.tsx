@@ -12,21 +12,22 @@ import { POSICOES_NA_EQUIPE, type PosicaoNaEquipe } from "@/dominio/equipe/posic
 import { EscolhaDePapel } from "./EscolhaDePapel";
 import { Etapa } from "./Etapa";
 import { fraseDaPosse, FRASES } from "./frases";
-import { equipesNoBanco } from "./lerMinhaEquipe";
+import { equipesDe } from "./lerMinhaEquipe";
 import { Pergunta } from "./Pergunta";
 import { useEnvio, type Reler } from "./useEnvio";
 
 type Props = {
   equipe: Equipe;
   membro: Membro;
-  ehVoce: boolean;
+  /** Quem usa o app. */
+  eu: string;
   /** Traz como a equipe ficou. */
   reler: Reler;
   aoFechar: () => void;
 };
 
 /** O que dá para mudar em alguém da equipe. O que o papel de quem olha não permite nem aparece. */
-export function FolhaDaPessoa({ equipe, membro, ehVoce, reler, aoFechar }: Props) {
+export function FolhaDaPessoa({ equipe, membro, eu, reler, aoFechar }: Props) {
   const [pergunta, setPergunta] = useState<"remover" | "passar a posse" | null>(null);
   const envio = useEnvio(reler);
   const { pessoaId, nome } = membro;
@@ -45,7 +46,7 @@ export function FolhaDaPessoa({ equipe, membro, ehVoce, reler, aoFechar }: Props
               nome: envio.enviando ? "Removendo…" : "Remover",
               tipo: "definitivo",
               aoTocar: () =>
-                void envio.enviar(() => equipesNoBanco.remover(equipe.id, pessoaId), aoFechar),
+                void envio.enviar(() => equipesDe(eu).remover(equipe.id, pessoaId), aoFechar),
             }}
             aoVoltar={voltar}
           />
@@ -66,7 +67,7 @@ export function FolhaDaPessoa({ equipe, membro, ehVoce, reler, aoFechar }: Props
             confirmar={{
               nome: envio.enviando ? "Passando…" : "Passar a posse",
               aoTocar: () =>
-                void envio.enviar(() => equipesNoBanco.passarPosse(equipe.id, pessoaId), aoFechar),
+                void envio.enviar(() => equipesDe(eu).passarPosse(equipe.id, pessoaId), aoFechar),
             }}
             aoVoltar={voltar}
           />
@@ -77,13 +78,7 @@ export function FolhaDaPessoa({ equipe, membro, ehVoce, reler, aoFechar }: Props
   return (
     <Gaveta titulo={nome} comFechar aoFechar={aoFechar}>
       <Etapa key="mudar">
-        <Mudancas
-          equipe={equipe}
-          membro={membro}
-          ehVoce={ehVoce}
-          reler={reler}
-          aoPerguntar={setPergunta}
-        />
+        <Mudancas equipe={equipe} membro={membro} eu={eu} reler={reler} aoPerguntar={setPergunta} />
       </Etapa>
     </Gaveta>
   );
@@ -93,25 +88,25 @@ type PropsDasMudancas = Omit<Props, "aoFechar"> & {
   aoPerguntar: (pergunta: "remover" | "passar a posse") => void;
 };
 
-function Mudancas({ equipe, membro, ehVoce, reler, aoPerguntar }: PropsDasMudancas) {
+function Mudancas({ equipe, membro, eu, reler, aoPerguntar }: PropsDasMudancas) {
   const { enviando, falha, enviar } = useEnvio(reler);
   /** O que a pessoa tocou aparece na hora, e volta ao que é se o banco recusar. */
   const [pedido, setPedido] = useState<Partial<Pick<Membro, "papel" | "posicao">>>({});
   const [rebaixou, setRebaixou] = useState(false);
-  const acoes = acoesSobre(equipe.meuPapel, ehVoce);
+  const acoes = acoesSobre(equipe.meuPapel, membro.pessoaId === eu);
   const { pessoaId, papel, posicao } = enviando ? { ...membro, ...pedido } : membro;
 
   function definirPosicao(nova: PosicaoNaEquipe) {
     if (enviando) return;
     setPedido({ posicao: nova });
-    void enviar(() => equipesNoBanco.definirPosicao(equipe.id, pessoaId, nova));
+    void enviar(() => equipesDe(eu).definirPosicao(equipe.id, pessoaId, nova));
   }
 
   function mudarPapel(novo: PapelDoConvite) {
     if (enviando) return;
     setPedido({ papel: novo });
     void enviar(
-      () => equipesNoBanco.mudarPapel(equipe.id, pessoaId, novo),
+      () => equipesDe(eu).mudarPapel(equipe.id, pessoaId, novo),
       () => setRebaixou(novo === "atleta"),
     );
   }

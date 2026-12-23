@@ -17,7 +17,7 @@ import { pode } from "@/dominio/equipe/papeis";
 import { sair } from "@/infraestrutura/equipe/conta";
 import { Etapa } from "./Etapa";
 import { FRASES } from "./frases";
-import { equipesNoBanco, pedirComo } from "./lerMinhaEquipe";
+import { equipesDe } from "./lerMinhaEquipe";
 import { Pergunta } from "./Pergunta";
 import { QuemFica } from "./QuemFica";
 import { useEnvio, type Reler } from "./useEnvio";
@@ -92,7 +92,10 @@ export function FolhaDaConta(props: Props) {
                 nome: envio.enviando ? "Excluindo…" : "Excluir equipe",
                 tipo: "definitivo",
                 aoTocar: () =>
-                  void envio.enviar(() => equipesNoBanco.excluirSozinho(equipe.id), deixar(equipe)),
+                  void envio.enviar(
+                    () => equipesDe(conta.pessoaId).excluirSozinho(equipe.id),
+                    deixar(equipe),
+                  ),
               }}
               aoVoltar={voltar}
             />
@@ -116,7 +119,7 @@ export function FolhaDaConta(props: Props) {
               nome: envio.enviando ? "Saindo…" : "Sair da equipe",
               aoTocar: () =>
                 void envio.enviar(
-                  () => equipesNoBanco.remover(equipe.id, conta.pessoaId),
+                  () => equipesDe(conta.pessoaId).remover(equipe.id, conta.pessoaId),
                   deixar(equipe),
                 ),
             }}
@@ -163,7 +166,7 @@ export function FolhaDaConta(props: Props) {
               tipo: "definitivo",
               aoTocar: () =>
                 void envio.enviar(
-                  () => pedirComo(conta.pessoaId, equipesNoBanco.excluirConta),
+                  () => equipesDe(conta.pessoaId).excluirConta(),
                   async () => {
                     aoExcluir();
                     await sairDaConta();
