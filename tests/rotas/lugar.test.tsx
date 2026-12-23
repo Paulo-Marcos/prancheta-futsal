@@ -4,7 +4,9 @@ import type { Papel } from "@/dominio/equipe/papeis";
 import { escreverLink } from "@/dominio/link/link";
 import type { Treino } from "@/dominio/treino/treino";
 import { TREINO as BASE } from "@/features/calendario/calendarioDeTeste";
+import { contarOQueFaltou } from "@/features/levar/frases";
 import { cabeConvidarParaInstalar } from "@/infraestrutura/aparelho/conviteDeInstalar";
+import type { Faltou } from "@/infraestrutura/equipe/levar";
 import { guardarRascunho } from "@/infraestrutura/equipe/rascunhos";
 import { esquecerCopias } from "@/infraestrutura/equipe/copiasSemLugar";
 import { ligarServidor } from "@/infraestrutura/equipe/ligacao";
@@ -297,7 +299,11 @@ describe("mudar na equipe", () => {
     afterEach(() => void (global.fetch = deVerdade));
 
     it.each([
-      ["o site responde: o app mudou", () => Promise.resolve({ ok: true }), "O app foi atualizado"],
+      [
+        "o site responde: não é a internet",
+        () => Promise.resolve({ ok: true }),
+        "Faltou baixar uma parte do app",
+      ],
       ["nada responde", () => Promise.reject(new TypeError()), "Sem internet para salvar"],
       ["a resposta não serve", () => Promise.resolve({ ok: false }), "Sem internet para salvar"],
     ])("%s, e a mudança fica guardada", async (_, responder, titulo) => {
@@ -309,6 +315,81 @@ describe("mudar na equipe", () => {
       expect(screen.getByText(titulo)).toBeOnTheScreen();
       expect(rede).toHaveBeenCalledWith("/", expect.objectContaining({ method: "HEAD" }));
       expect(await guardado("prancheta:equipe:rascunho:")).toHaveLength(1);
+    });
+
+    /** O site responde, e o código não vem até o teste deixar. Ninguém sabe se saiu versão nova. */
+    async function semOCodigo({ comCopia = true } = {}) {
+      const { servidor } = await comEquipe("editor");
+      await plantarLocal("m1", "Só minha");
+      if (comCopia) {
+        await abrir("/");
+        await screen.unmount();
+      }
+      contarGravacao();
+      rede.mockReset().mockResolvedValue({ ok: true });
+      ligarServidor(() => Promise.reject(new Error("o arquivo não veio")));
+      return () => ligarServidor(async () => servidor);
+    }
+    const FECHE = /feche o app e abra outra vez/;
+    const conferirQueNaoAfirma = () => {
+      expect(screen.getByText(FECHE)).toBeOnTheScreen();
+      expect(screen.queryByText(/foi atualizado|problema é nosso|Sem internet/)).toBeNull();
+    };
+
+    it("ao salvar, tenta de novo primeiro, e a que falhou só uma vez sobe", async () => {
+      const chegar = await semOCodigo();
+      await editarNome("Do Edi");
+      await tocar("Salvar tática");
+      conferirQueNaoAfirma();
+      chegar();
+      await tocar("Tentar de novo");
+      expect(await guardado("prancheta:equipe:rascunho:")).toEqual([]);
+      expect(screen.getByText("Do Edi")).toBeOnTheScreen();
+    });
+
+    it.each(["/", "/treinos"])(
+      "a faixa de %s diz o que fazer, com a lista embaixo",
+      async (rota) => {
+        await semOCodigo();
+        await abrir(rota);
+        expect(
+          screen.getByText(
+            "Não deu para atualizar. Se continuar assim, feche o app e abra outra vez.",
+          ),
+        ).toBeOnTheScreen();
+        conferirQueNaoAfirma();
+      },
+    );
+
+    it.each(["/", "/treinos", "/tatica/a1", "/treinos/t1"])(
+      "sem cópia, %s diz que a equipe não abriu, e tentar de novo a abre",
+      async (rota) => {
+        const chegar = await semOCodigo({ comCopia: false });
+        await abrir(rota);
+        expect(screen.getByText("A equipe não abriu")).toBeOnTheScreen();
+        conferirQueNaoAfirma();
+        chegar();
+        await tocar("Tentar de novo");
+        expect(screen.queryByText("A equipe não abriu")).toBeNull();
+      },
+    );
+
+    it("Levar também, e tentar de novo mostra o que há para levar", async () => {
+      const chegar = await semOCodigo();
+      await abrir("/levar");
+      expect(screen.getByText("A equipe não abriu")).toBeOnTheScreen();
+      expect(screen.getByText(/O que é seu continua aqui\./)).toBeOnTheScreen();
+      conferirQueNaoAfirma();
+      chegar();
+      await tocar("Tentar de novo");
+      expect(ha(/^Só minha/, "checkbox")).toBe(true);
+    });
+
+    it("se faltar no meio de levar, diz por que não foi", () => {
+      const envio = { de: "m1", tipo: "tatica", nome: "Só minha" } as Faltou;
+      expect(contarOQueFaltou([envio], [{ ...envio, porQue: "app_mudou" }])).toBe(
+        "Só minha não foi, porque faltou baixar uma parte do app.",
+      );
     });
   });
 

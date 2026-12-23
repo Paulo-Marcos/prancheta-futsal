@@ -674,7 +674,7 @@ for (const tamanho of TAMANHOS) {
     const queFala = /\/telas-/;
     const semResposta = (rota) => rota.abort();
     for (const [falhar, titulo] of [
-      [(rota) => rota.fulfill({ status: 404 }), "O app foi atualizado"],
+      [(rota) => rota.fulfill({ status: 404 }), "Faltou baixar uma parte do app"],
       [semResposta, "Sem internet para salvar"],
     ]) {
       await aparelho.contexto.route(queFala, falhar);
@@ -684,7 +684,15 @@ for (const tamanho of TAMANHOS) {
       await aparelho.pagina.getByLabel("Nome", { exact: true }).fill("Mudei e não enviei");
       await aparelho.tocar("Salvar tática");
       await aparelho.ver(titulo);
-      if (falhar !== semResposta) await conferirTela(aparelho, "estado-app-atualizado");
+      if (falhar !== semResposta) await conferirTela(aparelho, "estado-faltou-parte-ao-salvar");
+      if (falhar !== semResposta) {
+        await aparelho.irPara("/");
+        await aparelho.ver(/^Não deu para atualizar\. Se continuar assim/);
+        await conferirTela(aparelho, "estado-faltou-parte-na-faixa", LISTA);
+        await aparelho.irPara("/levar");
+        await aparelho.ver(/^Faltou baixar uma parte do app\. Tente de novo/);
+        await conferirTela(aparelho, "estado-faltou-parte-ao-levar");
+      }
       await aparelho.contexto.unroute(queFala);
       await aparelho.contexto.unroute(`${site}/`);
     }

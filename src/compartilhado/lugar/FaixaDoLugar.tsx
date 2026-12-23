@@ -4,6 +4,7 @@ import { Icone } from "@/compartilhado/controles/Icone";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { cores } from "@/compartilhado/tema/tema";
 import type { Lugar } from "@/infraestrutura/equipe/lerDoLugar";
+import { ABRIR_DE_NOVO } from "./frases";
 import { podeEditar } from "./lugar";
 
 export function FaixaDoLugar({ lugar }: { lugar: Lugar }) {
@@ -14,7 +15,7 @@ export function FaixaDoLugar({ lugar }: { lugar: Lugar }) {
       <Icone nome={semSinal ? "semSinal" : "alerta"} cor={cores.suave} tamanho={20} />
       <Texto tamanho={14} peso={600} style={estilos.texto}>
         {!semSinal
-          ? "Não deu para atualizar. O que você vê pode ter mudado."
+          ? `Não deu para atualizar. ${lugar.falha === "app_mudou" ? ABRIR_DE_NOVO : "O que você vê pode ter mudado."}`
           : muda
             ? "Sem internet. Dá para ver e treinar; mudar, só com sinal."
             : "Sem internet. Dá para ver e treinar."}
@@ -37,7 +38,9 @@ export function SemCopia({ lugar, aoTentar }: Props) {
           ? lugar.semCopia
             ? "Na primeira vez a equipe precisa de sinal. Depois, ela abre sem internet."
             : "Isto ainda não está neste celular. Confira o sinal e tente de novo."
-          : "O problema é nosso, não seu. Tente de novo daqui a pouco."
+          : lugar.falha === "app_mudou"
+            ? `Faltou baixar uma parte do app. Tente de novo. ${ABRIR_DE_NOVO}`
+            : "O problema é nosso, não seu. Tente de novo daqui a pouco."
       }
       acao={{ nome: "Tentar de novo", aoTocar: aoTentar }}
     />

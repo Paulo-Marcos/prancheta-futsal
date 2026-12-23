@@ -25,7 +25,7 @@ export const pedirComo = <T>(
 
 const PRAZO_EM_MS = 4000;
 
-/** Com o site no ar, o código que não chegou saiu dele: há versão nova. O sw.js só responde a GET. */
+/** Com o site no ar, não é a internet. O sw.js só responde a GET: quem responde aqui é o site. */
 async function oSiteResponde(): Promise<boolean> {
   try {
     const { ok } = await fetch(`${process.env.EXPO_BASE_URL ?? ""}/`, {

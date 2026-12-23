@@ -5,6 +5,7 @@ import { Aviso } from "@/compartilhado/controles/Aviso";
 import { Carregando } from "@/compartilhado/controles/Carregando";
 import { Coluna } from "@/compartilhado/controles/Coluna";
 import { Topo } from "@/compartilhado/controles/Topo";
+import { ABRIR_DE_NOVO } from "@/compartilhado/lugar/frases";
 import { useLeitura } from "@/compartilhado/useLeitura";
 import { cores } from "@/compartilhado/tema/tema";
 import { listarOQueLevar } from "@/dominio/equipe/levar";
@@ -68,7 +69,9 @@ function ParaUma({ equipeId, taticaId, aoTrocarDeEquipe }: ParaUmaProps) {
           texto={
             semSinal
               ? "Para levar, precisa de sinal. O que é seu continua aqui."
-              : "O problema é nosso, não seu. O que é seu continua aqui."
+              : lido.falha === "app_mudou"
+                ? `Faltou baixar uma parte do app. Tente de novo. ${ABRIR_DE_NOVO} O que é seu continua aqui.`
+                : "O problema é nosso, não seu. O que é seu continua aqui."
           }
           acao={{ nome: "Tentar de novo", aoTocar: () => void reler() }}
         />

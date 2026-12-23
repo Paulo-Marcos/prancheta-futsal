@@ -18,6 +18,8 @@ export type Saidas =
 
 type Recusa = { titulo: string; texto: string; saidas: Saidas };
 
+/** O app pode ter sido atualizado, ou a parte só não veio desta vez: não se diz o que não se sabe. */
+export const ABRIR_DE_NOVO = "Se continuar assim, feche o app e abra outra vez.";
 const NADA_SE_PERDEU = "Nada seu foi perdido.";
 const COM_VOCE = "O que você fez pode ficar só neste celular.";
 
@@ -90,9 +92,8 @@ export function explicarRecusa(recusa: NaoSubiu, tipo: Tipo): Recusa {
       };
     case "app_mudou":
       return {
-        titulo: "O app foi atualizado",
-        texto:
-          "Para a equipe ver esta mudança, feche o app e abra de novo. Ela está guardada neste celular.",
+        titulo: "Faltou baixar uma parte do app",
+        texto: `A mudança está guardada neste celular. Tente de novo. ${ABRIR_DE_NOVO}`,
         saidas: "tentar",
       };
     case "sem_internet":
@@ -140,7 +141,7 @@ function dizerQuando(quando: string): string {
 export function resumirRecusa({ motivo }: NaoSubiu): string {
   switch (motivo) {
     case "app_mudou":
-      return "O app foi atualizado. Feche e abra de novo.";
+      return `Faltou baixar uma parte do app. Tente de novo. ${ABRIR_DE_NOVO}`;
     case "sem_internet":
       return "Sem internet. Confira o sinal e tente de novo.";
     case "sem_permissao":

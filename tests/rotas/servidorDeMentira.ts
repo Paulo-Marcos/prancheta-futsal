@@ -88,6 +88,7 @@ export function montarServidor(meuPapel: Papel) {
   ligarServidor(async () => servidor);
   return {
     estado,
+    servidor,
     por(...documentos: (Tatica | Treino)[]) {
       for (const documento of documentos) {
         if ("roteiro" in documento) estado.copia.treinos.push(linha(documento));

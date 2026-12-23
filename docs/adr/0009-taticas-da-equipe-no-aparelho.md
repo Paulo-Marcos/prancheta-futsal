@@ -23,8 +23,9 @@ A regra acima das outras: ninguém perde o que desenhou.
    - **Duas abas da mesma conta dividem um rascunho por tática.** Largar a edição numa não apaga o que outra guardou.
      Antes de escrever a primeira vez por cima do que outra deixou e esta não viu, o app o põe em "Só neste celular".
      É uma vez por edição, para as duas abertas não encherem o celular de cópias.
-   - **App atualizado não é falta de internet.** Se o código que fala com o banco não chega e o site responde, saiu uma
-     versão nova: a tela pede para fechar e abrir de novo, e a mudança espera no rascunho.
+   - **App atualizado não é falta de internet.** Se o código que fala com o banco não chega e o site responde, pode ter
+     saído uma versão nova, ou ele só falhou desta vez. Daqui não se sabe qual: a tela diz que faltou uma parte do app,
+     oferece tentar de novo e, se continuar assim, fechar e abrir. A mudança espera no rascunho.
 4. **Conflito é escolha de gente.** Na tática, a dela vira cópia; no treino, ela pode trocar pela dela, com a revisão lida
    de novo. Se quem mudou antes foi ela mesma, em outro celular ou num envio sem resposta, pode trocar também na tática.
    Trocar não descancela o treino que alguém cancelou, e a janela diz que ele foi cancelado.

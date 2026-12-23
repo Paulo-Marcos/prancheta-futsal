@@ -70,6 +70,7 @@ export function pedirOResto(faltaram: readonly Envio[]): string {
 const POR_QUE: Partial<Record<Faltou["porQue"], string>> = {
   falta_tatica: "porque leva tática que não foi",
   documento_invalido: "porque a equipe não aceitou",
+  app_mudou: "porque faltou baixar uma parte do app",
   outra_conta: "porque outra pessoa entrou neste celular",
   sem_internet: "porque a internet caiu",
   sem_permissao: "porque você não pode mais mudar a equipe",

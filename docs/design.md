@@ -266,7 +266,7 @@ o que muda é o lugar, escolhido no topo de Táticas e de Treinos. Sem equipe, o
 Estados sem desenho, montados com as mesmas peças: equipe nunca aberta neste celular e sem internet; servidor com
 defeito; tática apagada, permissão perdida, equipe cheia ou documento recusado na hora de gravar; sessão vencida; nada
 a levar; treinos vazios; edição interrompida; quem mudou antes foi a própria pessoa; sair com mudança pendente;
-continuar ou descartar a mudança; "O app foi atualizado", ao salvar; "A equipe não abriu", quando o código dela não
+continuar ou descartar a mudança; "Faltou baixar uma parte do app", ao salvar; "A equipe não abriu", quando o código dela não
 chega.
 
 Em EqNaoCoube o app tem um botão a mais, "Ver minhas táticas": quem está sem espaço precisa chegar às suas para apagar alguma.
