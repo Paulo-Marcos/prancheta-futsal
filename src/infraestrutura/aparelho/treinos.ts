@@ -13,8 +13,10 @@ export type RepositorioDeTreinos = {
   guardar: (treino: Treino) => Promise<boolean>;
 };
 
+export const PREFIXO_DOS_TREINOS = "prancheta:treino:";
+
 export const treinosNoAparelho: RepositorioDeTreinos = criarDeposito({
-  prefixo: "prancheta:treino:",
+  prefixo: PREFIXO_DOS_TREINOS,
   ler: lerTreino,
   ehDeVersaoFutura: ehTreinoDeVersaoFutura,
   limpar: arrematarTreino,

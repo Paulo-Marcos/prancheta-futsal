@@ -12,9 +12,9 @@ import { conferirUso } from "./treinos";
 
 export { sortearId } from "./registros";
 
-const PREFIXO = "prancheta:tatica:";
+export const PREFIXO_DAS_TATICAS = "prancheta:tatica:";
 const deposito = criarDeposito({
-  prefixo: PREFIXO,
+  prefixo: PREFIXO_DAS_TATICAS,
   ler: lerTatica,
   ehDeVersaoFutura,
   limpar: limparTatica,
@@ -71,7 +71,7 @@ export const taticasNoAparelho: RepositorioDeTaticas = {
     const uso = await conferirUso(id);
     if (uso !== "nenhum") return uso;
     try {
-      await AsyncStorage.removeItem(PREFIXO + id);
+      await AsyncStorage.removeItem(PREFIXO_DAS_TATICAS + id);
     } catch {
       return "recusou";
     }
