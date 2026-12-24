@@ -457,9 +457,6 @@ describe("guardar o passo", () => {
     await soltar();
     expect(endereco()).toBe("/");
     expect(estado.gravadas).toHaveLength(1);
-    // Quem tocar nela para enviar, já enviada, não faz outra.
-    await tocar(/^Você criou Minha tática/);
-    expect(estado.gravadas).toHaveLength(1);
     expect(ha(PENDENTE)).toBe(false);
     expect(ha("Minha tática")).toBe(true);
   });

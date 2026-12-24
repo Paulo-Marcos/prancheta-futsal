@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import Head from "expo-router/head";
 import { useState } from "react";
 import { podeEditar } from "@/compartilhado/lugar/lugar";
+import { relerAsAbertas } from "@/compartilhado/useLeitura";
 import { PrimeiroPasso } from "@/features/editor/PrimeiroPasso";
 import { useTaticasGuardadas } from "@/features/editor/useTaticasGuardadas";
 import { TelaDaTatica } from "@/features/taticas/TelaDaTatica";
@@ -34,7 +35,8 @@ export default function RotaDeComoUsar() {
           sabeOnde && podeEditar(lugar)
             ? {
                 naEquipe: Boolean(lugar?.equipe),
-                guardar: (desenho) => guardar(montarGuardada(id, desenho, outras)),
+                guardar: (desenho) =>
+                  guardar(montarGuardada(id, desenho, outras)).finally(relerAsAbertas),
                 aoGuardar: () => router.replace(`/tatica/${id}/editar`),
               }
             : undefined

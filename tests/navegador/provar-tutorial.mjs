@@ -900,13 +900,14 @@ for (const tamanho of TAMANHOS) {
   }
   const contarTaticas = async () =>
     (await servico.api.admin("select count(*)::int n from prancheta.tatica"))[0].n;
-  const criarNaEquipe = async (aparelho) => {
+  const criarNaEquipe = async (aparelho, { peloCartao = false } = {}) => {
     await aparelho.pagina.evaluate(() => {
       localStorage.setItem("prancheta:tutorial", "criar");
       localStorage.setItem("prancheta:posicao", "E");
     });
     await aparelho.abrir("/");
-    await aparelho.pagina.goto(`${site}/como-usar`);
+    if (peloCartao) await aparelho.pagina.getByRole("link", { name: CONTINUE }).tap();
+    else await aparelho.pagina.goto(`${site}/como-usar`);
     await criar(aparelho, "E");
   };
 
@@ -1060,7 +1061,7 @@ for (const tamanho of TAMANHOS) {
     async () => {
       const aparelho = await novoNaEquipe("Bia");
       const { pagina, tocar, ver, botao } = aparelho;
-      const PENDENTE = "Você criou Minha tática";
+      const PENDENTE = /^Você criou Minha tática/;
       const gravando = /gravar_tatica/;
       const sair = {
         "Ver as táticas": () => botao("Ver as táticas").tap(),
@@ -1068,7 +1069,8 @@ for (const tamanho of TAMANHOS) {
       };
       let antes = await contarTaticas();
       for (const [nome, ir] of Object.entries(sair)) {
-        await criarNaEquipe(aparelho);
+        // Voltar só fica dentro do app se foi por dentro dele que se chegou.
+        await criarNaEquipe(aparelho, { peloCartao: ir !== sair["Ver as táticas"] });
         const presas = servico.segurar(gravando);
         await tocar("Guardar e continuar");
         await ver("Guardando…");
@@ -1082,22 +1084,25 @@ for (const tamanho of TAMANHOS) {
         await pagina.waitForTimeout(2000);
         assert.equal(pagina.url(), `${site}/`, nome);
         assert.equal(await contarTaticas(), ++antes, nome);
+        assert.equal(await quantos(aparelho, PENDENTE), 0, nome);
       }
 
-      // A recusa que chega depois da saída não some: fica na lista, e um toque envia.
-      await criarNaEquipe(aparelho);
+      // A equipe não responde em 15 s: a falha chega depois da saída, e a lista continua dizendo.
+      await criarNaEquipe(aparelho, { peloCartao: true });
       const presas = servico.segurar(gravando);
       await tocar("Guardar e continuar");
       await ver("Guardando…");
       await tocar("Ver as táticas");
       await pagina.waitForURL(`${site}/`);
-      await aparelho.contexto.route(/127\.0\.0\.1:4811/, (rota) => rota.abort());
-      await aparelho.abrir("/");
-      presas.soltar();
-      await ver(/^Você criou Minha tática/);
-      await ver("A equipe ainda não vê. Toque para enviar.");
+      await pagina.waitForTimeout(16_000);
+      assert.equal(pagina.url(), `${site}/`);
+      await ver(PENDENTE);
       await conferirTela(aparelho, "equipe-saiu-sem-guardar", { rola: true });
-      await aparelho.contexto.unroute(/127\.0\.0\.1:4811/);
+      // O servidor a recebeu, e só a resposta se perdeu: enviar de novo não faz outra.
+      presas.soltar();
+      await pagina.getByRole("button", { name: PENDENTE }).tap();
+      await pagina.getByText(PENDENTE).waitFor({ state: "detached" });
+      assert.equal(await contarTaticas(), ++antes);
       assert.deepEqual(aparelho.erros, []);
     };
 

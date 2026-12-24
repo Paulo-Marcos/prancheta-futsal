@@ -16,6 +16,14 @@ type Opcoes = {
   atualizar?: () => Promise<boolean>;
 };
 
+/** As leituras das telas que a pessoa tem à frente. */
+const aVista = new Set<() => Promise<void>>();
+
+/** Para quem saiu antes de a gravação acabar: a tela aberta passa a mostrar no que ela deu. */
+export function relerAsAbertas(): void {
+  for (const ler of aVista) void ler();
+}
+
 /**
  * O que está guardado no aparelho ou na equipe, relido sempre que a tela, a aba do navegador ou o app
  * volta a aparecer: outra tela ou outra aba pode tê-lo mudado. `buscar` precisa ser sempre a mesma
@@ -53,11 +61,13 @@ export function useLeitura<T extends object>(
     const largar = () => void vez.current++;
     void ler();
     if (emEdicao) return largar;
+    aVista.add(ler);
     const volta = AppState.addEventListener("change", (estado) => {
       if (estado === "active") void ler();
     });
     return () => {
       largar();
+      aVista.delete(ler);
       volta.remove();
     };
   }, [ler, emEdicao]);
