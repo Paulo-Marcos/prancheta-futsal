@@ -7,6 +7,7 @@ import { PUXAVEL } from "@/compartilhado/controles/PainelLateral";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
 import { usePeloTeclado } from "@/compartilhado/controles/usePeloTeclado";
+import type { Guia } from "@/compartilhado/guia";
 import type { Marca } from "@/compartilhado/quadra/MarcaDoToque";
 import type { MedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { Quadra } from "@/compartilhado/quadra/Quadra";
@@ -30,6 +31,7 @@ type Props = PropsDasOpcoes & {
   posicao: Posicao;
   /** Quem veio pelo teclado segue da mira na quadra. */
   comFoco: boolean;
+  guia?: Guia;
   /** Leva ao passo em Aprender, com o foco junto se a pessoa usa o teclado. */
   aoRever: (passo: number, peloTeclado: boolean) => void;
 };
@@ -37,7 +39,7 @@ type Props = PropsDasOpcoes & {
 type Tentativa = { toque: Ponto; semToque: boolean; resposta: Resposta };
 
 /** O atleta diz para onde vai antes de ver: lembrar fixa mais do que assistir. */
-export function Treinar({ medida, folga, comFoco, aoRever, ...opcoes }: Props) {
+export function Treinar({ medida, folga, comFoco, guia, aoRever, ...opcoes }: Props) {
   const { posicao, estudo } = opcoes;
   const { desenho } = opcoes.variante;
   const total = desenho.passos.length;
@@ -76,6 +78,7 @@ export function Treinar({ medida, folga, comFoco, aoRever, ...opcoes }: Props) {
     setTentativa(null);
     deslizarAte(feitos + 1);
     marcarMudanca();
+    if (feitos + 1 === total) guia?.aoAcabar();
   }
 
   function esquecerRespostas() {
@@ -116,35 +119,48 @@ export function Treinar({ medida, folga, comFoco, aoRever, ...opcoes }: Props) {
   // No fim os cartões tomam o lugar das barras: o painel fica com a mesma altura.
   const lugarDoTexto = LUGAR_DO_TEXTO + folga + (acabou ? ALTURA_DA_BARRA - alturas.toque : 0);
   const marca = tentativa && marcaDe(desenho, feitos + 1, posicao, tentativa);
+  const explicacao = tentativa && guia?.explicar(tentativa.resposta, tentativa.semToque);
   const quemSou = `Você é ${posicao}, ${NOME_DA_POSICAO[posicao]}.`;
 
+  const quadra = (
+    <Quadra
+      medida={medida}
+      coberto={acabou && guia ? 0 : folga}
+      desenho={desenho}
+      passo={passo}
+      tempo={tempo}
+      voce={posicao}
+      comSetas={vendo}
+      marca={marca}
+      rotulo={tentativa ? `${quemSou} ${descreverMarca(marca)}` : quemSou}
+      toque={
+        tentativa || acabou || !lugar
+          ? undefined
+          : {
+              aoTocar: responderNaQuadra,
+              inicioDaMira: lugar,
+              aoMirar: setMirando,
+              comFoco: peloTeclado,
+            }
+      }
+    />
+  );
+
+  if (acabou && guia) {
+    return (
+      <View style={estilos.tela} {...ouvir}>
+        {quadra}
+        <Painel testID="painel-branco">{guia.fim(peloTeclado)}</Painel>
+      </View>
+    );
+  }
   return (
     <View style={estilos.tela} {...ouvir}>
-      <Quadra
-        medida={medida}
-        coberto={folga}
-        desenho={desenho}
-        passo={passo}
-        tempo={tempo}
-        voce={posicao}
-        comSetas={vendo}
-        marca={marca}
-        rotulo={tentativa ? `${quemSou} ${descreverMarca(marca)}` : quemSou}
-        toque={
-          tentativa || acabou || !lugar
-            ? undefined
-            : {
-                aoTocar: responderNaQuadra,
-                inicioDaMira: lugar,
-                aoMirar: setMirando,
-                comFoco: peloTeclado,
-              }
-        }
-      />
+      {quadra}
       <Painel
         testID="painel-branco"
         // Com a resposta na tela não há aba, nem o que puxar.
-        {...(!tentativa && opcoes.painel.arrastos.superficie)}
+        {...(!tentativa && !guia && opcoes.painel.arrastos.superficie)}
         style={[PUXAVEL, { marginTop: -folga }]}
       >
         {!acabou && <BarrasDePasso total={total} feitos={respostas.length} />}
@@ -164,14 +180,18 @@ export function Treinar({ medida, folga, comFoco, aoRever, ...opcoes }: Props) {
               ) : tentativa ? (
                 <View style={estilos.resposta}>
                   <Selo resposta={tentativa.resposta} />
-                  <TextoDoPasso>{desenho.passos[feitos]!.texto}</TextoDoPasso>
+                  <TextoDoPasso>{explicacao ?? desenho.passos[feitos]!.texto}</TextoDoPasso>
                 </View>
               ) : (
-                <Pergunta passo={`Passo ${feitos + 1} de ${total}`} mirando={mirando} />
+                <Pergunta
+                  passo={`Passo ${feitos + 1} de ${total}`}
+                  apoio={guia?.pergunta}
+                  mirando={mirando}
+                />
               )}
             </View>
           )}
-          {!tentativa && (
+          {!tentativa && !guia && (
             <View style={acabou && total > 0 && estilos.abaNoMeio}>
               <Opcoes
                 {...opcoes}
@@ -191,7 +211,7 @@ export function Treinar({ medida, folga, comFoco, aoRever, ...opcoes }: Props) {
               Ver de novo
             </Botao>
             <Botao aoTocar={continuar} comFoco={peloTeclado} style={estilos.botao}>
-              {feitos + 1 === total ? "Ver resultado" : "Continuar"}
+              {feitos + 1 === total && !guia ? "Ver resultado" : "Continuar"}
             </Botao>
           </View>
         ) : !acabou ? (
@@ -234,7 +254,9 @@ export function Treinar({ medida, folga, comFoco, aoRever, ...opcoes }: Props) {
   );
 }
 
-function Pergunta({ passo, mirando }: { passo: string; mirando: boolean }) {
+type PropsDaPergunta = { passo: string; apoio?: string; mirando: boolean };
+
+function Pergunta({ passo, apoio = "Toque no ponto da quadra.", mirando }: PropsDaPergunta) {
   return (
     <>
       <Texto tamanho={14} peso={700} cor={cores.suave}>
@@ -244,7 +266,7 @@ function Pergunta({ passo, mirando }: { passo: string; mirando: boolean }) {
         Para onde você vai?
       </Texto>
       <Texto cor={cores.suave} style={estilos.apoio}>
-        {mirando ? "Mova a mira com as setas e confirme com Enter." : "Toque no ponto da quadra."}
+        {mirando ? "Mova a mira com as setas e confirme com Enter." : apoio}
       </Texto>
     </>
   );

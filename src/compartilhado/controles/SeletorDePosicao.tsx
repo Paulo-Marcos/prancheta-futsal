@@ -11,6 +11,8 @@ type PropsDoGrupo<P> = {
   posicoes: readonly P[];
   escolhida: P | null;
   aoEscolher: (posicao: P) => void;
+  /** Onde a escolha é o assunto da tela. */
+  grande?: boolean;
 };
 type Props = Omit<PropsDoGrupo<Posicao>, "rotulo" | "posicoes">;
 
@@ -30,7 +32,7 @@ export function SeletorDePosicao(props: Props) {
 
 /** Uma posição entre as que quem usa oferecer: a da quadra, ou a de alguém da equipe. */
 export function EscolhaDePosicao<P extends PosicaoNaEquipe>(props: PropsDoGrupo<P>) {
-  const { rotulo, posicoes, escolhida, aoEscolher } = props;
+  const { rotulo, posicoes, escolhida, aoEscolher, grande = false } = props;
   const opcao = useOpcoesPorTeclado({ valores: posicoes, escolhido: escolhida, aoEscolher });
   return (
     <View role="radiogroup" aria-label={rotulo} style={estilos.opcoes}>
@@ -43,10 +45,10 @@ export function EscolhaDePosicao<P extends PosicaoNaEquipe>(props: PropsDoGrupo<
             role="radio"
             aria-checked={marcada}
             aria-label={nomearPosicao(posicao)}
-            style={estilos.opcao}
+            style={[estilos.opcao, grande && estilos.maior]}
           >
-            <Letra posicao={posicao} tamanho={46} marcada={marcada} />
-            <Texto tamanho={13} peso={marcada ? 700 : 500}>
+            <Letra posicao={posicao} tamanho={grande ? 50 : 46} marcada={marcada} />
+            <Texto tamanho={grande ? 14 : 13} peso={marcada ? 700 : 500}>
               {NOME_CURTO[posicao]}
             </Texto>
           </Pressable>
@@ -85,6 +87,7 @@ export function Letra({ posicao, tamanho, marcada, noEscuro = false }: LetraProp
 const estilos = StyleSheet.create({
   opcoes: { flexDirection: "row", gap: 4 },
   opcao: { flex: 1, minHeight: 72, alignItems: "center", gap: 6 },
+  maior: { minHeight: 76 },
   letra: {
     borderWidth: 2,
     borderColor: cores.apagado,

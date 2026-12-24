@@ -13,8 +13,8 @@ export type Volta = { nome: string } & ({ para: Href } | { aoTocar: () => void }
 type Props = {
   titulo: string;
   apoio?: string;
-  /** O que a seta faz. Sem isto, leva à lista. */
-  volta?: Volta;
+  /** O que a seta faz. Sem isto, leva à lista. Nula, não há seta. */
+  volta?: Volta | null;
   /** Presente quando o título abre uma escolha, como a de variante. */
   trocar?: { rotulo: string; aoTocar: () => void };
   /** Botão no canto direito. */
@@ -30,8 +30,8 @@ export function Topo({ titulo, apoio, volta = LISTA, trocar, acao }: Props) {
   return (
     <View role="banner" style={[estilos.topo, { paddingTop: margens.top }]}>
       <StatusBar style="light" />
-      <View style={estilos.linha}>
-        <Seta volta={volta} />
+      <View style={[estilos.linha, !volta && estilos.semSeta]}>
+        {volta && <Seta volta={volta} />}
         {trocar ? (
           <Pressable
             role="button"
@@ -70,6 +70,17 @@ function Seta({ volta }: { volta: Volta }) {
         {icone}
       </Pressable>
     </Link>
+  );
+}
+
+/** Uma ação com nome no canto direito do topo. */
+export function BotaoDoTopo({ children, aoTocar }: { children: string; aoTocar: () => void }) {
+  return (
+    <Pressable role="button" onPress={aoTocar} style={estilos.acao}>
+      <Texto peso={700} cor={cores.cartao}>
+        {children}
+      </Texto>
+    </Pressable>
   );
 }
 
@@ -112,6 +123,14 @@ const estilos = StyleSheet.create({
     gap: 4,
     paddingLeft: 4,
     paddingRight: 12,
+  },
+  semSeta: { paddingLeft: 20 },
+  acao: {
+    minHeight: alturas.toque,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.14)",
   },
   voltar: {
     width: alturas.toque,
