@@ -54,7 +54,7 @@ type Props = {
   peloTeclado: boolean;
   /** No tutorial, quem a pessoa é. No editor todas são da equipe, e nenhuma é "você". */
   voce?: Posicao | null;
-  /** No tutorial, a única peça que responde. O toque que dá a bola a outra também chega a quem usa. */
+  /** No tutorial, a única peça que responde, mesmo com outra por cima. Dar a bola a outra vale como ponto. */
   so?: Peca | null;
   /** Por cima das peças, sem segurar o toque. */
   dica?: (pixelsPorMetro: number) => ReactNode;
@@ -192,7 +192,9 @@ export function QuadraDoEditor(props: Props) {
             {modo === "bola" ? (
               <AreaDeToque
                 larguraEmPixels={largura}
-                aoTocar={(ponto) => aoDarABola(maisPerto(recebem, ponto, raio)?.[0] ?? ponto)}
+                aoTocar={(ponto) =>
+                  aoDarABola(maisPerto(recebem.filter(responde), ponto, raio)?.[0] ?? ponto)
+                }
                 inicioDaMira={dentroDaQuadra(pontoDaBola(quadro, parte), parte)}
                 comFoco={peloTeclado}
                 tom="linha"

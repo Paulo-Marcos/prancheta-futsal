@@ -176,10 +176,7 @@ it("assiste, treina, e já pode parar sem ter criado nada", async () => {
     "Nem todo passo é de correr. Guardar o lugar também conta.",
   );
   await tocar("Fico parado");
-  await conferirResposta(
-    /do combinado$/,
-    "Neste passo você sai do lugar: vá até o círculo tracejado.",
-  );
+  await conferirResposta(/do combinado$/, "Neste passo você corre até o fim da seta amarela.");
   expect(ha("Você já sabe estudar uma tática")).toBe(true);
   expect(await ler(TUTORIAL)).toBe("feito");
   await tocar("Ver as táticas");
@@ -195,6 +192,10 @@ it("quem é do gol, ou não sabe, segue como ala esquerda sem gravar posição",
   await abrir("/como-usar");
   const comecar = screen.getByRole("button", { name: "Começar. Escolha antes a sua posição." });
   expect(comecar).toBeDisabled();
+  // Ainda não há peça amarela na quadra.
+  expect(ha("Você será a peça amarela na quadra.")).toBe(true);
+  await tocar("Pivô", "radio");
+  expect(ha("Você é a peça amarela na quadra.")).toBe(true);
   await tocar("Sou goleiro ou ainda não sei");
   await assistir();
   // No último passo só E corre.

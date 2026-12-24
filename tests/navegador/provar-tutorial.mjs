@@ -379,7 +379,7 @@ for (const tamanho of TAMANHOS) {
       await conferirFoco("Mira");
       // Sem andar, a mira ainda está na bola.
       await tecla("Enter");
-      await ver("Quase. Leve a mira até D, com o círculo tracejado.");
+      await ver("Quase. Leve a mira até D, com o círculo branco tracejado.");
       await tecla("ArrowRight", 11);
       // As quatro setas de antes já subiram dois metros quem corre: F leva a bola, e D fica mais longe dela.
       await tecla("ArrowUp", posicao === "F" ? 2 : posicao === "D" ? 10 : 6);
@@ -446,33 +446,75 @@ for (const tamanho of TAMANHOS) {
 
   provas[em("erros ensinam: toque longe, parado na hora de correr, tocar na hora de ficar")] =
     async () => {
-      const aparelho = await novoAparelho(tamanho, {
-        guardado: { "prancheta:tutorial": "treinar", "prancheta:posicao": "E" },
-      });
-      const { abrir, ver, tocar, tocarNaQuadra, pagina } = aparelho;
-      await abrir("/como-usar");
-      await ver("Para onde você vai?");
-      await tocarNaQuadra([15, 4]);
-      await ver(/do combinado$/);
-      await ver("O círculo tracejado é o lugar combinado. Veja de novo o caminho até ele.");
-      await pagina.waitForTimeout(1500);
-      await conferirTela(aparelho, "resposta-longe");
-      await tocar("Ver de novo");
-      await tocar("Continuar");
-      await ver("Passo 2 de 3");
-      await tocarNaQuadra([15, 4]);
-      await ver("Era para ficar parado");
-      await ver("Neste passo você guarda o lugar. Quando for assim, toque em Fico parado.");
-      await conferirTela(aparelho, "resposta-era-parado");
-      await tocar("Continuar");
-      await ver("Passo 3 de 3");
-      await tocar("Fico parado");
-      await ver("Neste passo você sai do lugar: vá até o círculo tracejado.");
-      await pagina.waitForTimeout(1500);
-      await conferirTela(aparelho, "resposta-devia-correr");
-      await tocar("Continuar");
-      await ver("Você já sabe estudar uma tática");
-      aparelho.conferirSilencio();
+      /** A cor no meio da ponta da seta amarela, que é o que a frase manda olhar. Nula se não há seta. */
+      const corDaPonta = async ({ pagina }) => {
+        const lugar = await pagina.evaluate(() => {
+          // A ponta é preenchida e gira no lugar; as peças amarelas não giram.
+          const ponta = [...document.querySelectorAll('path[transform*="rotate"]')].find(
+            (peca) => peca.getAttribute("fill") === "#FFC928" && peca.checkVisibility(),
+          );
+          if (!ponta) return null;
+          const meio = new DOMPoint(-0.5, 0).matrixTransform(ponta.getScreenCTM());
+          return { x: meio.x, y: meio.y };
+        });
+        if (!lugar) return null;
+        const foto = (await pagina.screenshot()).toString("base64");
+        return pagina.evaluate(
+          async ({ foto, x, y }) => {
+            const imagem = new Image();
+            imagem.src = `data:image/png;base64,${foto}`;
+            await imagem.decode();
+            const tela = document.createElement("canvas");
+            [tela.width, tela.height] = [imagem.width, imagem.height];
+            const pincel = tela.getContext("2d");
+            pincel.drawImage(imagem, 0, 0);
+            return [...pincel.getImageData(Math.round(x), Math.round(y), 1, 1).data].slice(0, 3);
+          },
+          { foto, ...lugar },
+        );
+      };
+      // Quem ficou parado tem por cima dela o tracejado da distância, que a escurece.
+      const amarela = (cor) => cor !== null && cor[0] > 150 && cor[1] > 120 && cor[2] < 90;
+
+      for (const reducedMotion of ["no-preference", "reduce"]) {
+        for (const posicao of Object.keys(NOMES)) {
+          for (const errar of ["longe", "parado"]) {
+            const aparelho = await novoAparelho(tamanho, {
+              reducedMotion,
+              guardado: { "prancheta:tutorial": "treinar", "prancheta:posicao": posicao },
+            });
+            const { abrir, ver, tocar, tocarNaQuadra, pagina } = aparelho;
+            await abrir("/como-usar");
+            for (const [i, destino] of CAMINHOS[posicao].entries()) {
+              await ver(`Passo ${i + 1} de 3`);
+              if (errar === "parado") await tocar("Fico parado");
+              else await tocarNaQuadra([19, 19]);
+              if (destino) {
+                await ver(
+                  errar === "longe"
+                    ? "A sua seta amarela termina no lugar combinado. Veja de novo o caminho."
+                    : "Neste passo você corre até o fim da seta amarela.",
+                );
+              } else if (errar === "longe") {
+                await ver("Era para ficar parado");
+                await ver(
+                  "Neste passo você guarda o lugar. Quando for assim, toque em Fico parado.",
+                );
+              } else await ver("Certo, você fica parado");
+              await pagina.waitForTimeout(1700);
+              const cor = await corDaPonta(aparelho);
+              const nome = `resposta-${errar}-${posicao}-${i + 1}${reducedMotion === "reduce" ? "-sem-movimento" : ""}`;
+              assert.equal(amarela(cor), destino !== null, `${nome}: ${cor}`);
+              await conferirTela(aparelho, nome);
+              if (i === 0) await tocar("Ver de novo");
+              await tocar("Continuar");
+            }
+            await ver("Você já sabe estudar uma tática");
+            aparelho.conferirSilencio();
+            await aparelho.contexto.close();
+          }
+        }
+      }
     };
 
   provas[em("arrastar pouco não avança, e só responde o que a tarefa pede")] = async () => {
@@ -507,7 +549,7 @@ for (const tamanho of TAMANHOS) {
     await tocar("Dar a bola");
     for (const errado of [INICIO.E, INICIO.F, [2, 3]]) {
       await tocarNaQuadra(errado);
-      await ver("Quase. Toque em D, com o círculo tracejado.");
+      await ver("Quase. Toque em D, com o círculo branco tracejado.");
     }
     await conferirTela(aparelho, "outra-peca");
     await tocarNaQuadra(INICIO.D);

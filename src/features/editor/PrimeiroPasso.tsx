@@ -181,7 +181,7 @@ function dizerFrase({ falta, tropecou, peloTeclado, recebe }: Momento): string {
         : "Agora o passe: toque em Dar a bola.";
     case "receber":
       if (tropecou) {
-        return `Quase. ${peloTeclado ? "Leve a mira até" : "Toque em"} ${recebe}, com o círculo tracejado.`;
+        return `Quase. ${peloTeclado ? "Leve a mira até" : "Toque em"} ${recebe}, com o círculo branco tracejado.`;
       }
       return peloTeclado
         ? `Quem recebe? Leve a mira até ${recebe} e confirme com Enter.`

@@ -140,6 +140,11 @@ it.each(POSICOES)(
     expect(anel()!.props).toMatchObject({ cx: lugarDeD(voce)[0], cy: lugarDeD(voce)[1] });
     // Por fora do anel amarelo, que chega a 1,43 m: ver `desenhoDeTeste`.
     expect(Number(anel()!.props.r)).toBeGreaterThan(1.6);
+    // "O círculo branco tracejado" é só ele: o de onde "você" saiu também é tracejado, e amarelo.
+    const brancosTracejados = screen.container.queryAll(
+      ({ props }) => props.r && props.strokeDasharray && props.stroke?.payload === 0xffffffff,
+    );
+    expect(brancosTracejados).toHaveLength(1);
     await tocarNaQuadra(lugarDeD(voce));
     conferirFrase(PRONTO);
     expect(anel()).toBeNull();
@@ -206,12 +211,28 @@ it("a bola só vai para D: outra peça, a que já a tem ou um ponto vazio dizem 
   await tocarDeRelance(botao("Dar a bola"));
   for (const errado of [INICIO.inicio.pecas.P!, INICIO.inicio.pecas.F!, ATE.E, [2, 3]] as Ponto[]) {
     await tocarNaQuadra(errado);
-    conferirFrase("Quase. Toque em D, com o círculo tracejado.");
+    conferirFrase("Quase. Toque em D, com o círculo branco tracejado.");
     conferirLugar("bola", [10.8, 16.3]);
   }
   await tocarNaQuadra([16, 14]);
   conferirFrase(PRONTO);
 });
+
+it.each<[Posicao, Ponto]>([
+  ["F", INICIO.inicio.pecas.D!],
+  ["D", INICIO.inicio.pecas.F!],
+  ["E", [15.8, 14.1]],
+])(
+  "%s solta em cima de quem recebe, ou de quem passa, não esconde D do toque",
+  async (voce, em) => {
+    await abrir(voce);
+    await arrastar(INICIO.inicio.pecas[voce]!, em);
+    await tocarDeRelance(botao("Dar a bola"));
+    // Aqui a outra está tão perto do dedo quanto D, ou mais.
+    await tocarNaQuadra(em);
+    conferirFrase(PRONTO);
+  },
+);
 
 it("a mão mostra o caminho só até a peça sair do lugar", async () => {
   await abrir("E");
@@ -232,7 +253,7 @@ it("pelo teclado, as setas movem, o Enter confirma e a mira escolhe quem recebe"
   await tocarDeRelance(botao("Dar a bola"));
   conferirFrase("Quem recebe? Leve a mira até D e confirme com Enter.");
   await teclar(mira(), "ArrowRight", "Enter");
-  conferirFrase("Quase. Leve a mira até D, com o círculo tracejado.");
+  conferirFrase("Quase. Leve a mira até D, com o círculo branco tracejado.");
   // Quem anda pelas peças acha D, e só D.
   expect(screen.queryByRole("button", { name: /^Pivô/ })).toBeNull();
   await teclar(botao(/^Ala direita/), "Enter");

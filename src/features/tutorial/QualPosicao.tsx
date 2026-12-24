@@ -31,7 +31,12 @@ export function QualPosicao({ topo, posicao, aoComecar }: Props) {
       }
       ouvir={ouvir}
     >
-      <Assunto titulo="Em que posição você joga?" texto="Você é a peça amarela na quadra." />
+      <Assunto
+        titulo="Em que posição você joga?"
+        texto={
+          escolhida ? "Você é a peça amarela na quadra." : "Você será a peça amarela na quadra."
+        }
+      />
       <EscolhaDePosicao
         rotulo="Em que posição você joga?"
         posicoes={POSICOES}
