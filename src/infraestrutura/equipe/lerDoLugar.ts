@@ -12,6 +12,7 @@ import { conferirSaida, lerEquipeAtiva, mudarDeLugar } from "./lugar";
 import { lerMinhas, type Saida } from "./minhas";
 import { listarRascunhos, type Alvo, type DeQuem, type Rascunho } from "./rascunhos";
 import { lerTaticasSoNoAparelho } from "./soNoAparelho";
+import { lembrarUltima } from "./ultimaEquipe";
 
 /** O que a tela procura pelo endereço. */
 export type Procurado = Pick<Alvo, "tipo" | "id">;
@@ -108,7 +109,7 @@ async function acharOnde(tipo: Alvo["tipo"], procurado?: Procurado): Promise<Ond
   const saida = await conferirSaida();
   const [equipe, minhas] = await Promise.all([lerEquipeAtiva(), lerMinhas()]);
   if (!minhas || minhas.equipes.length === 0) {
-    ultimaEquipe = null;
+    lembrarUltima(null);
     return { lugar: null, copia: null, saida };
   }
   const { pessoaId } = minhas;
@@ -135,13 +136,9 @@ async function acharOnde(tipo: Alvo["tipo"], procurado?: Procurado): Promise<Ond
     estudos:
       equipe && copia ? await juntarEstudos({ equipeId: equipe.id, pessoaId }, copia) : new Map(),
   };
-  ultimaEquipe = equipe;
+  lembrarUltima(equipe);
   return { lugar, copia, saida };
 }
-
-/** Para a lista que abre de novo não mostrar, enquanto lê, o que é do outro lugar ou de outro papel. */
-let ultimaEquipe: Equipe | null = null;
-export const lerUltimaEquipe = () => ultimaEquipe;
 
 const chaveNoCelular = (tipo: Alvo["tipo"], id = "") => `prancheta:${tipo}:${id}`;
 const contarNoCelular = async (tipo: Alvo["tipo"]) =>

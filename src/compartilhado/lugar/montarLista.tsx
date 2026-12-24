@@ -23,12 +23,18 @@ export function montarLista({ lugar, lista, lida, reler }: Pedido) {
     equipe !== null &&
     lida?.taticas.length === 0 &&
     lida.danificadas.length + lida.futuras.length === 0;
+  const ocupada = rascunhos.length > 0 || semCopia || vazia;
   return {
     escolha: <EscolhaDeLugar lugar={lugar} lista={lista} aoMudar={reler} />,
     faixa: deAntes && <FaixaDoLugar lugar={lugar} />,
     pendentes: <Pendentes lugar={lugar} aoMudar={reler} />,
     /** O alto da lista já pede a atenção da pessoa. */
-    avisa: deAntes || rascunhos.length > 0 || semCopia || vazia,
+    avisa: deAntes || ocupada,
+    /**
+     * O mesmo, sem a faixa de cima: que a equipe não respondeu só se sabe depois de a lista aparecer, e o
+     * que já está nela não pode sumir por isso.
+     */
+    ocupada,
     /** No lugar da lista. Nulo se há o que listar. */
     noLugarDela: semCopia ? (
       <SemCopia lugar={lugar} aoTentar={reler} />

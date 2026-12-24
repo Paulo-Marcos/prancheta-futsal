@@ -1,24 +1,25 @@
 // Prova no navegador o tutorial "Como usar": o cartão da lista, as três partes por toque e por teclado em cada
 // posição, sair e continuar, e guardar o passo. Fora do portão, porque o Playwright não é dependência do projeto.
-//   node tests/navegador/provar-tutorial.mjs <exportação> [pasta das telas]
+//   node tests/navegador/provar-tutorial.mjs <exportação sem a equipe> <com a equipe> [pasta das telas]
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { subirServicoFalso } from "./servicoFalso.mjs";
 import { subirServidor } from "./servidor.mjs";
 
 const global = execFileSync("npm", ["root", "-g"], { encoding: "utf8", timeout: 20_000 }).trim();
 const { chromium } = createRequire(`${global}/`)("playwright");
-const [exportacao, telas] = process.argv.slice(2);
+const [semEquipe, comEquipe, telas] = process.argv.slice(2);
 
 const TAMANHOS = [
   { width: 390, height: 664 },
   { width: 360, height: 560 },
 ];
 const servidor = await subirServidor(4705);
-servidor.publicar(exportacao);
 const site = servidor.endereco;
+const servico = await subirServicoFalso(4811, site);
 const navegador = await chromium.launch();
 
 const NOVO = "Novo por aqui?";
@@ -38,7 +39,7 @@ const LEVA = { F: [13, 15.5], D: [17, 10], E: [6.5, 10.5], P: [5.5, 5] };
 
 const lugarDeD = (posicao) => (posicao === "D" ? LEVA.D : INICIO.D);
 
-async function novoAparelho(tamanho, { guardado = {}, ...opcoes } = {}) {
+async function novoAparelho(tamanho, { guardado = {}, doServico = false, ...opcoes } = {}) {
   const contexto = await navegador.newContext({
     viewport: tamanho,
     locale: "pt-BR",
@@ -48,7 +49,9 @@ async function novoAparelho(tamanho, { guardado = {}, ...opcoes } = {}) {
   contexto.setDefaultTimeout(8000);
   const fora = [];
   await contexto.route(
-    (url) => !url.href.startsWith(new URL(site).origin),
+    (url) =>
+      !url.href.startsWith(new URL(site).origin) &&
+      !(doServico && url.href.startsWith("http://127.0.0.1:4811")),
     (rota) => {
       fora.push(rota.request().url());
       return rota.abort();
@@ -881,6 +884,223 @@ for (const tamanho of TAMANHOS) {
     }
   };
 
+  /** Uma pessoa que acaba de criar a equipe dela neste aparelho. */
+  async function novoNaEquipe(nome) {
+    servidor.publicar(comEquipe);
+    await servico.cadastrar(`${nome} ${tamanho.width}`);
+    const aparelho = await novoAparelho(tamanho, { doServico: true });
+    const { pagina, abrir, tocar, ver } = aparelho;
+    await abrir("/equipe");
+    await tocar("Entrar com o Google");
+    await pagina.getByRole("link", { name: `${nome} ${tamanho.width}` }).click();
+    await pagina.getByLabel("Nome da equipe").fill(`Equipe ${nome} ${tamanho.width}`);
+    await tocar("Criar equipe");
+    await ver("Quem está aqui");
+    return aparelho;
+  }
+  const contarTaticas = async () =>
+    (await servico.api.admin("select count(*)::int n from prancheta.tatica"))[0].n;
+  const criarNaEquipe = async (aparelho) => {
+    await aparelho.pagina.evaluate(() => {
+      localStorage.setItem("prancheta:tutorial", "criar");
+      localStorage.setItem("prancheta:posicao", "E");
+    });
+    await aparelho.abrir("/");
+    await aparelho.pagina.goto(`${site}/como-usar`);
+    await criar(aparelho, "E");
+  };
+
+  provas[em("na equipe, o cartão e o link não piscam nem empurram a lista")] = async () => {
+    const aparelho = await novoNaEquipe("Ana");
+    const { pagina, contexto, abrir, ver, tocar, lerGuardado } = aparelho;
+    /** O que se viu, quadro a quadro, e a que distância do cartão ficou a primeira tática. */
+    const gravarQuadros = () => {
+      window.quadros = [];
+      window.topos = new Set();
+      const aVista = (peca) => peca !== null && peca.checkVisibility({ visibilityProperty: true });
+      const achar = (seletor) => [...document.querySelectorAll(seletor)].find(aVista) ?? null;
+      const topo = (peca) => peca && Math.round(peca.getBoundingClientRect().top);
+      const medir = () => {
+        const cartao = achar("#cartao-do-tutorial");
+        const tatica = achar('a[href*="/tatica/"]');
+        const agora = JSON.stringify({
+          cartao: cartao && cartao.innerText.split("\n")[0],
+          link: achar('a[href*="recomecar"]') !== null,
+          tatica: tatica !== null,
+          vao: cartao && tatica && topo(tatica) - topo(cartao),
+        });
+        if (tatica) window.topos.add(topo(tatica));
+        if (document.body && window.quadros.at(-1) !== agora) window.quadros.push(agora);
+        requestAnimationFrame(medir);
+      };
+      medir();
+    };
+    await pagina.addInitScript(gravarQuadros);
+    const cdp = await contexto.newCDPSession(pagina);
+    async function verQuadros(tutorial, texto, chegar = () => abrir("/")) {
+      await pagina.evaluate((valor) => {
+        localStorage.removeItem("prancheta:posicao");
+        if (valor === null) localStorage.removeItem("prancheta:tutorial");
+        else localStorage.setItem("prancheta:tutorial", valor);
+      }, tutorial);
+      await chegar();
+      await ver(texto);
+      await pagina.waitForTimeout(2000);
+      return (await pagina.evaluate(() => window.quadros)).map((quadro) => JSON.parse(quadro));
+    }
+    const NADA = { cartao: null, link: false, tatica: false, vao: null };
+    const CASOS = [
+      [null, NOVO],
+      ["treinar", CONTINUE],
+      ["feito", null],
+    ];
+    /** Uma lista só, que chega inteira: antes dela, nada. */
+    const conferirChegada = (quadros, cartao, nome) => {
+      const [inteira] = quadros.filter(({ tatica }) => tatica);
+      assert.ok(inteira, nome);
+      assert.deepEqual(
+        { ...inteira, vao: null },
+        { cartao, link: true, tatica: true, vao: null },
+        nome,
+      );
+      const outros = quadros.filter((quadro) => JSON.stringify(quadro) !== JSON.stringify(inteira));
+      assert.ok(
+        outros.every((quadro) => JSON.stringify(quadro) === JSON.stringify(NADA)),
+        `${nome}: ${JSON.stringify(quadros)}`,
+      );
+      assert.deepEqual(quadros.at(-1), inteira, nome);
+    };
+
+    // A primeira vez na lista, vindo da aba Equipe, sem recarregar.
+    const VAZIA = "A equipe ainda não tem táticas";
+    const daAba = () => pagina.getByText("Táticas", { exact: true }).last().click();
+    const primeira = await verQuadros(null, VAZIA, async () => {
+      await abrir("/equipe");
+      await ver("Quem está aqui");
+      await pagina.evaluate(() => void (window.quadros = []));
+      await daAba();
+    });
+    assert.ok(
+      primeira.every((quadro) => JSON.stringify(quadro) === JSON.stringify(NADA)),
+      `da aba: ${JSON.stringify(primeira)}`,
+    );
+    for (const rate of [1, 4]) {
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate });
+      for (const [tutorial] of CASOS) {
+        assert.deepEqual(await verQuadros(tutorial, VAZIA), [NADA], `vazia, ${tutorial}, ${rate}×`);
+      }
+    }
+
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+    await criarNaEquipe(aparelho);
+    await tocar("Guardar e continuar");
+    await pagina.waitForURL(/\/editar$/);
+    const [cheia, semRede, porEnviar] = ["com táticas", "sem rede", "por enviar"];
+    for (const rate of [1, 4]) {
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate });
+      for (const [tutorial, cartao] of CASOS) {
+        conferirChegada(await verQuadros(tutorial, "Minha tática"), cartao, `${cheia}, ${rate}×`);
+      }
+      await contexto.route(/127\.0\.0\.1:4811/, (rota) => rota.abort());
+      for (const [tutorial, cartao] of CASOS) {
+        conferirChegada(
+          await verQuadros(tutorial, /^Sem internet/),
+          cartao,
+          `${semRede}, ${rate}×`,
+        );
+        if (rate === 1) await conferirTela(aparelho, `equipe-sem-rede-${tutorial}`, { rola: true });
+      }
+      await contexto.unroute(/127\.0\.0\.1:4811/);
+    }
+
+    // Quem tem equipe e está em "Só neste celular": nada some da página exportada.
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    await pagina.evaluate(() => {
+      localStorage.setItem("prancheta:equipe:no-celular", "sim");
+      // O convite de instalar só chega depois da leitura, com equipe ou sem: aqui se mede o do tutorial.
+      localStorage.setItem("prancheta:convite-de-instalar", "1");
+    });
+    for (const [tutorial, cartao] of CASOS) {
+      const quadros = await verQuadros(tutorial, "Como usar o app");
+      const nome = `só neste celular, ${tutorial}: ${JSON.stringify(quadros)}`;
+      assert.equal(quadros.at(-1).cartao, cartao, nome);
+      // Enquanto não se sabe onde a pessoa parou, o cartão está ali sem aparecer.
+      const vistos = quadros.slice(quadros.findIndex(({ tatica }) => tatica));
+      assert.ok(
+        vistos.every(
+          (quadro) => quadro.tatica && quadro.link && [cartao, null].includes(quadro.cartao),
+        ),
+        nome,
+      );
+      assert.equal(await pagina.evaluate(() => window.topos.size), 1, nome);
+    }
+    await pagina.evaluate(() => localStorage.removeItem("prancheta:equipe:no-celular"));
+
+    // Um passo guardado sem rede fica por enviar.
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+    await criarNaEquipe(aparelho);
+    await contexto.route(/127\.0\.0\.1:4811/, (rota) => rota.abort());
+    await tocar("Guardar e continuar");
+    await ver("Guardar e continuar");
+    await tocar("Ver as táticas");
+    await ver("Você criou Minha tática 2");
+    assert.ok(Object.keys(await lerGuardado()).some((chave) => chave.includes(":rascunho:")));
+    for (const rede of [false, true]) {
+      if (rede) await contexto.unroute(/127\.0\.0\.1:4811/);
+      for (const [tutorial] of CASOS) {
+        const quadros = await verQuadros(tutorial, "Você criou Minha tática 2");
+        conferirChegada(quadros, null, porEnviar);
+      }
+    }
+    await conferirTela(aparelho, "equipe-por-enviar", { rola: true });
+    assert.deepEqual(aparelho.erros, []);
+  };
+
+  provas[em("na equipe com a rede ruim, diz que guarda, deixa sair e não traz de volta")] =
+    async () => {
+      const aparelho = await novoNaEquipe("Bia");
+      const { pagina, tocar, ver, botao } = aparelho;
+      const PENDENTE = "Você criou Minha tática";
+      const gravando = /gravar_tatica/;
+      const sair = {
+        "Ver as táticas": () => botao("Ver as táticas").tap(),
+        "o voltar do navegador": () => pagina.goBack(),
+      };
+      let antes = await contarTaticas();
+      for (const [nome, ir] of Object.entries(sair)) {
+        await criarNaEquipe(aparelho);
+        const presas = servico.segurar(gravando);
+        await tocar("Guardar e continuar");
+        await ver("Guardando…");
+        if (ir === sair["Ver as táticas"]) await conferirTela(aparelho, "guardando");
+        for (let i = 0; i < 50 && presas.noAr().length === 0; i++) await pagina.waitForTimeout(100);
+        assert.equal(presas.noAr().length, 1);
+        await ir();
+        await pagina.waitForURL(`${site}/`);
+        await ver(PENDENTE);
+        presas.soltar();
+        await pagina.waitForTimeout(2000);
+        assert.equal(pagina.url(), `${site}/`, nome);
+        assert.equal(await contarTaticas(), ++antes, nome);
+      }
+
+      // A recusa que chega depois da saída não some: fica na lista, e um toque envia.
+      await criarNaEquipe(aparelho);
+      const presas = servico.segurar(gravando);
+      await tocar("Guardar e continuar");
+      await ver("Guardando…");
+      await tocar("Ver as táticas");
+      await pagina.waitForURL(`${site}/`);
+      await aparelho.contexto.route(/127\.0\.0\.1:4811/, (rota) => rota.abort());
+      await aparelho.abrir("/");
+      presas.soltar();
+      await ver(/^Você criou Minha tática/);
+      await ver("A equipe ainda não vê. Toque para enviar.");
+      await conferirTela(aparelho, "equipe-saiu-sem-guardar", { rola: true });
+      await aparelho.contexto.unroute(/127\.0\.0\.1:4811/);
+      assert.deepEqual(aparelho.erros, []);
+    };
+
   provas[em("a tática do tutorial não existe fora dele")] = async () => {
     const aparelho = await novoAparelho(tamanho);
     const { abrir, ver, pagina } = aparelho;
@@ -896,6 +1116,7 @@ for (const tamanho of TAMANHOS) {
 let falhas = 0;
 const filtro = process.env.SO ?? "";
 for (const [nome, provar] of Object.entries(provas).filter(([nome]) => nome.includes(filtro))) {
+  servidor.publicar(semEquipe);
   try {
     await provar();
     console.log(`ok   ${nome}`);
@@ -908,6 +1129,7 @@ for (const [nome, provar] of Object.entries(provas).filter(([nome]) => nome.incl
 }
 await navegador.close();
 await servidor.parar();
+await servico.parar();
 process.exit(falhas > 0 ? 1 : 0);
 
 async function fotografarFalha(numero) {

@@ -6,7 +6,9 @@ import type { Ponto } from "@/dominio/quadra/medidas";
 import { esquecerCopias } from "@/infraestrutura/equipe/copiasSemLugar";
 import { contarGravacao } from "@/infraestrutura/equipe/atualizar";
 import { marcarTutorial } from "@/infraestrutura/aparelho/tutorial";
-import { montarServidor, montarTatica } from "./servidorDeMentira";
+import { buscarPacote } from "@/compartilhado/lugar/pacote";
+import { TATICAS_DE_EXEMPLO } from "@/features/exemplo/taticas";
+import { EQUIPE, montarServidor, montarTatica } from "./servidorDeMentira";
 
 /** O tutorial inteiro nas telas de verdade: da lista ao editor da tática que a pessoa guardou. */
 
@@ -82,6 +84,24 @@ beforeEach(async () => {
 });
 afterEach(() => jest.useRealTimers());
 
+/** As listas só ficam lidas quando o teste solta. */
+function segurarALeitura() {
+  const lerChaves = jest.mocked(AsyncStorage.getAllKeys).getMockImplementation()!;
+  let liberar = () => {};
+  const espera = new Promise<void>((pronto) => (liberar = pronto));
+  jest.mocked(AsyncStorage.getAllKeys).mockImplementation(async () => {
+    await espera;
+    return lerChaves();
+  });
+  return {
+    async soltar() {
+      await act(async () => liberar());
+      jest.mocked(AsyncStorage.getAllKeys).mockImplementation(lerChaves);
+      await passar();
+    },
+  };
+}
+
 describe("na lista", () => {
   it("quem chega vê o convite do tutorial, e o de instalar só depois de dispensar", async () => {
     await abrir("/");
@@ -126,6 +146,58 @@ describe("na lista", () => {
     await abrir("/");
     expect(ha("A equipe ainda não tem táticas")).toBe(true);
     expect(ha("Como usar o app")).toBe(false);
+  });
+
+  describe("na equipe", () => {
+    async function naEquipe(...nomes: string[]) {
+      const servidor = montarServidor("editor");
+      servidor.por(...nomes.map((nome, i) => montarTatica(`a${i}`, nome)));
+      await servidor.entrar();
+      return servidor.estado;
+    }
+    it("com táticas, o cartão continua quando se descobre que não há internet", async () => {
+      const estado = await naEquipe("Saída nossa");
+      await abrir("/");
+      expect(ha(NOVO)).toBe(true);
+      await screen.unmount();
+      estado.falha = "sem_internet";
+      contarGravacao();
+      await abrir("/");
+      expect(ha(/^Sem internet/)).toBe(true);
+      expect(ha(NOVO)).toBe(true);
+      // Instalar continua esperando a vez.
+      await tocar("Dispensar");
+      expect(ha(INSTALAR)).toBe(false);
+    });
+
+    it("sem nenhuma tática ainda, voltar à lista não mostra o cartão nem por um instante", async () => {
+      await naEquipe();
+      await abrir("/");
+      expect(ha("A equipe ainda não tem táticas")).toBe(true);
+      expect(ha(NOVO)).toBe(false);
+      await screen.unmount();
+
+      const { soltar } = segurarALeitura();
+      await abrir("/");
+      const enquantoLe = { vazia: ha("A equipe ainda não tem táticas"), cartao: ha(NOVO) };
+      await soltar();
+      expect(enquantoLe).toEqual({ vazia: false, cartao: false });
+      expect(ha("A equipe ainda não tem táticas")).toBe(true);
+      expect(ha(NOVO)).toBe(false);
+    });
+  });
+
+  it("para quem acaba de entrar numa equipe, a primeira lista não mostra antes o que é do celular", async () => {
+    const servidor = montarServidor("editor");
+    await servidor.entrar();
+    await abrir("/equipe");
+    await (await buscarPacote()).mudarDeLugar(EQUIPE);
+    const { soltar } = segurarALeitura();
+    await act(async () => router.push("/"));
+    const enquantoLe = { exemplo: ha(TATICAS_DE_EXEMPLO[0]!.nome), cartao: ha(NOVO) };
+    await soltar();
+    expect(enquantoLe).toEqual({ exemplo: false, cartao: false });
+    expect(ha("A equipe ainda não tem táticas")).toBe(true);
   });
 
   it("a tática do tutorial não é de ninguém", async () => {
