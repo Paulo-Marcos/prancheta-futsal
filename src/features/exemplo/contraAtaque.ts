@@ -87,7 +87,16 @@ export const contraAtaque: Tatica = {
             { E: [7.4, 5], X3: [9.9, 7.8], GA: [10.8, 1.2] },
             "E",
           ),
-          passo("E finaliza e P chega para o rebote.", { P: [10.8, 10.1] }, [9.2, -0.6]),
+          passo(
+            "E finaliza. D entra para o rebote.",
+            {
+              D: [
+                [16.6, 6.6],
+                [13.4, 5],
+              ],
+            },
+            [9.2, -0.6],
+          ),
         ],
         "inteira",
       ),

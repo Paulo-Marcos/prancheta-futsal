@@ -85,7 +85,7 @@ const ACOES: Record<string, string[][]> = {
     ["corre", "corre", "corre", parado],
     ["corre", "corre e recebe", "corre", "passa"],
     [parado, "passa", "corre e recebe", parado],
-    [parado, parado, "finaliza", "corre"],
+    [parado, "corre", "finaliza", parado],
   ],
   "conduz-e-finaliza": [
     [parado, parado, parado, "corre e rouba a bola"],

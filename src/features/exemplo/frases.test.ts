@@ -157,6 +157,19 @@ describe("Contra-ataque: o que o marcador faz decide a variante", () => {
     }
   });
 
+  it("em Passe na ponta, é D quem entra para o rebote, no lado oposto ao de E", () => {
+    const { desenho } = passeNaPonta;
+    const gol: Ponto = [QUADRA.largura / 2, 0];
+    const [antes, depois] = [5, 6].map((n) => quadroApos(desenho, n).pecas);
+    expect(desenho.passos[5]!.texto).toContain("D entra para o rebote");
+    // A área se mede da trave.
+    expect(distancia(depois!.D!, [QUADRA.gol.direita, 0])).toBeLessThan(6);
+    expect(distancia(depois!.D!, gol)).toBeLessThan(distancia(antes!.D!, gol) - 3);
+    expect(depois!.D![0]).toBeGreaterThan(QUADRA.largura / 2);
+    expect(depois!.E![0]).toBeLessThan(QUADRA.largura / 2);
+    expect(depois!.P).toEqual(antes!.P);
+  });
+
   it("em Conduz e finaliza, os dois recuam, abrem e ninguém sai em P", () => {
     const [roubo, recuo, perto] = [1, 2, 3].map((n) => quadroApos(conduz.desenho, n).pecas);
     const abertura = (pecas: typeof roubo) => pecas!.X4![0] - pecas!.X3![0];
