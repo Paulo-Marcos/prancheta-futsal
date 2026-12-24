@@ -2,13 +2,21 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import { POSICOES, type Desenho, type Posicao } from "@/dominio/jogada/jogada";
 import type { Ponto } from "@/dominio/quadra/medidas";
 import {
+  abrirEditor,
+  aoSalvar,
   arrastar,
   botao,
   camada,
+  conferirLugar,
+  darABola,
+  gravado,
   passarOEco,
+  TATICA,
   teclar,
+  tocar,
   tocarDeRelance,
   tocarNaPeca,
+  tocarNaQuadra,
 } from "./editorDeTeste";
 import { PrimeiroPasso } from "./PrimeiroPasso";
 
@@ -49,31 +57,100 @@ const apagado = (nome: string) =>
   expect(screen.getByLabelText(nome).props.accessibilityState).toMatchObject({ disabled: true });
 
 const ARRASTE = "Arraste a peça amarela para onde você vai correr.";
-const PASSE = "Agora o passe: toque em D e em Dar a bola.";
+const PASSE = "Agora o passe: toque em Dar a bola.";
+const RECEBE = "Quem recebe? Toque em D.";
 const PRONTO = "É um passo: uma corrida e um passe ao mesmo tempo.";
 
-beforeEach(() => jest.clearAllMocks());
+const anel = () => screen.queryByTestId("anel-de-quem-recebe", { includeHiddenElements: true });
+const lugarDeD = (voce: Posicao) => (voce === "D" ? ATE.D : INICIO.inicio.pecas.D!);
+/** O que o tutorial ensina. É com estes mesmos toques que se faz no editor. */
+async function correrEPassar(voce: Posicao) {
+  await arrastar(INICIO.inicio.pecas[voce]!, ATE[voce]);
+  await darABola(lugarDeD(voce));
+}
+async function correrEPassarPeloTeclado(peca: RegExp) {
+  await teclar(botao(peca), "ArrowUp", "ArrowUp", "ArrowRight", "Enter");
+  await tocarDeRelance(botao("Dar a bola"));
+  // De F até D: seis metros para a direita e três para cima, de meio em meio.
+  await teclar(mira(), ...Array(11).fill("ArrowRight"), ...Array(5).fill("ArrowUp"), "Enter");
+}
+const mira = () => screen.getByTestId("area-de-toque");
+const entregue = () => aoConcluir.mock.lastCall![0];
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  aoSalvar.mockResolvedValue(true);
+});
 afterEach(() => jest.restoreAllMocks());
 
-it.each(POSICOES)("%s monta uma corrida e um passe, e entrega o passo", async (voce) => {
-  await abrir(voce);
-  conferirFrase(ARRASTE);
-  await arrastar(INICIO.inicio.pecas[voce]!, ATE[voce]);
-  conferirFrase(PASSE);
-  await tocarNaPeca(voce === "D" ? ATE.D : INICIO.inicio.pecas.D!);
-  conferirFrase("Isso. Agora toque em Dar a bola.");
-  await tocarDeRelance(botao("Dar a bola"));
-  conferirFrase(PRONTO);
-  // O segundo de um toque duplo não leva para fora.
-  await tocarDeRelance(botao("Pronto"));
-  expect(aoConcluir).not.toHaveBeenCalled();
-  passarOEco();
-  await tocarDeRelance(botao("Pronto"));
-  expect(aoConcluir).toHaveBeenCalledTimes(1);
-  expect(aoConcluir.mock.lastCall![0].passos).toEqual([
-    { texto: "", movimentos: { [voce]: { ate: ATE[voce] } }, bola: "D" },
-  ]);
+describe("é o editor de verdade", () => {
+  /** A mesma posição inicial, com o primeiro passo aberto. */
+  async function abrirDeVerdade() {
+    const [variante] = TATICA.variantes;
+    await abrirEditor({ ...TATICA, variantes: [{ ...variante, desenho: INICIO }] });
+    await tocar("Gravar o primeiro passo");
+  }
+
+  it.each(POSICOES)("%s faz lá os mesmos toques e tem o mesmo desenho", async (voce) => {
+    await abrir(voce);
+    await correrEPassar(voce);
+    passarOEco();
+    await tocarDeRelance(botao("Pronto"));
+    await screen.unmount();
+    jest.restoreAllMocks();
+    aoSalvar.mockResolvedValue(true);
+
+    await abrirDeVerdade();
+    await correrEPassar(voce);
+    expect(await gravado()).toEqual(entregue());
+    expect(entregue().passos).toEqual([
+      { texto: "", movimentos: { [voce]: { ate: ATE[voce] } }, bola: "D" },
+    ]);
+  });
+
+  it("pelo teclado também", async () => {
+    await abrir("E", true);
+    await correrEPassarPeloTeclado(/^Ala esquerda/);
+    passarOEco();
+    await tocarDeRelance(botao("Pronto"));
+    await screen.unmount();
+    jest.restoreAllMocks();
+    aoSalvar.mockResolvedValue(true);
+
+    await abrirDeVerdade();
+    await correrEPassarPeloTeclado(/^Ala esquerda/);
+    expect(await gravado()).toEqual(entregue());
+    expect(entregue().passos[0]).toMatchObject({
+      movimentos: { E: { ate: [4.5, 13] } },
+      bola: "D",
+    });
+  });
 });
+
+it.each(POSICOES)(
+  "%s vê a frase de cada hora, e o anel só ao escolher quem recebe",
+  async (voce) => {
+    await abrir(voce);
+    conferirFrase(ARRASTE);
+    await arrastar(INICIO.inicio.pecas[voce]!, ATE[voce]);
+    conferirFrase(PASSE);
+    expect(anel()).toBeNull();
+    await tocarDeRelance(botao("Dar a bola"));
+    conferirFrase(RECEBE);
+    expect(anel()!.props).toMatchObject({ cx: lugarDeD(voce)[0], cy: lugarDeD(voce)[1] });
+    // Por fora do anel amarelo, que chega a 1,43 m: ver `desenhoDeTeste`.
+    expect(Number(anel()!.props.r)).toBeGreaterThan(1.6);
+    await tocarNaQuadra(lugarDeD(voce));
+    conferirFrase(PRONTO);
+    expect(anel()).toBeNull();
+    // O segundo de um toque duplo não leva para fora.
+    await tocarDeRelance(botao("Pronto"));
+    expect(aoConcluir).not.toHaveBeenCalled();
+    passarOEco();
+    await tocarDeRelance(botao("Pronto"));
+    expect(aoConcluir).toHaveBeenCalledTimes(1);
+  },
+);
 
 it("arrastar menos do que uma corrida, ou só tocar, não avança e diz por quê", async () => {
   await abrir("E");
@@ -98,13 +175,42 @@ it("só responde o que a tarefa pede, e o apagado diz por quê", async () => {
   apagado("Curvar. Agora é a vez do passe.");
   apagado("Bloquear. Agora é a vez do passe.");
   apagado("Pronto. Falta o passe.");
-  await tocarNaPeca([10, 5]);
-  conferirFrase(PASSE);
   await tocarDeRelance(botao("Dar a bola"));
-  conferirFrase("Quase. Primeiro toque em D, depois em Dar a bola.");
-  await tocarNaPeca([16, 14]);
-  await tocarDeRelance(botao("Dar a bola"));
+  // O segundo de um toque duplo cai aqui, e não responde a pergunta.
+  apagado("Dar a bola. Agora, escolha quem recebe.");
+  apagado("Curvar. Agora, escolha quem recebe.");
+  apagado("Bloquear. Agora, escolha quem recebe.");
+  apagado("Pronto. Falta escolher quem recebe.");
+  await tocarNaQuadra([16, 14]);
   apagado("Dar a bola. O passo já está pronto.");
+});
+
+it.each<Posicao>(["E", "D"])(
+  "%s que toca em D antes da hora ouve por onde começar",
+  async (voce) => {
+    await abrir(voce);
+    await arrastar(INICIO.inicio.pecas[voce]!, ATE[voce]);
+    const comece = "Quase. Comece por Dar a bola, depois toque em D.";
+    await tocarNaPeca(lugarDeD(voce));
+    conferirFrase(comece);
+    await arrastar(lugarDeD(voce), [18, 5]);
+    conferirFrase(comece);
+    await darABola(lugarDeD(voce));
+    conferirFrase(PRONTO);
+  },
+);
+
+it("a bola só vai para D: outra peça, a que já a tem ou um ponto vazio dizem onde tocar", async () => {
+  await abrir("E");
+  await arrastar([4, 14], ATE.E);
+  await tocarDeRelance(botao("Dar a bola"));
+  for (const errado of [INICIO.inicio.pecas.P!, INICIO.inicio.pecas.F!, ATE.E, [2, 3]] as Ponto[]) {
+    await tocarNaQuadra(errado);
+    conferirFrase("Quase. Toque em D, com o círculo tracejado.");
+    conferirLugar("bola", [10.8, 16.3]);
+  }
+  await tocarNaQuadra([16, 14]);
+  conferirFrase(PRONTO);
 });
 
 it("a mão mostra o caminho só até a peça sair do lugar", async () => {
@@ -115,7 +221,7 @@ it("a mão mostra o caminho só até a peça sair do lugar", async () => {
   expect(camada("E")).toBeTruthy();
 });
 
-it("pelo teclado, as setas movem e o Enter confirma", async () => {
+it("pelo teclado, as setas movem, o Enter confirma e a mira escolhe quem recebe", async () => {
   await abrir("E", true);
   conferirFrase("Mova a peça amarela com as setas e confirme com Enter.");
   await teclar(botao(/^Ala esquerda/), "Enter");
@@ -123,12 +229,15 @@ it("pelo teclado, as setas movem e o Enter confirma", async () => {
   await teclar(botao(/^Ala esquerda/), "ArrowUp", "ArrowUp", "ArrowRight");
   await teclar(botao(/^Ala esquerda/), "Enter");
   conferirFrase(PASSE);
-  await teclar(botao(/^Ala direita/), "Enter");
-  conferirFrase("Isso. Agora toque em Dar a bola.");
   await tocarDeRelance(botao("Dar a bola"));
+  conferirFrase("Quem recebe? Leve a mira até D e confirme com Enter.");
+  await teclar(mira(), "ArrowRight", "Enter");
+  conferirFrase("Quase. Leve a mira até D, com o círculo tracejado.");
+  // Quem anda pelas peças acha D, e só D.
+  expect(screen.queryByRole("button", { name: /^Pivô/ })).toBeNull();
+  await teclar(botao(/^Ala direita/), "Enter");
+  conferirFrase(PRONTO);
   passarOEco();
   await tocarDeRelance(botao("Pronto"));
-  const [{ passos }, peloTeclado] = aoConcluir.mock.lastCall!;
-  expect(peloTeclado).toBe(true);
-  expect(passos[0]!.movimentos.E!.ate).toEqual([4.5, 13]);
+  expect(aoConcluir.mock.lastCall![1]).toBe(true);
 });

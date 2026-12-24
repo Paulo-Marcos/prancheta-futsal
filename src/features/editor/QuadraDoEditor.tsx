@@ -54,7 +54,7 @@ type Props = {
   peloTeclado: boolean;
   /** No tutorial, quem a pessoa é. No editor todas são da equipe, e nenhuma é "você". */
   voce?: Posicao | null;
-  /** No tutorial, a única peça que responde. */
+  /** No tutorial, a única peça que responde. O toque que dá a bola a outra também chega a quem usa. */
   so?: Peca | null;
   /** Por cima das peças, sem segurar o toque. */
   dica?: (pixelsPorMetro: number) => ReactNode;
@@ -93,8 +93,10 @@ export function QuadraDoEditor(props: Props) {
   }
 
   function temAnel(peca: Peca): boolean {
-    // Pelo teclado quem aponta é a mira.
-    if (modo === "bola") return !peloTeclado && peca !== quemPassa && ehDestino(peca);
+    // Pelo teclado quem aponta é a mira. No tutorial, é a dica.
+    if (modo === "bola") {
+      return so === undefined && !peloTeclado && peca !== quemPassa && ehDestino(peca);
+    }
     return peca === escolhida;
   }
 
@@ -134,8 +136,9 @@ export function QuadraDoEditor(props: Props) {
 
   const alvosDoTeclado = (pixelsPorMetro: number) => (
     <View id="pecas-da-quadra" style={estilos.alvos}>
-      {(modo === "bola" ? recebem : [...nossas, ...adversarios].filter(responde)).map(
-        ([id, ponto]) => (
+      {(modo === "bola" ? recebem : [...nossas, ...adversarios])
+        .filter(responde)
+        .map(([id, ponto]) => (
           <AlvoDoTeclado
             key={id}
             nome={descrever(id, ponto)}
@@ -143,10 +146,9 @@ export function QuadraDoEditor(props: Props) {
             pixelsPorMetro={pixelsPorMetro}
             aoConfirmar={() => (modo === "bola" ? aoDarABola(id) : aoTocar(id))}
             aoAndar={modo === "bola" ? undefined : (destino) => aoMover(id, destino, true)}
-            comFoco={id === so && peloTeclado}
+            comFoco={peloTeclado && id === so && id === voce}
           />
-        ),
-      )}
+        ))}
       {alca && (
         <AlvoDoTeclado
           nome="Curva da corrida"

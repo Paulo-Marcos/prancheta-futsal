@@ -219,13 +219,17 @@ tática, sem a aba de opções; **Criar um passo** é o editor, com uma tarefa d
   quem parou no meio, guarda o lugar, que é do mesmo tamanho.
 - **O anel azul claro** em volta de um botão (`DESTAQUE`) aponta o próximo toque: 5 px, azul a 24%, sem piscar.
 - **A mão** repete o arrasto até a peça sair do lugar. Para quem pede menos movimento, fica parada.
+- **O passe é o do editor**, com os mesmos toques: "Dar a bola", a pergunta "Quem recebe?" e a peça. Uma prova faz a mesma
+  sequência nos dois e compara o desenho. Só D vale; outra peça ou um ponto vazio dizem onde tocar.
+- **O anel de quem recebe** só aparece com a pergunta aberta: branco, tracejado, 1,75 m de raio, por fora do anel amarelo
+  de "você", que também pode ser D. Fica também pelo teclado, onde no editor só a mira aponta.
 - **O apagado diz por quê** a quem usa leitor de tela: "Pronto. Falta o passe." Apagado é fundo claro com texto suave, que
   ainda se lê, e não o texto claro do desenho.
 - **Treinar ensina em vez de contar**: no lugar do texto do passo, uma frase por tipo de resposta (`frases.ts`).
 - **Guardar e continuar** cria a tática onde a pessoa já cria as outras. Na equipe, a pergunta diz que é nela; quem não
   cria táticas ali só vê "Ver as táticas".
 
-Diferenças do desenho: as três ferramentas ficam apagadas quando não são a da vez, também na tarefa do passe; a bola do
+Diferenças do desenho: "Curvar" e "Bloquear" ficam apagados também na hora de tocar em "Dar a bola"; a bola do
 chute entra 40 cm mais para dentro, porque no desenho cruzava a linha por fora da trave.
 
 ## Compartilhar por link

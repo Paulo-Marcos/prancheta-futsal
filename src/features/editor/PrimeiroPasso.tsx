@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Circle } from "react-native-svg";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { Coluna } from "@/compartilhado/controles/Coluna";
 import { Icone } from "@/compartilhado/controles/Icone";
@@ -9,30 +10,33 @@ import { Texto } from "@/compartilhado/controles/Texto";
 import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
 import { usePeloTeclado } from "@/compartilhado/controles/usePeloTeclado";
 import type { Tarefa } from "@/compartilhado/guia";
+import { coresDaQuadra } from "@/compartilhado/quadra/cores";
+import { Folha } from "@/compartilhado/quadra/Folha";
 import { cores, DESTAQUE } from "@/compartilhado/tema/tema";
 import { abrirPasso, moverPeca, passarBola } from "@/dominio/jogada/edicao";
-import type { Peca } from "@/dominio/jogada/jogada";
+import type { Bola, Peca } from "@/dominio/jogada/jogada";
+import { quadroApos } from "@/dominio/jogada/quadro";
 import type { Ponto } from "@/dominio/quadra/medidas";
 import { DicaDaMao } from "./DicaDaMao";
 import { Ferramentas } from "./Ferramentas";
 import { Passo } from "./FilaDePassos";
 import { QuadraDoEditor } from "./QuadraDoEditor";
 
-/** O que falta fazer: a corrida, escolher quem recebe, dar a bola. */
-type Falta = "arrastar" | "escolher" | "dar" | "nada";
+/** O que falta fazer: a corrida, tocar em "Dar a bola", dizer quem recebe. */
+type Falta = "arrastar" | "pedir" | "receber" | "nada";
 
 const semAcao = () => undefined;
 
 /**
  * O editor com uma tarefa de cada vez, para o tutorial: a quadra, a fila de passos e as ferramentas são as
- * dele, e só responde o que a tarefa pede.
+ * dele, com os mesmos toques, e só responde o que a tarefa pede.
  */
 export function PrimeiroPasso(props: Tarefa) {
   const { topo, inicio, voce, rumo, recebe, comFoco, aoConcluir } = props;
   const margens = useSafeAreaInsets();
   const [desenho, setDesenho] = useState(() => abrirPasso(inicio));
   const [falta, setFalta] = useState<Falta>("arrastar");
-  /** Arrastou de menos, ou foi à ferramenta antes de escolher quem recebe. */
+  /** Arrastou de menos, foi a quem recebe antes da ferramenta, ou deu a bola a outro. */
   const [tropecou, setTropecou] = useState(false);
   const { peloTeclado, ouvir } = usePeloTeclado(comFoco);
   const { marcarMudanca, ehEco } = useEcoDoToque(true);
@@ -45,50 +49,36 @@ export function PrimeiroPasso(props: Tarefa) {
 
   /** Quem veio pelo teclado anda de pouco em pouco, e é o Enter que diz que chegou. */
   function mover(_: Peca, ponto: Ponto, tecla: boolean) {
-    if (falta !== "arrastar") return tecla ? undefined : tocar(recebe);
+    if (falta !== "arrastar") return setTropecou(true);
     const movido = moverPeca(desenho, 1, voce, ponto);
     setDesenho(movido);
     setTropecou(false);
     if (tecla) return;
-    if (movido.passos[0]?.movimentos[voce]) seguir("escolher");
+    if (movido.passos[0]?.movimentos[voce]) seguir("pedir");
     else setTropecou(true);
   }
 
   function tocar(peca: Peca | null) {
     if (peca === null) return;
-    if (falta === "arrastar") return andou ? seguir("escolher") : setTropecou(true);
-    if (falta === "escolher") seguir("dar");
+    if (falta === "arrastar" && andou) seguir("pedir");
+    else setTropecou(true);
   }
 
-  function darABola() {
-    if (falta === "escolher") return setTropecou(true);
+  function darABola(destino: Bola) {
+    if (destino !== recebe) return setTropecou(true);
     setDesenho(passarBola(desenho, 1, recebe));
     seguir("nada");
     marcarMudanca();
   }
 
-  function falar(): string {
-    if (falta === "nada") return "É um passo: uma corrida e um passe ao mesmo tempo.";
-    if (falta === "escolher") {
-      return tropecou
-        ? `Quase. Primeiro toque em ${recebe}, depois em Dar a bola.`
-        : `Agora o passe: toque em ${recebe} e em Dar a bola.`;
-    }
-    if (falta === "dar") return "Isso. Agora toque em Dar a bola.";
-    if (peloTeclado) {
-      return tropecou
-        ? "Ela não saiu do lugar. Use as setas e depois Enter."
-        : "Mova a peça amarela com as setas e confirme com Enter.";
-    }
-    return tropecou
-      ? "Foi pouco. Segure a peça amarela e arraste mais longe."
-      : "Arraste a peça amarela para onde você vai correr.";
-  }
+  const mostrarDica = (pixelsPorMetro: number) =>
+    falta === "arrastar" && !andou ? (
+      <DicaDaMao de={inicio.inicio.pecas[voce]!} rumo={rumo} pixelsPorMetro={pixelsPorMetro} />
+    ) : falta === "receber" ? (
+      <AnelDeQuemRecebe em={quadroApos(desenho, 1).pecas[recebe]!} />
+    ) : null;
 
-  function dizerPorQueNao(): string {
-    if (falta === "arrastar") return "Primeiro, mova a peça amarela.";
-    return falta === "nada" ? "O passo já está pronto." : "Agora é a vez do passe.";
-  }
+  const frase = dizerFrase({ falta, tropecou, peloTeclado, recebe });
 
   return (
     <View style={estilos.tela} {...ouvir}>
@@ -98,27 +88,17 @@ export function PrimeiroPasso(props: Tarefa) {
           <QuadraDoEditor
             desenho={desenho}
             passo={1}
-            modo="mover"
+            modo={falta === "receber" ? "bola" : "mover"}
             voce={voce}
-            so={falta === "arrastar" ? voce : falta === "escolher" ? recebe : null}
-            escolhida={falta === "arrastar" || falta === "nada" ? null : recebe}
+            so={falta === "arrastar" ? voce : falta === "nada" ? null : recebe}
+            escolhida={null}
             aoTocar={tocar}
             aoMover={mover}
             aoCurvar={semAcao}
-            aoDarABola={semAcao}
+            aoDarABola={darABola}
             aoTerminarCurva={semAcao}
             peloTeclado={peloTeclado}
-            dica={
-              falta === "arrastar" && !andou
-                ? (pixelsPorMetro) => (
-                    <DicaDaMao
-                      de={inicio.inicio.pecas[voce]!}
-                      rumo={rumo}
-                      pixelsPorMetro={pixelsPorMetro}
-                    />
-                  )
-                : undefined
-            }
+            dica={mostrarDica}
           />
           <Painel testID="painel-do-editor">
             <View style={estilos.fila}>
@@ -135,32 +115,26 @@ export function PrimeiroPasso(props: Tarefa) {
                 peso={600}
                 style={estilos.frase}
               >
-                {falar()}
+                {frase}
               </Texto>
             </View>
             <Ferramentas
               // Nasce de novo a cada vez, para o foco de quem usa o teclado chegar nela.
               key={falta}
               tarefa={{
-                liberada: falta === "escolher" || falta === "dar",
-                porQueNao: dizerPorQueNao(),
+                liberada: falta === "pedir",
+                porQueNao: FERRAMENTA_APAGADA[falta],
               }}
               curvando={false}
               bloqueando={false}
-              aoDarABola={darABola}
+              aoDarABola={() => seguir("receber")}
               aoCurvar={semAcao}
               aoBloquear={semAcao}
-              comFoco={peloTeclado && falta === "dar"}
+              comFoco={peloTeclado && falta === "pedir"}
             />
             <Botao
               key={falta === "nada" ? "pronto" : "falta"}
-              porQueNao={
-                falta === "nada"
-                  ? undefined
-                  : falta === "arrastar"
-                    ? "Falta mover a peça amarela."
-                    : "Falta o passe."
-              }
+              porQueNao={falta === "nada" ? undefined : PRONTO_APAGADO[falta]}
               aoTocar={() => !ehEco() && aoConcluir(desenho, peloTeclado)}
               comFoco={peloTeclado && falta === "nada"}
               style={falta === "nada" && DESTAQUE}
@@ -171,6 +145,67 @@ export function PrimeiroPasso(props: Tarefa) {
         </ScrollView>
       </Coluna>
     </View>
+  );
+}
+
+/** O que o leitor de tela ouve no que está apagado. */
+const FERRAMENTA_APAGADA: Record<Falta, string> = {
+  arrastar: "Primeiro, mova a peça amarela.",
+  pedir: "Agora é a vez do passe.",
+  receber: "Agora, escolha quem recebe.",
+  nada: "O passo já está pronto.",
+};
+const PRONTO_APAGADO = {
+  arrastar: "Falta mover a peça amarela.",
+  pedir: "Falta o passe.",
+  receber: "Falta escolher quem recebe.",
+} as const;
+
+type Momento = { falta: Falta; tropecou: boolean; peloTeclado: boolean; recebe: Peca };
+
+/** Cabe em duas linhas na tela menor. */
+function dizerFrase({ falta, tropecou, peloTeclado, recebe }: Momento): string {
+  switch (falta) {
+    case "arrastar":
+      if (peloTeclado) {
+        return tropecou
+          ? "Ela não saiu do lugar. Use as setas e depois Enter."
+          : "Mova a peça amarela com as setas e confirme com Enter.";
+      }
+      return tropecou
+        ? "Foi pouco. Segure a peça amarela e arraste mais longe."
+        : "Arraste a peça amarela para onde você vai correr.";
+    case "pedir":
+      return tropecou
+        ? `Quase. Comece por Dar a bola, depois toque em ${recebe}.`
+        : "Agora o passe: toque em Dar a bola.";
+    case "receber":
+      if (tropecou) {
+        return `Quase. ${peloTeclado ? "Leve a mira até" : "Toque em"} ${recebe}, com o círculo tracejado.`;
+      }
+      return peloTeclado
+        ? `Quem recebe? Leve a mira até ${recebe} e confirme com Enter.`
+        : `Quem recebe? Toque em ${recebe}.`;
+    case "nada":
+      return "É um passo: uma corrida e um passe ao mesmo tempo.";
+  }
+}
+
+/** Branco, tracejado e por fora do anel de "você", que pode ser a mesma peça. */
+function AnelDeQuemRecebe({ em: [cx, cy] }: { em: Ponto }) {
+  return (
+    <Folha>
+      <Circle
+        testID="anel-de-quem-recebe"
+        cx={cx}
+        cy={cy}
+        r={1.75}
+        fill="none"
+        stroke={coresDaQuadra.linha}
+        strokeWidth={0.18}
+        strokeDasharray="0.55 0.4"
+      />
+    </Folha>
   );
 }
 

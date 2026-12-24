@@ -36,6 +36,8 @@ const CAMINHOS = {
 /** Aonde cada uma leva a peça ao criar, longe das outras. */
 const LEVA = { F: [13, 15.5], D: [17, 10], E: [6.5, 10.5], P: [5.5, 5] };
 
+const lugarDeD = (posicao) => (posicao === "D" ? LEVA.D : INICIO.D);
+
 async function novoAparelho(tamanho, { guardado = {}, ...opcoes } = {}) {
   const contexto = await navegador.newContext({
     viewport: tamanho,
@@ -257,14 +259,20 @@ async function criar(aparelho, posicao) {
   await ver("Arraste a peça amarela para onde você vai correr.");
   await conferirTela(aparelho, `TutCriar-${posicao}`);
   assert.equal(await botao(/^Pronto\. Falta mover/).isDisabled(), true);
+  const anel = pagina.getByTestId("anel-de-quem-recebe");
   await arrastar(INICIO[posicao], LEVA[posicao]);
-  await ver("Agora o passe: toque em D e em Dar a bola.");
+  await ver("Agora o passe: toque em Dar a bola.");
   await conferirTela(aparelho, `TutCriarBola-${posicao}`);
+  assert.equal(await anel.count(), 0);
   assert.equal(await botao(/^Pronto\. Falta o passe/).isDisabled(), true);
   assert.equal(await aparelho.chave(/^Curvar\. /).isDisabled(), true);
-  await tocarNaQuadra(posicao === "D" ? LEVA.D : INICIO.D);
-  await ver("Isso. Agora toque em Dar a bola.");
   await tocar("Dar a bola");
+  await ver("Quem recebe? Toque em D.");
+  await anel.waitFor();
+  await conferirTela(aparelho, `TutCriarRecebe-${posicao}`);
+  assert.equal(await botao(/^Dar a bola\. Agora, escolha quem recebe/).isDisabled(), true);
+  assert.equal(await botao(/^Pronto\. Falta escolher quem recebe/).isDisabled(), true);
+  await tocarNaQuadra(lugarDeD(posicao));
   await ver("É um passo: uma corrida e um passe ao mesmo tempo.");
   await conferirTela(aparelho, `TutCriarPronto-${posicao}`);
   assert.equal(await pagina.getByTestId("mao").count(), 0);
@@ -353,11 +361,18 @@ for (const tamanho of TAMANHOS) {
       await tecla("ArrowUp", 4);
       await conferirTela(aparelho, `teclado-criar-${posicao}`);
       await tecla("Enter");
-      await ver("Agora o passe: toque em D e em Dar a bola.");
-      assert.match(await emFoco(), /^Ala direita/);
-      await tecla("Enter");
-      await ver("Isso. Agora toque em Dar a bola.");
+      await ver("Agora o passe: toque em Dar a bola.");
       assert.equal(await emFoco(), "Dar a bola");
+      await tecla("Enter");
+      await ver("Quem recebe? Leve a mira até D e confirme com Enter.");
+      assert.equal(await emFoco(), "Mira");
+      // Sem andar, a mira ainda está na bola.
+      await tecla("Enter");
+      await ver("Quase. Leve a mira até D, com o círculo tracejado.");
+      await tecla("ArrowRight", 11);
+      // As quatro setas de antes já subiram dois metros quem corre: F leva a bola, e D fica mais longe dela.
+      await tecla("ArrowUp", posicao === "F" ? 2 : posicao === "D" ? 10 : 6);
+      await conferirTela(aparelho, `teclado-recebe-${posicao}`);
       await tecla("Enter");
       await ver("É um passo: uma corrida e um passe ao mesmo tempo.");
       await calma();
@@ -471,14 +486,20 @@ for (const tamanho of TAMANHOS) {
     await arrastar(INICIO.P, [10.25, 5.5]);
     await ver("Foi pouco. Segure a peça amarela e arraste mais longe.");
     await arrastar(INICIO.P, LEVA.P);
-    await ver("Agora o passe: toque em D e em Dar a bola.");
-    // Outra peça não responde, e a ferramenta antes de D explica.
+    await ver("Agora o passe: toque em Dar a bola.");
+    // As outras não respondem, e D antes da ferramenta diz por onde começar.
     await arrastar(INICIO.F, [13, 15]);
-    await tocar("Dar a bola");
-    await ver("Quase. Primeiro toque em D, depois em Dar a bola.");
-    await conferirTela(aparelho, "ferramenta-antes");
+    await ver("Agora o passe: toque em Dar a bola.");
     await tocarNaQuadra(INICIO.D);
+    await ver("Quase. Comece por Dar a bola, depois toque em D.");
+    await conferirTela(aparelho, "antes-da-ferramenta");
     await tocar("Dar a bola");
+    for (const errado of [INICIO.E, INICIO.F, [2, 3]]) {
+      await tocarNaQuadra(errado);
+      await ver("Quase. Toque em D, com o círculo tracejado.");
+    }
+    await conferirTela(aparelho, "outra-peca");
+    await tocarNaQuadra(INICIO.D);
     await tocar("Pronto");
     await ver("Você criou um passo");
     await tocar("Guardar e continuar");
@@ -486,6 +507,55 @@ for (const tamanho of TAMANHOS) {
     const [minha] = await aparelho.minhas();
     assert.deepEqual(Object.keys(minha.variantes[0].desenho.passos[0].movimentos), ["P"]);
     aparelho.conferirSilencio();
+  };
+
+  provas[em("o editor de verdade pede os mesmos toques e dá o mesmo desenho")] = async () => {
+    for (const posicao of Object.keys(NOMES)) {
+      /** O que o tutorial ensina, sem nada que só exista nele. */
+      const correrEPassar = async ({ arrastar, tocar, tocarNaQuadra }) => {
+        await arrastar(INICIO[posicao], LEVA[posicao]);
+        await tocar("Dar a bola");
+        await tocarNaQuadra(lugarDeD(posicao));
+      };
+      const aluno = await novoAparelho(tamanho, {
+        guardado: { "prancheta:tutorial": "criar", "prancheta:posicao": posicao },
+      });
+      await aluno.abrir("/como-usar");
+      await aluno.ver("Arraste a peça amarela para onde você vai correr.");
+      await correrEPassar(aluno);
+      await aluno.tocar("Pronto");
+      await aluno.tocar("Guardar e continuar");
+      await aluno.pagina.waitForURL(/\/editar$/);
+      const [ensinada] = await aluno.minhas();
+
+      const branca = structuredClone(ensinada);
+      branca.variantes[0].desenho.passos = [];
+      const autor = await novoAparelho(tamanho, {
+        guardado: { [`prancheta:tatica:${branca.id}`]: JSON.stringify(branca) },
+      });
+      await autor.abrir(`/tatica/${branca.id}/editar`);
+      await autor.tocar("Gravar o primeiro passo");
+      await correrEPassar(autor);
+      await autor.tocar("Concluir");
+      await autor.pagina.waitForURL((url) => !url.pathname.endsWith("/editar"));
+      const [feita] = await autor.minhas();
+
+      const [deLa, daqui] = [feita, ensinada].map(({ variantes }) => variantes[0].desenho);
+      assert.deepEqual(deLa.inicio, daqui.inicio);
+      assert.equal(deLa.passos.length, 1);
+      const semLugar = ({ passos: [passo] }) => ({
+        ...passo,
+        movimentos: Object.keys(passo.movimentos),
+      });
+      assert.deepEqual(semLugar(deLa), semLugar(daqui));
+      // As quadras têm tamanhos diferentes, e o dedo cai em pixels inteiros.
+      const [la, aqui] = [deLa, daqui].map(({ passos }) => passos[0].movimentos[posicao].ate);
+      assert.ok(Math.hypot(la[0] - aqui[0], la[1] - aqui[1]) < 0.2, `${la} e ${aqui}`);
+      aluno.conferirSilencio();
+      autor.conferirSilencio();
+      await aluno.contexto.close();
+      await autor.contexto.close();
+    }
   };
 
   provas[em("toque duplo em cada botão não pula tela nem guarda duas vezes")] = async () => {
@@ -520,8 +590,10 @@ for (const tamanho of TAMANHOS) {
     await ver("Você já sabe estudar uma tática");
     await tocarDuas("Aprender a criar");
     await arrastar(INICIO.E, LEVA.E);
-    await tocarNaQuadra(INICIO.D);
     await tocarDuas("Dar a bola");
+    await pagina.waitForTimeout(500);
+    await ver("Quem recebe? Toque em D.");
+    await tocarNaQuadra(INICIO.D);
     await tocarDuas("Pronto");
     await pagina.waitForTimeout(500);
     await ver("Você criou um passo");

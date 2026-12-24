@@ -65,8 +65,8 @@ async function arrastar(area: string, de: Ponto, ate = de) {
 async function criarUmPasso() {
   await medirQuadra();
   await arrastar("area-de-arrasto", [3.5, 14], [6, 10]);
-  await arrastar("area-de-arrasto", [16.5, 14]);
   await tocar("Dar a bola");
+  await arrastar("area-de-toque", [16.5, 14]);
   await tocar("Pronto");
   expect(ha("Você criou um passo")).toBe(true);
 }
