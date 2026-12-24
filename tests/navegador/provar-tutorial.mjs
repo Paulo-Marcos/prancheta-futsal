@@ -754,6 +754,64 @@ for (const tamanho of TAMANHOS) {
     aparelho.conferirSilencio();
   };
 
+  provas[em("recarregar em qualquer tela segue da parte certa, com a posição de quem não disse")] =
+    async () => {
+      const aparelho = await novoAparelho(tamanho, { guardado: { "prancheta:posicao": "P" } });
+      const { abrir, ver, tocar, pagina } = aparelho;
+      const souE = () => pagina.getByRole("img", { name: "Você é E, ala esquerda." }).waitFor();
+      await abrir("/como-usar?recomecar=sim");
+      await ver("Você é a peça amarela na quadra.");
+      await tocar("Sou goleiro ou ainda não sei");
+      await ver("Antes de começar");
+      await pagina.reload();
+      await assistir(aparelho, "sem");
+      await pagina.reload();
+      await souE();
+      await treinar(aparelho, "E");
+      await conferirTela(aparelho, "estudou");
+      await pagina.reload();
+      await ver("Você já sabe estudar uma tática");
+      await souE();
+      await conferirTela(aparelho, "estudou-recarregado");
+      await tocar("Aprender a criar");
+      await criar(aparelho, "E");
+      await pagina.reload();
+      // O passo que não foi guardado não volta: a parte recomeça.
+      await ver("Arraste a peça amarela para onde você vai correr.");
+      await criar(aparelho, "E");
+      await tocar("Ver as táticas");
+      await pagina.waitForURL(`${site}/`);
+      assert.equal(await quantos(aparelho, CONTINUE), 0);
+      assert.equal((await aparelho.lerGuardado())["prancheta:posicao"], "P");
+      aparelho.conferirSilencio();
+    };
+
+  provas[em("com o aparelho cheio, o cartão dispensado não volta nesta visita")] = async () => {
+    const aparelho = await novoAparelho(tamanho, {
+      guardado: { "prancheta:tutorial": "treinar" },
+    });
+    const { abrir, ver, tocar, pagina } = aparelho;
+    await abrir("/");
+    await ver(CONTINUE);
+    await pagina.evaluate(() => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException("cheio", "QuotaExceededError");
+      };
+    });
+    await tocar("Dispensar");
+    await pagina.waitForTimeout(600);
+    assert.equal(await quantos(aparelho, CONTINUE), 0);
+    await pagina
+      .getByRole("link", { name: /Diagonal/ })
+      .first()
+      .tap();
+    await pagina.waitForURL(/\/tatica\//);
+    await pagina.goBack();
+    await pagina.waitForURL(`${site}/`);
+    await pagina.waitForTimeout(600);
+    assert.equal(await quantos(aparelho, CONTINUE), 0);
+  };
+
   provas[em("no fim da lista recomeça, com a posição marcada, e recarregar não volta ao começo")] =
     async () => {
       const aparelho = await novoAparelho(tamanho, {

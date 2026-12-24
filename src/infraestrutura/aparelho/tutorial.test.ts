@@ -10,6 +10,8 @@ function abrirApp() {
   return { ...jest.requireActual<typeof import("./tutorial")>("./tutorial"), guardado };
 }
 
+const esperarGravacao = () => new Promise((pronto) => setTimeout(pronto, 0));
+
 afterEach(async () => {
   jest.restoreAllMocks();
   await AsyncStorage.clear();
@@ -53,7 +55,7 @@ describe("onde a pessoa parou", () => {
     expect(await antes.guardado.getItem(CHAVE)).toBe(parte);
   });
 
-  it.each(["feito", "dispensado", "constructor", '{"parte":2}'])(
+  it.each(["feito", "estudou", "estudou sem posição", "dispensado", "constructor", '{"parte":2}'])(
     "com %j guardado, não convida",
     async (valor) => {
       const { guardado, lerTutorial } = abrirApp();
@@ -67,6 +69,55 @@ describe("onde a pessoa parou", () => {
     jest.spyOn(guardado, "setItem").mockRejectedValue(new Error("cheio"));
     marcarTutorial("dispensado");
     expect(await lerTutorial()).toBe("fora");
+  });
+
+  it("com o aparelho cheio, o que havia nele não desfaz o que a pessoa marcou nesta visita", async () => {
+    const { guardado, marcarTutorial, lerTutorial, lerParada } = abrirApp();
+    await guardado.setItem(CHAVE, "treinar");
+    jest.spyOn(guardado, "setItem").mockRejectedValue(new Error("cheio"));
+    marcarTutorial("dispensado");
+    expect(await lerTutorial()).toBe("fora");
+    await esperarGravacao();
+    expect(await lerTutorial()).toBe("fora");
+    marcarTutorial("criar");
+    await esperarGravacao();
+    expect((await lerParada()).onde).toBe("criar");
+  });
+
+  it("vale o que outra aba marcou depois do que esta não conseguiu guardar", async () => {
+    const { guardado, marcarTutorial, lerTutorial } = abrirApp();
+    await guardado.setItem(CHAVE, "treinar");
+    const gravar = jest.mocked(guardado.setItem).getMockImplementation()!;
+    jest.mocked(guardado.setItem).mockRejectedValue(new Error("cheio"));
+    marcarTutorial("dispensado");
+    await esperarGravacao();
+    jest.mocked(guardado.setItem).mockImplementation(gravar);
+    await guardado.setItem(CHAVE, "criar");
+    expect(await lerTutorial()).toBe("criar");
+    await guardado.setItem(CHAVE, "treinar");
+    expect(await lerTutorial()).toBe("treinar");
+  });
+
+  it.each([
+    [null, null],
+    ["assistir", "assistir"],
+    ["criar", "criar"],
+    ["estudou", "estudou"],
+    ["feito", "feito"],
+    ["dispensado", null],
+    ["{{{", null],
+  ])("com %j guardado, o tutorial aberto de novo segue de %j", async (valor, onde) => {
+    const { guardado, lerParada } = abrirApp();
+    if (valor !== null) await guardado.setItem(CHAVE, valor);
+    expect(await lerParada()).toEqual({ onde, semPosicao: false });
+  });
+
+  it("lembra que a pessoa seguiu sem dizer a posição, e isso não muda a parte", async () => {
+    const { marcarTutorial, verTutorial, lerTutorial, lerParada } = abrirApp();
+    marcarTutorial("treinar", { semPosicao: true });
+    expect(verTutorial()).toBe("treinar");
+    expect(await lerTutorial()).toBe("treinar");
+    expect(await lerParada()).toEqual({ onde: "treinar", semPosicao: true });
   });
 
   it("uma leitura que começou antes de marcar não desfaz a marca", async () => {
@@ -124,11 +175,12 @@ describe("antes do primeiro desenho da página", () => {
       [CHAVE]: "treinar",
       "prancheta:posicao": "P",
     });
-    expect(estilos.map(({ textContent }) => textContent)).toEqual([
-      "#cartao-do-tutorial{visibility:hidden}",
-    ]);
+    const GUARDA_O_LUGAR = ["#cartao-do-tutorial{visibility:hidden}"];
+    expect(estilos.map(({ textContent }) => textContent)).toEqual(GUARDA_O_LUGAR);
     mostrarOCartaoDoTutorial();
     expect(estilos).toEqual([]);
+    expect(textos({ [CHAVE]: "treinar sem posição" })).toEqual(GUARDA_O_LUGAR);
+    expect(textos({ [CHAVE]: "estudou sem posição" })).toEqual(SEM_CARTAO);
   });
 
   it("no app nativo não há página para mexer", () => {

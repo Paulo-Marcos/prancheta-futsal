@@ -178,7 +178,7 @@ it("assiste, treina, e já pode parar sem ter criado nada", async () => {
   await tocar("Fico parado");
   await conferirResposta(/do combinado$/, "Neste passo você corre até o fim da seta amarela.");
   expect(ha("Você já sabe estudar uma tática")).toBe(true);
-  expect(await ler(TUTORIAL)).toBe("feito");
+  expect(await ler(TUTORIAL)).toBe("estudou");
   await tocar("Ver as táticas");
   expect(endereco()).toBe("/");
   expect(ha(CONTINUE)).toBe(false);
@@ -202,6 +202,66 @@ it("quem é do gol, ou não sabe, segue como ala esquerda sem gravar posição",
   expect(ha("Passo 3 de 3")).toBe(true);
   expect(ha("Você corre")).toBe(true);
   expect(await ler("prancheta:posicao")).toBeNull();
+});
+
+describe("recarregar", () => {
+  async function recarregar() {
+    await screen.unmount();
+    await abrir("/como-usar");
+    await medirQuadra();
+  }
+
+  it("quem tem posição e segue sem dizer qual continua como ala esquerda até o fim", async () => {
+    await AsyncStorage.setItem("prancheta:posicao", "P");
+    await abrir("/como-usar?recomecar=sim");
+    await tocar("Sou goleiro ou ainda não sei");
+    await recarregar();
+    await assistir();
+    await tocar("Agora treine");
+    const souE = () => screen.getByRole("img", { name: /^Você é E, ala esquerda/ });
+    souE();
+    await recarregar();
+    souE();
+    for (let passo = 1; passo <= 3; passo++) {
+      await tocar("Fico parado");
+      await tocar("Continuar");
+    }
+    await recarregar();
+    souE();
+    await tocar("Aprender a criar");
+    await recarregar();
+    await criarUmPasso();
+    expect(await ler("prancheta:posicao")).toBe("P");
+    // Quem recomeça e diz a posição volta a ser ela.
+    await screen.unmount();
+    await abrir("/como-usar?recomecar=sim");
+    await tocar("Começar");
+    await recarregar();
+    await assistir();
+    await tocar("Agora treine");
+    screen.getByRole("img", { name: /^Você é P, pivô/ });
+  });
+
+  it("no fim de Treinar continua no fim de Treinar", async () => {
+    await AsyncStorage.setItem(TUTORIAL, "estudou");
+    await abrir("/como-usar");
+    expect(ha("Você já sabe estudar uma tática")).toBe(true);
+    expect(ha("Como usar · parte 2 de 3")).toBe(true);
+    await tocar("Aprender a criar");
+    expect(ha("Arraste a peça amarela para onde você vai correr.")).toBe(true);
+    expect(await ler(TUTORIAL)).toBe("criar");
+  });
+
+  it("com o passo criado e não guardado, volta ao começo de Criar, e a lista não chama de volta", async () => {
+    await AsyncStorage.setItem(TUTORIAL, "criar");
+    await abrir("/como-usar");
+    await criarUmPasso();
+    await recarregar();
+    expect(ha("Arraste a peça amarela para onde você vai correr.")).toBe(true);
+    await tocar("Sair");
+    expect(ha(CONTINUE)).toBe(false);
+    expect(await ler(TUTORIAL)).toBe("feito");
+  });
 });
 
 describe("guardar o passo", () => {

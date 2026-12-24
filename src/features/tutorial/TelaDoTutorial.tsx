@@ -10,11 +10,12 @@ import {
   lerPosicaoEscolhida,
 } from "@/infraestrutura/aparelho/posicaoEscolhida";
 import {
-  lerTutorial,
+  lerParada,
   marcarTutorial,
+  type Parada,
   type ParteDoTutorial,
 } from "@/infraestrutura/aparelho/tutorial";
-import { EstudoFeito } from "./EstudoFeito";
+import { EstudoFeito, TelaDeEstudoFeito } from "./EstudoFeito";
 import { explicarResposta, INICIO_DE_ASSISTIR, LICOES_DO_TREINO, PERGUNTA } from "./frases";
 import { PARTES, RESUMO } from "./partes";
 import { PassoMontado, type Guardar } from "./PassoMontado";
@@ -38,17 +39,20 @@ type Props = Telas & {
   guardar?: Guardar;
 };
 
-type Comeco = { parte: ParteDoTutorial | null; posicao: Posicao | null };
+/** `posicao` é a que a pessoa tem no app. */
+type Quem = Pick<Parada, "semPosicao"> & { posicao: Posicao | null };
+type Comeco = Parada & Quem;
+const DO_COMECO: Parada = { onde: null, semPosicao: false };
 
 /** Abre na parte em que a pessoa parou, ou no começo. */
 export function TelaDoTutorial({ recomecar, ...resto }: Props) {
   const [comeco, setComeco] = useState<Comeco | null>(null);
   useEffect(() => {
     let ativo = true;
-    void Promise.all([lerTutorial(), lerPosicaoEscolhida()]).then(([tutorial, posicao]) => {
-      const parou = !recomecar && tutorial !== "novo" && tutorial !== "fora";
+    void Promise.all([lerParada(), lerPosicaoEscolhida()]).then(([parada, posicao]) => {
+      const { onde, semPosicao } = recomecar ? DO_COMECO : parada;
       // Só vale ao abrir: depois, quem manda é o que a pessoa faz aqui.
-      if (ativo) setComeco((atual) => atual ?? { parte: parou ? tutorial : null, posicao });
+      if (ativo) setComeco((atual) => atual ?? { onde, semPosicao, posicao });
     });
     return () => {
       ativo = false;
@@ -61,13 +65,18 @@ export function TelaDoTutorial({ recomecar, ...resto }: Props) {
 type Etapa =
   | { tela: "posicao" }
   | { tela: "estudo"; modo: Modo; comFoco: boolean }
+  /** Só para quem recarrega no fim de Treinar: senão, quem mostra esse fim é a tela de treinar. */
+  | { tela: "estudou" }
   | { tela: "criar"; comFoco: boolean }
   | { tela: "fim"; desenho: Desenho; comFoco: boolean };
 
-const ETAPA_DA_PARTE: Record<ParteDoTutorial, Etapa> = {
+const ONDE_SEGUIR: Record<NonNullable<Parada["onde"]>, Etapa> = {
   assistir: { tela: "estudo", modo: "aprender", comFoco: false },
   treinar: { tela: "estudo", modo: "treinar", comFoco: false },
+  estudou: { tela: "estudou" },
   criar: { tela: "criar", comFoco: false },
+  // O passo que não foi guardado não volta: monta-se outro.
+  feito: { tela: "criar", comFoco: false },
 };
 
 function Percurso({
@@ -77,9 +86,11 @@ function Percurso({
   guardar,
 }: Omit<Props, "recomecar"> & { comeco: Comeco }) {
   const [etapa, setEtapa] = useState<Etapa>(
-    comeco.parte ? ETAPA_DA_PARTE[comeco.parte] : { tela: "posicao" },
+    comeco.onde ? ONDE_SEGUIR[comeco.onde] : { tela: "posicao" },
   );
-  const [voce, setVoce] = useState(comeco.posicao ?? SEM_POSICAO);
+  /** Quem seguiu sem dizer a posição fica assim até o fim, mesmo que tenha uma no app. */
+  const [{ posicao, semPosicao }, setQuem] = useState<Quem>(comeco);
+  const voce = (semPosicao ? null : posicao) ?? SEM_POSICAO;
   const saindo = useRef(false);
 
   /** Onde a pessoa parou já está guardado: cada parte se marca ao começar. */
@@ -89,17 +100,18 @@ function Percurso({
     void esperarOEco().then(() => router.dismissTo("/"));
   }
 
-  function comecar(posicao: Posicao | null, comFoco: boolean) {
-    if (posicao) void guardarPosicaoEscolhida(posicao);
-    setVoce(posicao ?? SEM_POSICAO);
-    marcarTutorial("assistir");
+  function comecar(escolhida: Posicao | null, comFoco: boolean) {
+    if (escolhida) void guardarPosicaoEscolhida(escolhida);
+    const quem = { posicao: escolhida, semPosicao: escolhida === null };
+    setQuem(quem);
+    marcarTutorial("assistir", quem);
     // Quem recarregar daqui para a frente continua, e não recomeça.
     router.setParams({ recomecar: undefined });
     setEtapa({ tela: "estudo", modo: "aprender", comFoco });
   }
 
   function irCriar(comFoco: boolean) {
-    marcarTutorial("criar");
+    marcarTutorial("criar", { semPosicao });
     setEtapa({ tela: "criar", comFoco });
   }
 
@@ -138,12 +150,16 @@ function Percurso({
         pergunta: PERGUNTA,
         explicar: explicarResposta,
         explicacoes: LICOES_DO_TREINO,
-        aoTreinar: () => marcarTutorial("treinar"),
-        aoAcabar: () => marcarTutorial("feito"),
+        aoTreinar: () => marcarTutorial("treinar", { semPosicao }),
+        aoAcabar: () => marcarTutorial("estudou", { semPosicao }),
         fim: (peloTeclado) => (
           <EstudoFeito comFoco={peloTeclado} aoCriar={() => irCriar(peloTeclado)} aoSair={sair} />
         ),
       });
+    case "estudou":
+      return (
+        <TelaDeEstudoFeito topo={topo("treinar")} voce={voce} aoCriar={irCriar} aoSair={sair} />
+      );
     case "criar":
       return criar({
         topo: topo("criar"),
@@ -153,7 +169,7 @@ function Percurso({
         recebe: RECEBE,
         comFoco: etapa.comFoco,
         aoConcluir(desenho, comFoco) {
-          marcarTutorial("feito");
+          marcarTutorial("feito", { semPosicao });
           setEtapa({ tela: "fim", desenho, comFoco });
         },
       });

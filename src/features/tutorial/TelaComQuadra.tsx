@@ -16,12 +16,14 @@ type Props = {
   voce: Posicao | null;
   /** O que a quadra mostra, para quem não vê o desenho. */
   rotulo: string;
+  comSetas?: boolean;
   ouvir: ReturnType<typeof usePeloTeclado>["ouvir"];
   children: ReactNode;
 };
 
 /** A quadra parada, no fim do que foi desenhado, e o painel com o que decidir. */
-export function TelaComQuadra({ topo, desenho, voce, rotulo, ouvir, children }: Props) {
+export function TelaComQuadra(props: Props) {
+  const { topo, desenho, voce, rotulo, comSetas, ouvir, children } = props;
   const margens = useSafeAreaInsets();
   const medida = useMedidaDaQuadra();
   const passo = desenho.passos.length;
@@ -38,6 +40,7 @@ export function TelaComQuadra({ topo, desenho, voce, rotulo, ouvir, children }: 
             tempo={tempo}
             voce={voce}
             rotulo={rotulo}
+            comSetas={comSetas}
           />
           <Painel>{children}</Painel>
         </ScrollView>
