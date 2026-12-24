@@ -101,6 +101,17 @@ async function novoAparelho(tamanho, { guardado = {}, ...opcoes } = {}) {
       const peca = document.activeElement;
       return peca?.getAttribute("aria-label") ?? peca?.innerText ?? null;
     });
+  /** Espera: a peça só nasce depois de a quadra ser medida, e o foco chega com ela. */
+  const conferirFoco = async (esperado) => {
+    const chegou = (foco) => (esperado instanceof RegExp ? esperado.test(foco) : foco === esperado);
+    const limite = Date.now() + 5000;
+    let foco = await emFoco();
+    while (!chegou(foco) && Date.now() < limite) {
+      await pagina.waitForTimeout(50);
+      foco = await emFoco();
+    }
+    assert.ok(chegou(foco), `o foco devia estar em ${esperado}, e está em ${foco}`);
+  };
   /** O ponto da quadra, em metros, no lugar dele na tela. */
   const naTela = async ([x, y]) => {
     const quadra = pagina.getByTestId("quadra").filter({ visible: true }).last();
@@ -140,7 +151,7 @@ async function novoAparelho(tamanho, { guardado = {}, ...opcoes } = {}) {
     abrir,
     lerGuardado,
     minhas,
-    emFoco,
+    conferirFoco,
     tocarNaQuadra,
     arrastar,
     tecla,
@@ -317,7 +328,7 @@ for (const tamanho of TAMANHOS) {
 
     provas[em(`tudo pelo teclado, como ${posicao}`)] = async () => {
       const aparelho = await novoAparelho(tamanho, { hasTouch: false });
-      const { pagina, abrir, ver, tecla, emFoco, minhas, conferirSilencio } = aparelho;
+      const { pagina, abrir, ver, tecla, conferirFoco, minhas, conferirSilencio } = aparelho;
       const calma = () => pagina.waitForTimeout(500);
       await abrir("/");
       await ver(NOVO);
@@ -328,17 +339,17 @@ for (const tamanho of TAMANHOS) {
       await tecla(" ");
       await pagina.getByRole("radio", { name: NOMES[posicao], checked: true }).waitFor();
       await tecla("Tab");
-      assert.equal(await emFoco(), "Começar");
+      await conferirFoco("Começar");
       await tecla("Enter");
       for (const nome of ["Primeiro passo", "Próximo passo", "Próximo passo", "Agora treine"]) {
         await calma();
-        assert.equal(await emFoco(), nome);
+        await conferirFoco(nome);
         await tecla("Enter");
       }
       let lugar = INICIO[posicao];
       for (const destino of CAMINHOS[posicao]) {
         await pagina.waitForTimeout(700);
-        assert.equal(await emFoco(), "Mira");
+        await conferirFoco("Mira");
         const [dx, dy] = destino ? [destino[0] - lugar[0], destino[1] - lugar[1]] : [0, 0];
         await tecla(dx > 0 ? "ArrowRight" : "ArrowLeft", Math.round(Math.abs(dx) / 0.5));
         await tecla(dy > 0 ? "ArrowDown" : "ArrowUp", Math.round(Math.abs(dy) / 0.5));
@@ -346,15 +357,15 @@ for (const tamanho of TAMANHOS) {
         await tecla("Enter");
         await ver(/^Certo, /);
         await calma();
-        assert.equal(await emFoco(), "Continuar");
+        await conferirFoco("Continuar");
         await tecla("Enter");
         lugar = destino ?? lugar;
       }
       await calma();
-      assert.equal(await emFoco(), "Aprender a criar");
+      await conferirFoco("Aprender a criar");
       await tecla("Enter");
       await ver("Mova a peça amarela com as setas e confirme com Enter.");
-      assert.match(await emFoco(), new RegExp(`^${NOMES[posicao]}`));
+      await conferirFoco(new RegExp(`^${NOMES[posicao]}`));
       // Enter sem ter saído do lugar explica, e não avança.
       await tecla("Enter");
       await ver("Ela não saiu do lugar. Use as setas e depois Enter.");
@@ -362,10 +373,10 @@ for (const tamanho of TAMANHOS) {
       await conferirTela(aparelho, `teclado-criar-${posicao}`);
       await tecla("Enter");
       await ver("Agora o passe: toque em Dar a bola.");
-      assert.equal(await emFoco(), "Dar a bola");
+      await conferirFoco("Dar a bola");
       await tecla("Enter");
       await ver("Quem recebe? Leve a mira até D e confirme com Enter.");
-      assert.equal(await emFoco(), "Mira");
+      await conferirFoco("Mira");
       // Sem andar, a mira ainda está na bola.
       await tecla("Enter");
       await ver("Quase. Leve a mira até D, com o círculo tracejado.");
@@ -376,11 +387,11 @@ for (const tamanho of TAMANHOS) {
       await tecla("Enter");
       await ver("É um passo: uma corrida e um passe ao mesmo tempo.");
       await calma();
-      assert.equal(await emFoco(), "Pronto");
+      await conferirFoco("Pronto");
       await tecla("Enter");
       await ver("Você criou um passo");
       await calma();
-      assert.equal(await emFoco(), "Guardar e continuar");
+      await conferirFoco("Guardar e continuar");
       await tecla("Enter");
       await pagina.waitForURL(/\/tatica\/[\w-]+\/editar$/);
       assert.equal((await minhas()).length, 1);
