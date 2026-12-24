@@ -1,0 +1,735 @@
+// Prova no navegador o tutorial "Como usar": o cartão da lista, as três partes por toque e por teclado em cada
+// posição, sair e continuar, e guardar o passo. Fora do portão, porque o Playwright não é dependência do projeto.
+//   node tests/navegador/provar-tutorial.mjs <exportação> [pasta das telas]
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { subirServidor } from "./servidor.mjs";
+
+const global = execFileSync("npm", ["root", "-g"], { encoding: "utf8", timeout: 20_000 }).trim();
+const { chromium } = createRequire(`${global}/`)("playwright");
+const [exportacao, telas] = process.argv.slice(2);
+
+const TAMANHOS = [
+  { width: 390, height: 664 },
+  { width: 360, height: 560 },
+];
+const servidor = await subirServidor(4705);
+servidor.publicar(exportacao);
+const site = servidor.endereco;
+const navegador = await chromium.launch();
+
+const NOVO = "Novo por aqui?";
+const CONTINUE = "Continue de onde parou";
+const INSTALAR = "Deixe na tela inicial";
+const NOMES = { F: "Fixo", D: "Ala direita", E: "Ala esquerda", P: "Pivô" };
+const INICIO = { F: [10, 17.5], D: [16.5, 14], E: [3.5, 14], P: [10, 5.5] };
+/** Onde cada posição termina cada passo da tática do tutorial. */
+const CAMINHOS = {
+  F: [[13, 15.4], null, null],
+  D: [[17.2, 7], null, null],
+  E: [[6.6, 10.4], null, [8.4, 6.4]],
+  P: [[5.2, 4.4], null, null],
+};
+/** Aonde cada uma leva a peça ao criar, longe das outras. */
+const LEVA = { F: [13, 15.5], D: [17, 10], E: [6.5, 10.5], P: [5.5, 5] };
+
+async function novoAparelho(tamanho, { guardado = {}, ...opcoes } = {}) {
+  const contexto = await navegador.newContext({
+    viewport: tamanho,
+    locale: "pt-BR",
+    hasTouch: true,
+    ...opcoes,
+  });
+  contexto.setDefaultTimeout(8000);
+  const fora = [];
+  await contexto.route(
+    (url) => !url.href.startsWith(new URL(site).origin),
+    (rota) => {
+      fora.push(rota.request().url());
+      return rota.abort();
+    },
+  );
+  await contexto.addInitScript((dados) => {
+    if (sessionStorage.getItem("semeado")) return;
+    sessionStorage.setItem("semeado", "sim");
+    Object.assign(localStorage, dados);
+  }, guardado);
+  // Quanto cada coisa se mexeu sozinha, sem gesto nenhum: a conta do próprio navegador.
+  await contexto.addInitScript(() => {
+    window.saltos = [];
+    new PerformanceObserver((lista) => {
+      for (const { value, sources } of lista.getEntries()) {
+        window.saltos.push({ value, quem: sources.map(({ node }) => node?.innerText ?? "") });
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  const pagina = await contexto.newPage();
+  const erros = [];
+  pagina.on("pageerror", (erro) => erros.push(erro.message));
+  pagina.on("console", (recado) => {
+    // O endereço de uma tática da pessoa é um 404 no GitHub Pages, que abre o app assim mesmo.
+    const esperado = /Failed to load resource/.test(recado.text());
+    if (["error", "warning"].includes(recado.type()) && !esperado) erros.push(recado.text());
+  });
+
+  const botao = (nome, exact = true) =>
+    pagina.getByRole("button", { name: nome, exact }).filter({ visible: true }).last();
+  const chave = (nome) => pagina.getByRole("switch", { name: nome }).filter({ visible: true });
+  const ver = (texto) => pagina.getByText(texto).filter({ visible: true }).last().waitFor();
+  /** Como a pessoa que lê antes de tocar. */
+  const tocar = async (nome, exact) => {
+    await botao(nome, exact).waitFor();
+    await pagina.waitForTimeout(450);
+    await botao(nome, exact).tap();
+  };
+  const abrir = async (rota) => {
+    await pagina.goto(site + rota);
+    await pagina.waitForFunction(() => document.fonts.status === "loaded");
+  };
+  const lerGuardado = () => pagina.evaluate(() => ({ ...localStorage }));
+  const minhas = async () =>
+    Object.entries(await lerGuardado())
+      .filter(([chave]) => chave.startsWith("prancheta:tatica:"))
+      .map(([, valor]) => JSON.parse(valor));
+  const emFoco = () =>
+    pagina.evaluate(() => {
+      const peca = document.activeElement;
+      return peca?.getAttribute("aria-label") ?? peca?.innerText ?? null;
+    });
+  /** O ponto da quadra, em metros, no lugar dele na tela. */
+  const naTela = async ([x, y]) => {
+    const quadra = pagina.getByTestId("quadra").filter({ visible: true }).last();
+    const caixa = await quadra.boundingBox();
+    const metro = caixa.width / 22.4;
+    return { x: caixa.x + (x + 1.2) * metro, y: caixa.y + (y + 2) * metro };
+  };
+  const tocarNaQuadra = async (ponto) => {
+    await pagina.waitForTimeout(450);
+    const { x, y } = await naTela(ponto);
+    await pagina.touchscreen.tap(x, y);
+  };
+  const cdp = await contexto.newCDPSession(pagina);
+  const arrastar = async (de, ate) => {
+    await pagina.waitForTimeout(450);
+    const [a, b] = [await naTela(de), await naTela(ate)];
+    const dedo = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+    await dedo("touchStart", [a]);
+    for (let i = 1; i <= 8; i++) {
+      const t = i / 8;
+      await dedo("touchMove", [{ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }]);
+    }
+    await dedo("touchEnd", []);
+  };
+  const tecla = async (nome, vezes = 1) => {
+    for (let i = 0; i < vezes; i++) await pagina.keyboard.press(nome);
+  };
+  return {
+    contexto,
+    pagina,
+    erros,
+    fora,
+    botao,
+    chave,
+    ver,
+    tocar,
+    abrir,
+    lerGuardado,
+    minhas,
+    emFoco,
+    tocarNaQuadra,
+    arrastar,
+    tecla,
+    /** Nenhum erro, e nada saiu desta máquina. */
+    conferirSilencio() {
+      assert.deepEqual(erros, []);
+      assert.deepEqual(fora, []);
+    },
+  };
+}
+
+/** Nada rola, nada sai da tela, nome de botão não se corta e todo alvo tem tamanho de dedo. */
+async function conferirTela({ pagina }, nome, { rola = false } = {}) {
+  await pagina.waitForTimeout(450);
+  const { width, height } = pagina.viewportSize();
+  if (telas) {
+    const pasta = join(telas, `${width}x${height}`);
+    mkdirSync(pasta, { recursive: true });
+    await pagina.screenshot({ path: join(pasta, `${nome}.png`) });
+  }
+  const problemas = await pagina.evaluate((podeRolar) => {
+    const achados = [];
+    for (const peca of document.querySelectorAll("*")) {
+      const { overflowY, visibility } = getComputedStyle(peca);
+      const sobra = peca.scrollHeight - peca.clientHeight;
+      const aberta = peca.getBoundingClientRect().width > 0;
+      if (!podeRolar && aberta && /auto|scroll/.test(overflowY) && sobra > 1) {
+        achados.push(`rola ${sobra}px`);
+      }
+      if (!peca.matches("button, [role=button], a[href], input")) continue;
+      const caixa = peca.getBoundingClientRect();
+      // A tela de trás continua montada, sem tamanho.
+      if (visibility === "hidden" || caixa.width === 0) continue;
+      const quem = peca.getAttribute("aria-label") ?? peca.innerText;
+      if (caixa.width < 44 || caixa.height < 44) {
+        achados.push(`${quem}: ${caixa.width}x${caixa.height}`);
+      }
+      if (!podeRolar && (caixa.right > innerWidth + 1 || caixa.bottom > innerHeight + 1)) {
+        achados.push(`${quem} fora da tela`);
+      }
+      for (const texto of peca.querySelectorAll("*")) {
+        // A miniatura da lista corta de propósito: mostra um pedaço da quadra.
+        if (podeRolar) break;
+        if (texto.children.length === 0 && texto.scrollWidth > texto.clientWidth + 1) {
+          achados.push(`${quem}: nome cortado`);
+        }
+      }
+    }
+    const { scrollWidth, scrollHeight } = document.documentElement;
+    if (scrollWidth > innerWidth || scrollHeight > innerHeight) achados.push("a página rola");
+    return achados;
+  }, rola);
+  assert.deepEqual(problemas, [], nome);
+}
+
+const quantos = ({ pagina }, texto) => pagina.getByText(texto).filter({ visible: true }).count();
+
+async function comecarPelaLista(aparelho, posicao) {
+  const { pagina, abrir, ver, tocar } = aparelho;
+  await abrir("/");
+  await ver(NOVO);
+  await pagina.getByRole("link", { name: /Novo por aqui/ }).tap();
+  await ver("Em que posição você joga?");
+  await pagina.getByRole("radio", { name: NOMES[posicao] }).tap();
+  await conferirTela(aparelho, `TutPosicao-${posicao}`);
+  await tocar("Começar");
+}
+
+async function assistir(aparelho, posicao) {
+  const { ver, tocar, pagina } = aparelho;
+  await ver("Antes de começar");
+  assert.equal(await pagina.getByRole("button", { name: /^Opções/ }).count(), 0);
+  await conferirTela(aparelho, `TutVer-${posicao}`);
+  await tocar("Primeiro passo");
+  await ver("Passo 1 de 3");
+  await pagina.waitForTimeout(1500);
+  await conferirTela(aparelho, `TutVerCorrida-${posicao}`);
+  await tocar("Próximo passo");
+  await ver("Passo 2 de 3");
+  await pagina.waitForTimeout(1500);
+  await conferirTela(aparelho, `TutVerPasse-${posicao}`);
+  await tocar("Próximo passo");
+  await ver("Passo 3 de 3");
+  await pagina.waitForTimeout(1500);
+  await conferirTela(aparelho, `TutVerChute-${posicao}`);
+  await tocar("Agora treine");
+}
+
+async function treinar(aparelho, posicao) {
+  const { ver, tocar, tocarNaQuadra, pagina } = aparelho;
+  for (const [i, destino] of CAMINHOS[posicao].entries()) {
+    await ver(`Passo ${i + 1} de 3`);
+    await ver("Toque na quadra, no lugar que você viu.");
+    assert.equal(await pagina.getByRole("button", { name: /^Opções/ }).count(), 0);
+    if (i === 0) await conferirTela(aparelho, `TutTreinar-${posicao}`);
+    if (destino) {
+      await tocarNaQuadra([destino[0] + 0.8, destino[1]]);
+      await ver(/^Certo, a 0,8 m do combinado/);
+      await ver("Até 2 m de distância conta como certo.");
+    } else {
+      await tocar("Fico parado");
+      await ver("Certo, você fica parado");
+      await ver("Nem todo passo é de correr. Guardar o lugar também conta.");
+    }
+    await pagina.waitForTimeout(1500);
+    await conferirTela(aparelho, `TutResposta-${posicao}-${i + 1}`);
+    await tocar("Continuar");
+  }
+  await ver("Você já sabe estudar uma tática");
+  await pagina.waitForTimeout(500);
+  await conferirTela(aparelho, `TutEstudar-${posicao}`);
+}
+
+async function criar(aparelho, posicao) {
+  const { ver, tocar, arrastar, tocarNaQuadra, botao, pagina } = aparelho;
+  await ver("Arraste a peça amarela para onde você vai correr.");
+  await conferirTela(aparelho, `TutCriar-${posicao}`);
+  assert.equal(await botao(/^Pronto\. Falta mover/).isDisabled(), true);
+  await arrastar(INICIO[posicao], LEVA[posicao]);
+  await ver("Agora o passe: toque em D e em Dar a bola.");
+  await conferirTela(aparelho, `TutCriarBola-${posicao}`);
+  assert.equal(await botao(/^Pronto\. Falta o passe/).isDisabled(), true);
+  assert.equal(await aparelho.chave(/^Curvar\. /).isDisabled(), true);
+  await tocarNaQuadra(posicao === "D" ? LEVA.D : INICIO.D);
+  await ver("Isso. Agora toque em Dar a bola.");
+  await tocar("Dar a bola");
+  await ver("É um passo: uma corrida e um passe ao mesmo tempo.");
+  await conferirTela(aparelho, `TutCriarPronto-${posicao}`);
+  assert.equal(await pagina.getByTestId("mao").count(), 0);
+  await tocar("Pronto");
+  await ver("Você criou um passo");
+  await conferirTela(aparelho, `TutFim-${posicao}`);
+}
+
+const provas = {};
+for (const tamanho of TAMANHOS) {
+  const em = (nome) => `${nome}, em ${tamanho.width}x${tamanho.height}`;
+
+  for (const posicao of Object.keys(NOMES)) {
+    provas[em(`tudo por toque, como ${posicao}, até guardar e continuar`)] = async () => {
+      const aparelho = await novoAparelho(tamanho);
+      const { pagina, tocar, minhas, lerGuardado, ver, conferirSilencio } = aparelho;
+      await comecarPelaLista(aparelho, posicao);
+      assert.equal((await lerGuardado())["prancheta:posicao"], posicao);
+      await assistir(aparelho, posicao);
+      await treinar(aparelho, posicao);
+      assert.equal((await lerGuardado())["prancheta:tutorial"], "feito");
+      await tocar("Aprender a criar");
+      await criar(aparelho, posicao);
+      assert.deepEqual(await minhas(), []);
+      await tocar("Guardar e continuar");
+      await pagina.waitForURL(/\/tatica\/[\w-]+\/editar$/);
+      await pagina.getByText("Minha tática").filter({ visible: true }).last().waitFor();
+      const [minha, ...outras] = await minhas();
+      assert.deepEqual(outras, []);
+      const [passo, ...resto] = minha.variantes[0].desenho.passos;
+      assert.deepEqual(resto, []);
+      assert.deepEqual(Object.keys(passo.movimentos), [posicao]);
+      assert.equal(passo.bola, "D");
+      // Voltar não passa pelo fim do tutorial outra vez, nem guarda de novo.
+      await pagina.goBack();
+      await pagina.waitForURL(`${site}/`);
+      await ver("Minha tática");
+      assert.equal((await minhas()).length, 1);
+      assert.equal(await quantos(aparelho, NOVO), 0);
+      conferirSilencio();
+    };
+
+    provas[em(`tudo pelo teclado, como ${posicao}`)] = async () => {
+      const aparelho = await novoAparelho(tamanho, { hasTouch: false });
+      const { pagina, abrir, ver, tecla, emFoco, minhas, conferirSilencio } = aparelho;
+      const calma = () => pagina.waitForTimeout(500);
+      await abrir("/");
+      await ver(NOVO);
+      await pagina.getByRole("link", { name: /Novo por aqui/ }).focus();
+      await tecla("Enter");
+      await ver("Em que posição você joga?");
+      await pagina.getByRole("radio", { name: NOMES[posicao] }).focus();
+      await tecla(" ");
+      await pagina.getByRole("radio", { name: NOMES[posicao], checked: true }).waitFor();
+      await tecla("Tab");
+      assert.equal(await emFoco(), "Começar");
+      await tecla("Enter");
+      for (const nome of ["Primeiro passo", "Próximo passo", "Próximo passo", "Agora treine"]) {
+        await calma();
+        assert.equal(await emFoco(), nome);
+        await tecla("Enter");
+      }
+      let lugar = INICIO[posicao];
+      for (const destino of CAMINHOS[posicao]) {
+        await pagina.waitForTimeout(700);
+        assert.equal(await emFoco(), "Mira");
+        const [dx, dy] = destino ? [destino[0] - lugar[0], destino[1] - lugar[1]] : [0, 0];
+        await tecla(dx > 0 ? "ArrowRight" : "ArrowLeft", Math.round(Math.abs(dx) / 0.5));
+        await tecla(dy > 0 ? "ArrowDown" : "ArrowUp", Math.round(Math.abs(dy) / 0.5));
+        if (destino) await ver("Mova a mira com as setas e confirme com Enter.");
+        await tecla("Enter");
+        await ver(/^Certo, /);
+        await calma();
+        assert.equal(await emFoco(), "Continuar");
+        await tecla("Enter");
+        lugar = destino ?? lugar;
+      }
+      await calma();
+      assert.equal(await emFoco(), "Aprender a criar");
+      await tecla("Enter");
+      await ver("Mova a peça amarela com as setas e confirme com Enter.");
+      assert.match(await emFoco(), new RegExp(`^${NOMES[posicao]}`));
+      // Enter sem ter saído do lugar explica, e não avança.
+      await tecla("Enter");
+      await ver("Ela não saiu do lugar. Use as setas e depois Enter.");
+      await tecla("ArrowUp", 4);
+      await conferirTela(aparelho, `teclado-criar-${posicao}`);
+      await tecla("Enter");
+      await ver("Agora o passe: toque em D e em Dar a bola.");
+      assert.match(await emFoco(), /^Ala direita/);
+      await tecla("Enter");
+      await ver("Isso. Agora toque em Dar a bola.");
+      assert.equal(await emFoco(), "Dar a bola");
+      await tecla("Enter");
+      await ver("É um passo: uma corrida e um passe ao mesmo tempo.");
+      await calma();
+      assert.equal(await emFoco(), "Pronto");
+      await tecla("Enter");
+      await ver("Você criou um passo");
+      await calma();
+      assert.equal(await emFoco(), "Guardar e continuar");
+      await tecla("Enter");
+      await pagina.waitForURL(/\/tatica\/[\w-]+\/editar$/);
+      assert.equal((await minhas()).length, 1);
+      conferirSilencio();
+    };
+  }
+
+  provas[em("sair e continuar em cada parte, e o voltar do navegador")] = async () => {
+    const aparelho = await novoAparelho(tamanho);
+    const { pagina, ver, tocar, abrir, conferirSilencio } = aparelho;
+    const voltarPeloCartao = async (parte) => {
+      await ver(CONTINUE);
+      await ver(parte);
+      assert.equal(await quantos(aparelho, INSTALAR), 0);
+      await pagina.getByRole("link", { name: /Continue de onde parou/ }).tap();
+    };
+    await comecarPelaLista(aparelho, "E");
+    await ver("Antes de começar");
+    await tocar("Sair");
+    await pagina.waitForURL(`${site}/`);
+    await voltarPeloCartao("Parte 1 de 3 · Assistir");
+    await ver("Antes de começar");
+    await pagina.goBack();
+    await pagina.waitForURL(`${site}/`);
+    await voltarPeloCartao("Parte 1 de 3 · Assistir");
+    await assistir(aparelho, "E");
+    await ver("Para onde você vai?");
+    await tocar("Sair");
+    await ver("Parte 2 de 3 · Treinar");
+    await conferirTela(aparelho, "TutListaContinua", { rola: true });
+    // Recarregar a lista, e depois o tutorial, não perde o lugar.
+    await abrir("/");
+    await voltarPeloCartao("Parte 2 de 3 · Treinar");
+    await ver("Para onde você vai?");
+    await pagina.reload();
+    await ver("Para onde você vai?");
+    await treinar(aparelho, "E");
+    await tocar("Aprender a criar");
+    await ver("Arraste a peça amarela para onde você vai correr.");
+    await pagina.reload();
+    await ver("Arraste a peça amarela para onde você vai correr.");
+    await tocar("Sair");
+    await voltarPeloCartao("Parte 3 de 3 · Criar um passo");
+    await criar(aparelho, "E");
+    await tocar("Ver as táticas");
+    await pagina.waitForURL(`${site}/`);
+    assert.deepEqual(await aparelho.minhas(), [], "gravou sem pedir");
+    assert.equal(await quantos(aparelho, CONTINUE), 0);
+    await ver(INSTALAR);
+    conferirSilencio();
+  };
+
+  provas[em("erros ensinam: toque longe, parado na hora de correr, tocar na hora de ficar")] =
+    async () => {
+      const aparelho = await novoAparelho(tamanho, {
+        guardado: { "prancheta:tutorial": "treinar", "prancheta:posicao": "E" },
+      });
+      const { abrir, ver, tocar, tocarNaQuadra, pagina } = aparelho;
+      await abrir("/como-usar");
+      await ver("Para onde você vai?");
+      await tocarNaQuadra([15, 4]);
+      await ver(/do combinado$/);
+      await ver("O círculo tracejado é o lugar combinado. Veja de novo o caminho até ele.");
+      await pagina.waitForTimeout(1500);
+      await conferirTela(aparelho, "resposta-longe");
+      await tocar("Ver de novo");
+      await tocar("Continuar");
+      await ver("Passo 2 de 3");
+      await tocarNaQuadra([15, 4]);
+      await ver("Era para ficar parado");
+      await ver("Neste passo você guarda o lugar. Quando for assim, toque em Fico parado.");
+      await conferirTela(aparelho, "resposta-era-parado");
+      await tocar("Continuar");
+      await ver("Passo 3 de 3");
+      await tocar("Fico parado");
+      await ver("Neste passo você sai do lugar: vá até o círculo tracejado.");
+      await pagina.waitForTimeout(1500);
+      await conferirTela(aparelho, "resposta-devia-correr");
+      await tocar("Continuar");
+      await ver("Você já sabe estudar uma tática");
+      aparelho.conferirSilencio();
+    };
+
+  provas[em("arrastar pouco não avança, e só responde o que a tarefa pede")] = async () => {
+    const aparelho = await novoAparelho(tamanho, {
+      guardado: { "prancheta:tutorial": "criar", "prancheta:posicao": "P" },
+    });
+    const { abrir, ver, arrastar, tocarNaQuadra, botao, pagina, tocar } = aparelho;
+    await abrir("/como-usar");
+    await ver("Arraste a peça amarela para onde você vai correr.");
+    await arrastar(INICIO.F, [13, 15]);
+    await ver("Arraste a peça amarela para onde você vai correr.");
+    assert.equal(await botao(/^Dar a bola\. Primeiro/).isDisabled(), true);
+    for (const nome of [/^Curvar\. Primeiro/, /^Bloquear\. Primeiro/]) {
+      assert.equal(await aparelho.chave(nome).isDisabled(), true);
+    }
+    await tocarNaQuadra(INICIO.P);
+    await ver("Foi pouco. Segure a peça amarela e arraste mais longe.");
+    await conferirTela(aparelho, "foi-pouco");
+    // Um dedo que treme: na tela anda mais que um toque, na quadra menos que uma corrida.
+    const { x, y } = await pagina.getByTestId("quadra").last().boundingBox();
+    assert.ok(x >= 0 && y >= 0);
+    await arrastar(INICIO.P, [10.25, 5.5]);
+    await ver("Foi pouco. Segure a peça amarela e arraste mais longe.");
+    await arrastar(INICIO.P, LEVA.P);
+    await ver("Agora o passe: toque em D e em Dar a bola.");
+    // Outra peça não responde, e a ferramenta antes de D explica.
+    await arrastar(INICIO.F, [13, 15]);
+    await tocar("Dar a bola");
+    await ver("Quase. Primeiro toque em D, depois em Dar a bola.");
+    await conferirTela(aparelho, "ferramenta-antes");
+    await tocarNaQuadra(INICIO.D);
+    await tocar("Dar a bola");
+    await tocar("Pronto");
+    await ver("Você criou um passo");
+    await tocar("Guardar e continuar");
+    await pagina.waitForURL(/\/editar$/);
+    const [minha] = await aparelho.minhas();
+    assert.deepEqual(Object.keys(minha.variantes[0].desenho.passos[0].movimentos), ["P"]);
+    aparelho.conferirSilencio();
+  };
+
+  provas[em("toque duplo em cada botão não pula tela nem guarda duas vezes")] = async () => {
+    const aparelho = await novoAparelho(tamanho);
+    const { pagina, abrir, ver, botao, arrastar, tocarNaQuadra } = aparelho;
+    const tocarDuas = async (nome) => {
+      await botao(nome).waitFor();
+      await pagina.waitForTimeout(500);
+      const { x, y, width, height } = await botao(nome).boundingBox();
+      await pagina.touchscreen.tap(x + width / 2, y + height / 2);
+      await pagina.waitForTimeout(60);
+      await pagina.touchscreen.tap(x + width / 2, y + height / 2);
+    };
+    await abrir("/como-usar");
+    await pagina.getByRole("radio", { name: "Ala esquerda" }).tap();
+    await tocarDuas("Começar");
+    await pagina.waitForTimeout(500);
+    await ver("Antes de começar");
+    await tocarDuas("Primeiro passo");
+    await ver(/Passo [12] de 3/);
+    while (await botao("Próximo passo").count()) await tocarDuas("Próximo passo");
+    await ver("Passo 3 de 3");
+    await tocarDuas("Agora treine");
+    await pagina.waitForTimeout(500);
+    await ver("Para onde você vai?");
+    for (let i = 1; i <= 3; i++) {
+      await ver(`Passo ${i} de 3`);
+      await tocarDuas("Fico parado");
+      await tocarDuas("Continuar");
+    }
+    await pagina.waitForTimeout(500);
+    await ver("Você já sabe estudar uma tática");
+    await tocarDuas("Aprender a criar");
+    await arrastar(INICIO.E, LEVA.E);
+    await tocarNaQuadra(INICIO.D);
+    await tocarDuas("Dar a bola");
+    await tocarDuas("Pronto");
+    await pagina.waitForTimeout(500);
+    await ver("Você criou um passo");
+    await tocarDuas("Guardar e continuar");
+    await pagina.waitForURL(/\/editar$/);
+    await pagina.waitForTimeout(500);
+    assert.equal((await aparelho.minhas()).length, 1);
+    await botao("1", false).waitFor();
+    aparelho.conferirSilencio();
+  };
+
+  provas[em("a lista: o cartão não pisca nem empurra, e nunca aparece com o convite")] =
+    async () => {
+      const casos = [
+        [{}, NOVO],
+        [{ "prancheta:tutorial": "treinar" }, "Parte 2 de 3 · Treinar"],
+        [{ "prancheta:tutorial": "feito" }, null],
+        [{ "prancheta:tutorial": "dispensado" }, null],
+        [{ "prancheta:posicao": "P" }, null],
+        // De uma tática que já não existe: a marca numa da lista acrescenta uma linha ao cartão dela.
+        [{ "prancheta:estudo:apagada": "2026-01-01T00:00:00.000Z" }, null],
+      ];
+      for (const [guardado, esperado] of casos) {
+        const aparelho = await novoAparelho(tamanho, {
+          guardado: { ...guardado, "prancheta:convite-de-instalar": "dispensado" },
+        });
+        const { pagina, abrir, ver, conferirSilencio } = aparelho;
+        // A primeira pintura tem de ser igual à última: quem manda é a altura do primeiro cartão de tática.
+        await pagina.addInitScript(() => {
+          window.alturas = [];
+          const medir = () => {
+            const tatica = document.querySelector('a[href*="/tatica/"]');
+            const cartao = document.getElementById("cartao-do-tutorial");
+            const visto =
+              cartao && getComputedStyle(cartao).display !== "none"
+                ? getComputedStyle(cartao).visibility === "hidden"
+                  ? "guardando o lugar"
+                  : cartao.innerText.split("\n")[0]
+                : "sem cartão";
+            const agora = tatica && `${visto} ${tatica.getBoundingClientRect().top}`;
+            if (agora && window.alturas.at(-1) !== agora) window.alturas.push(agora);
+            requestAnimationFrame(medir);
+          };
+          medir();
+        });
+        await abrir("/");
+        await ver("Diagonal");
+        if (esperado) await ver(esperado);
+        await pagina.waitForTimeout(800);
+        const { alturas, saltos } = await pagina.evaluate(() => ({
+          alturas: window.alturas,
+          saltos: window.saltos,
+        }));
+        const topos = new Set(alturas.map((altura) => altura.split(" ").at(-1)));
+        assert.equal(topos.size, 1, `a lista andou: ${alturas.join(" | ")}`);
+        const vistos = alturas.map((altura) => altura.replace(/ [\d.]+$/, ""));
+        assert.deepEqual(
+          vistos.filter((visto) => visto !== "guardando o lugar"),
+          [esperado === null ? "sem cartão" : esperado === NOVO ? NOVO : CONTINUE],
+        );
+        assert.deepEqual(saltos, []);
+        conferirSilencio();
+        await aparelho.contexto.close();
+      }
+
+      const aparelho = await novoAparelho(tamanho);
+      const { pagina, abrir, ver, botao, conferirSilencio } = aparelho;
+      await abrir("/");
+      await ver(NOVO);
+      await conferirTela(aparelho, "TutLista", { rola: true });
+      assert.equal(await quantos(aparelho, INSTALAR), 0);
+      // O segundo toque cairia no que subiu para o lugar do cartão.
+      await pagina.waitForTimeout(500);
+      const { x, y } = await botao("Dispensar").boundingBox();
+      await pagina.touchscreen.tap(x + 22, y + 22);
+      await pagina.waitForTimeout(60);
+      await pagina.touchscreen.tap(x + 22, y + 22);
+      await ver(INSTALAR);
+      await pagina.waitForTimeout(600);
+      assert.equal(pagina.url(), `${site}/`);
+      assert.equal(await quantos(aparelho, NOVO), 0);
+      await abrir("/");
+      await ver(INSTALAR);
+      assert.equal(await quantos(aparelho, NOVO), 0);
+      const fim = pagina.getByRole("link", { name: "Como usar o app" });
+      await fim.scrollIntoViewIfNeeded();
+      await conferirTela(aparelho, "TutListaFim", { rola: true });
+      await fim.tap();
+      await ver("Em que posição você joga?");
+      conferirSilencio();
+    };
+
+  provas[em("quem não sabe a posição segue como ala esquerda, sem gravar")] = async () => {
+    const aparelho = await novoAparelho(tamanho);
+    const { abrir, ver, tocar, lerGuardado, botao, pagina } = aparelho;
+    await abrir("/como-usar");
+    await ver("Em que posição você joga?");
+    assert.equal(await botao(/^Começar\. Escolha antes/).isDisabled(), true);
+    await conferirTela(aparelho, "sem-posicao");
+    await tocar("Sou goleiro ou ainda não sei");
+    await assistir(aparelho, "sem");
+    await pagina.getByRole("img", { name: "Você é E, ala esquerda." }).waitFor();
+    const guardado = await lerGuardado();
+    assert.equal(guardado["prancheta:posicao"], undefined);
+    aparelho.conferirSilencio();
+  };
+
+  provas[em("no fim da lista recomeça, com a posição marcada, e recarregar não volta ao começo")] =
+    async () => {
+      const aparelho = await novoAparelho(tamanho, {
+        guardado: { "prancheta:tutorial": "criar", "prancheta:posicao": "P" },
+      });
+      const { abrir, ver, tocar, pagina } = aparelho;
+      await abrir("/");
+      const fim = pagina.getByRole("link", { name: "Como usar o app" });
+      await fim.scrollIntoViewIfNeeded();
+      await fim.tap();
+      await pagina.getByRole("radio", { name: "Pivô", checked: true }).waitFor();
+      await tocar("Começar");
+      await ver("Antes de começar");
+      await tocar("Primeiro passo");
+      await pagina.reload();
+      await ver("Antes de começar");
+      aparelho.conferirSilencio();
+    };
+
+  provas[em("sem internet, depois da primeira visita, o tutorial vai até o fim")] = async () => {
+    const aparelho = await novoAparelho(tamanho);
+    const { abrir, pagina, tocar, minhas, ver } = aparelho;
+    await abrir("/");
+    // O `waitForFunction` não espera promessa: aqui se pergunta de novo até a versão estar toda guardada.
+    const guardou = () =>
+      pagina.evaluate(async (lista) => {
+        const pronta = (await caches.has("prancheta:estado")) && (await caches.match(lista));
+        return Boolean(pronta && navigator.serviceWorker.controller);
+      }, `${site}/versao.json`);
+    for (let i = 0; !(await guardou()); i++) {
+      assert.ok(i < 200, "o app não se guardou no aparelho");
+      await pagina.waitForTimeout(100);
+    }
+    await servidor.mudarRede({ fora: true });
+    try {
+      await comecarPelaLista(aparelho, "E");
+      await assistir(aparelho, "sem-internet");
+      await ver("Para onde você vai?");
+      await pagina.reload();
+      await treinar(aparelho, "E");
+      await tocar("Aprender a criar");
+      await criar(aparelho, "E");
+      await tocar("Guardar e continuar");
+      await pagina.waitForURL(/\/editar$/);
+      assert.equal((await minhas()).length, 1);
+      assert.deepEqual(aparelho.erros, []);
+    } finally {
+      await servidor.mudarRede({});
+    }
+  };
+
+  provas[em("quem pede menos movimento vê a mão parada")] = async () => {
+    for (const reducedMotion of ["reduce", "no-preference"]) {
+      const aparelho = await novoAparelho(tamanho, {
+        reducedMotion,
+        guardado: { "prancheta:tutorial": "criar", "prancheta:posicao": "E" },
+      });
+      await aparelho.abrir("/como-usar");
+      const mao = aparelho.pagina.getByTestId("mao");
+      await mao.waitFor();
+      const lugares = new Set();
+      for (let i = 0; i < 12; i++) {
+        lugares.add(await mao.evaluate((peca) => peca.style.transform));
+        await aparelho.pagina.waitForTimeout(150);
+      }
+      assert.equal(lugares.size === 1, reducedMotion === "reduce", [...lugares].join(" | "));
+    }
+  };
+
+  provas[em("a tática do tutorial não existe fora dele")] = async () => {
+    const aparelho = await novoAparelho(tamanho);
+    const { abrir, ver, pagina } = aparelho;
+    await abrir("/");
+    await ver("Diagonal");
+    await pagina.getByLabel("Buscar tática").fill("como usar");
+    assert.equal(await pagina.locator('a[href*="/tatica/"]').count(), 0);
+    await abrir("/tatica/tutorial");
+    await ver("Esta tática não está aqui");
+  };
+}
+
+let falhas = 0;
+const filtro = process.env.SO ?? "";
+for (const [nome, provar] of Object.entries(provas).filter(([nome]) => nome.includes(filtro))) {
+  try {
+    await provar();
+    console.log(`ok   ${nome}`);
+  } catch (erro) {
+    falhas++;
+    console.log(`FALHOU ${nome}\n${erro.stack}`);
+    if (telas) await fotografarFalha(falhas);
+  }
+  await Promise.all(navegador.contexts().map((contexto) => contexto.close()));
+}
+await navegador.close();
+await servidor.parar();
+process.exit(falhas > 0 ? 1 : 0);
+
+async function fotografarFalha(numero) {
+  const paginas = navegador.contexts().flatMap((contexto) => contexto.pages());
+  for (const [i, pagina] of paginas.entries()) {
+    await pagina.screenshot({ path: join(telas, `falha-${numero}-${i}.png`) }).catch(() => null);
+  }
+}

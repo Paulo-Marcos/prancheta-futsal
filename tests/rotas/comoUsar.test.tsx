@@ -1,0 +1,278 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
+import type { Papel } from "@/dominio/equipe/papeis";
+import type { Ponto } from "@/dominio/quadra/medidas";
+import { esquecerCopias } from "@/infraestrutura/equipe/copiasSemLugar";
+import { contarGravacao } from "@/infraestrutura/equipe/atualizar";
+import { marcarTutorial } from "@/infraestrutura/aparelho/tutorial";
+import { montarServidor, montarTatica } from "./servidorDeMentira";
+
+/** O tutorial inteiro nas telas de verdade: da lista ao editor da tática que a pessoa guardou. */
+
+jest.mock("@/infraestrutura/equipe/configuracao", () => ({ EQUIPE_LIGADA: true }));
+jest.mock("@/infraestrutura/aparelho/conviteDeInstalar", () => ({
+  cabeConvidarParaInstalar: jest.fn(async () => true),
+  dispensarConviteDeInstalar: jest.fn(),
+}));
+
+// Do começo ao fim são muitas telas, e a lista continua montada por baixo.
+jest.setTimeout(20_000);
+
+const NOVO = "Novo por aqui?";
+const CONTINUE = "Continue de onde parou";
+const INSTALAR = "Deixe na tela inicial";
+const TUTORIAL = "prancheta:tutorial";
+
+let pagina: Awaited<ReturnType<typeof renderRouter>>;
+const endereco = () => pagina.getPathnameWithParams();
+const passar = (ms = 1000) => act(async () => jest.advanceTimersByTime(ms));
+async function abrir(initialUrl: string) {
+  pagina = await renderRouter("./app", { initialUrl });
+  await passar();
+  await passar();
+}
+async function tocar(name: string | RegExp, papel: "button" | "link" | "radio" = "button") {
+  await passar();
+  await fireEvent.press((await screen.findAllByRole(papel, { name })).at(-1)!);
+  await passar();
+}
+const ha = (texto: string | RegExp) => screen.queryAllByText(texto).length > 0;
+const ler = (chave: string) => AsyncStorage.getItem(chave);
+const minhas = async () => {
+  const chaves = (await AsyncStorage.getAllKeys()).filter((c) => c.startsWith("prancheta:tatica:"));
+  return Promise.all(chaves.map(async (chave) => JSON.parse((await ler(chave))!)));
+};
+
+async function medirQuadra() {
+  await fireEvent(screen.getAllByTestId("entorno").at(-1)!, "layout", {
+    nativeEvent: { layout: { x: 0, y: 0, width: 224, height: 236 } },
+  });
+}
+/** Um dedo que vai de um ponto a outro, em metros, com a quadra a 10 px por metro. */
+async function arrastar(area: string, de: Ponto, ate = de) {
+  const alvo = screen.getAllByTestId(area).at(-1)!;
+  const px = ([x, y]: Ponto) => [(x + 1.2) * 10, (y + 2) * 10] as const;
+  const toque = ([pageX, pageY]: readonly [number, number]) => ({
+    nativeEvent: { identifier: "0", locationX: px(de)[0], locationY: px(de)[1], pageX, pageY },
+  });
+  await passar();
+  await fireEvent(alvo, "responderGrant", toque(px(de)));
+  await fireEvent(alvo, "responderMove", toque(px(ate)));
+  await fireEvent(alvo, "responderRelease", toque(px(ate)));
+  await passar();
+}
+
+async function criarUmPasso() {
+  await medirQuadra();
+  await arrastar("area-de-arrasto", [3.5, 14], [6, 10]);
+  await arrastar("area-de-arrasto", [16.5, 14]);
+  await tocar("Dar a bola");
+  await tocar("Pronto");
+  expect(ha("Você criou um passo")).toBe(true);
+}
+
+beforeEach(async () => {
+  jest.useFakeTimers({ now: new Date(2026, 11, 21, 15) });
+  esquecerCopias();
+  contarGravacao();
+  marcarTutorial("feito");
+  await passar();
+  await AsyncStorage.clear();
+});
+afterEach(() => jest.useRealTimers());
+
+describe("na lista", () => {
+  it("quem chega vê o convite do tutorial, e o de instalar só depois de dispensar", async () => {
+    await abrir("/");
+    expect(ha(NOVO)).toBe(true);
+    expect(ha(INSTALAR)).toBe(false);
+    await fireEvent.press(screen.getByRole("button", { name: "Dispensar" }));
+    // O segundo de um toque duplo cairia no que subiu para o lugar.
+    const [lista] = screen.container.queryAll(({ type }) => type === "RCTScrollView");
+    expect(lista).toHaveStyle({ pointerEvents: "none" });
+    await passar();
+    expect(ha(NOVO)).toBe(false);
+    expect(ha(INSTALAR)).toBe(true);
+    expect(await ler(TUTORIAL)).toBe("dispensado");
+    expect(ha("Como usar o app")).toBe(true);
+  });
+
+  it("quem saiu no meio continua de onde parou", async () => {
+    await AsyncStorage.setItem(TUTORIAL, "treinar");
+    await abrir("/");
+    expect(ha(CONTINUE)).toBe(true);
+    expect(ha("Parte 2 de 3 · Treinar")).toBe(true);
+    expect(ha(INSTALAR)).toBe(false);
+    await tocar(/Continue de onde parou/, "link");
+    expect(ha("Para onde você vai?")).toBe(true);
+    await tocar("Sair");
+    expect(endereco()).toBe("/");
+    expect(ha(CONTINUE)).toBe(true);
+  });
+
+  it("quem já usa o app não é novo, e acha o tutorial no fim da lista", async () => {
+    await AsyncStorage.setItem("prancheta:posicao", "P");
+    await abrir("/");
+    expect(ha(NOVO)).toBe(false);
+    await tocar("Como usar o app", "link");
+    expect(screen.getByRole("radio", { name: "Pivô" })).toBeChecked();
+  });
+
+  it("na equipe ainda sem táticas não há lista para fechar", async () => {
+    const servidor = montarServidor("dono");
+    await servidor.entrar();
+    await AsyncStorage.setItem(TUTORIAL, "feito");
+    await abrir("/");
+    expect(ha("A equipe ainda não tem táticas")).toBe(true);
+    expect(ha("Como usar o app")).toBe(false);
+  });
+
+  it("a tática do tutorial não é de ninguém", async () => {
+    await abrir("/");
+    await fireEvent.changeText(screen.getByLabelText("Buscar tática"), "como usar");
+    expect(screen.queryAllByRole("link", { name: /^Como usar(?! o app)/ })).toEqual([]);
+    expect(ha(/^Nada/)).toBe(true);
+    await screen.unmount();
+    await abrir("/tatica/tutorial");
+    expect(ha("Esta tática não está aqui")).toBe(true);
+  });
+});
+
+async function assistir() {
+  await medirQuadra();
+  await tocar("Primeiro passo");
+  for (let passo = 2; passo <= 3; passo++) {
+    await passar(3000);
+    await tocar("Próximo passo");
+  }
+  await passar(3000);
+}
+
+async function conferirResposta(resultado: string | RegExp, licao: string) {
+  expect(ha(resultado)).toBe(true);
+  expect(ha(licao)).toBe(true);
+  await tocar("Continuar");
+}
+
+it("assiste, treina, e já pode parar sem ter criado nada", async () => {
+  await abrir("/como-usar");
+  await tocar("Ala esquerda", "radio");
+  await tocar("Começar");
+  expect(await ler("prancheta:posicao")).toBe("E");
+  expect(await ler(TUTORIAL)).toBe("assistir");
+  expect(ha("Amarelo é você, azul é a sua equipe e X é o adversário.")).toBe(true);
+  expect(screen.queryAllByRole("button", { name: /^Opções/ })).toEqual([]);
+  await assistir();
+  await tocar("Agora treine");
+  expect(await ler(TUTORIAL)).toBe("treinar");
+  expect(screen.queryAllByRole("button", { name: /^Opções/ })).toEqual([]);
+  await medirQuadra();
+  // Com o roteador de teste as peças não andam, e a quadra só aceita o toque da primeira vez.
+  await arrastar("area-de-toque", [6.6, 11]);
+  await conferirResposta("Certo, a 0,6 m do combinado", "Até 2 m de distância conta como certo.");
+  await tocar("Fico parado");
+  await conferirResposta(
+    "Certo, você fica parado",
+    "Nem todo passo é de correr. Guardar o lugar também conta.",
+  );
+  await tocar("Fico parado");
+  await conferirResposta(
+    /do combinado$/,
+    "Neste passo você sai do lugar: vá até o círculo tracejado.",
+  );
+  expect(ha("Você já sabe estudar uma tática")).toBe(true);
+  expect(await ler(TUTORIAL)).toBe("feito");
+  await tocar("Ver as táticas");
+  expect(endereco()).toBe("/");
+  expect(ha(CONTINUE)).toBe(false);
+  // Treinar no tutorial não marca estudo nem cria nada.
+  expect(new Set(await AsyncStorage.getAllKeys())).toEqual(
+    new Set(["prancheta:posicao", TUTORIAL]),
+  );
+});
+
+it("quem é do gol, ou não sabe, segue como ala esquerda sem gravar posição", async () => {
+  await abrir("/como-usar");
+  const comecar = screen.getByRole("button", { name: "Começar. Escolha antes a sua posição." });
+  expect(comecar).toBeDisabled();
+  await tocar("Sou goleiro ou ainda não sei");
+  await assistir();
+  // No último passo só E corre.
+  expect(ha("Passo 3 de 3")).toBe(true);
+  expect(ha("Você corre")).toBe(true);
+  expect(await ler("prancheta:posicao")).toBeNull();
+});
+
+describe("guardar o passo", () => {
+  beforeEach(() => AsyncStorage.setItem(TUTORIAL, "criar"));
+
+  it("cria uma tática da pessoa, uma vez só, e abre o editor nela", async () => {
+    await AsyncStorage.setItem(
+      "prancheta:tatica:m1",
+      JSON.stringify(montarTatica("m1", "Minha tática")),
+    );
+    await abrir("/como-usar");
+    await criarUmPasso();
+    expect(await ler(TUTORIAL)).toBe("feito");
+    expect(await minhas()).toHaveLength(1);
+    const guardar = screen.getByRole("button", { name: "Guardar e continuar" });
+    await fireEvent.press(guardar);
+    await fireEvent.press(guardar);
+    await passar();
+    const nova = (await minhas()).find(({ id }) => id !== "m1");
+    expect(await minhas()).toHaveLength(2);
+    expect(nova.nome).toBe("Minha tática 2");
+    expect(nova.variantes[0].desenho.passos).toEqual([
+      { texto: "", movimentos: { E: { ate: [6, 10] } }, bola: "D" },
+    ]);
+    expect(endereco()).toBe(`/tatica/${nova.id}/editar`);
+  });
+
+  it("Ver as táticas sai sem gravar", async () => {
+    await abrir("/como-usar");
+    await criarUmPasso();
+    await tocar("Ver as táticas");
+    expect(endereco()).toBe("/");
+    expect(await minhas()).toEqual([]);
+  });
+
+  it("se o aparelho não guarda, diz e deixa tentar de novo", async () => {
+    await abrir("/como-usar");
+    await criarUmPasso();
+    const gravar = jest.mocked(AsyncStorage.setItem).getMockImplementation()!;
+    jest.mocked(AsyncStorage.setItem).mockRejectedValue(new Error("cheio"));
+    await tocar("Guardar e continuar");
+    jest.mocked(AsyncStorage.setItem).mockImplementation(gravar);
+    expect(ha(/O aparelho não guardou/)).toBe(true);
+    expect(endereco()).toBe("/como-usar");
+    await tocar("Guardar e continuar");
+    expect(await minhas()).toHaveLength(1);
+  });
+
+  async function naEquipe(papel: Papel) {
+    const servidor = montarServidor(papel);
+    servidor.por(montarTatica("a1", "Saída nossa"));
+    await servidor.entrar();
+    await abrir("/como-usar");
+    await criarUmPasso();
+    return servidor.estado;
+  }
+
+  it("na equipe, avisa que é nela, e só grava quando a pessoa pede", async () => {
+    const estado = await naEquipe("editor");
+    expect(ha("Quer guardar na sua equipe e continuar a tática daqui?")).toBe(true);
+    expect(estado.gravadas).toEqual([]);
+    await tocar("Guardar e continuar");
+    expect(estado.gravadas).toMatchObject([{ documento: { nome: "Minha tática" } }]);
+    expect(await minhas()).toEqual([]);
+  });
+
+  it("na equipe, quem não cria táticas só volta para elas", async () => {
+    const estado = await naEquipe("atleta");
+    expect(ha("É assim que se monta uma tática, um passo de cada vez.")).toBe(true);
+    expect(screen.queryByRole("button", { name: "Guardar e continuar" })).toBeNull();
+    await tocar("Ver as táticas");
+    expect(endereco()).toBe("/");
+    expect(estado.gravadas).toEqual([]);
+  });
+});

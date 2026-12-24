@@ -56,7 +56,9 @@ acesso para todos e sem desculpa.
 
 ### Primeiro contato
 
-- Equipe de exemplo completa, aberta antes do login, com o tutorial dentro dela.
+- Equipe de exemplo completa, aberta antes do login.
+- Tutorial "Como usar", com uma tática só dele: a pessoa assiste, treina e cria um passo nas telas do próprio app. Convida
+  quem chega, continua de onde parou e fica no fim da lista. Ver [design.md](design.md#como-usar).
 - Página de instalação por link: ícone na tela inicial no iPhone e no Android.
 - O que já foi aberto continua legível sem sinal. Na equipe, a mudança só vale
   para todos com conexão; sem ela, espera no aparelho de quem mudou.

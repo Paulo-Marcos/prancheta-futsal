@@ -204,6 +204,30 @@ para nesse passo e diz o que falta.
 Os tipos de referência ficam em `src/dominio/tatica/tipos.ts`, em grupos. A lista é aberta: a pessoa cria os
 que faltarem, e o filtro da lista mostra só os tipos que têm tática.
 
+## Como usar
+
+O tutorial é feito nas telas do app, com uma tática que só existe nele (rota `/como-usar`): não entra na lista, na busca,
+em treino nem em link. São três partes, com "Sair" no lugar da seta de voltar: **Assistir** e **Treinar** são as telas da
+tática, sem a aba de opções; **Criar um passo** é o editor, com uma tarefa de cada vez.
+
+- **O cartão marinho** abre a lista. "Novo por aqui?" é para quem não tem no aparelho tática própria, estudo ou arquivada,
+  treino nem posição escolhida; o que é da equipe não conta. "Continue de onde parou" diz a parte. Quem termina de treinar
+  já fez o tutorial, mesmo sem criar. "Como usar o app", no fim da lista, fica sempre e recomeça; na
+  equipe ainda sem táticas não há lista, e ele não aparece.
+- **Um convite de cada vez**: o de instalar espera o tutorial ser feito ou dispensado.
+- **O cartão vem na página exportada**, para não empurrar a lista. Um script no `<head>` o tira de quem não é novo e, para
+  quem parou no meio, guarda o lugar, que é do mesmo tamanho.
+- **O anel azul claro** em volta de um botão (`DESTAQUE`) aponta o próximo toque: 5 px, azul a 24%, sem piscar.
+- **A mão** repete o arrasto até a peça sair do lugar. Para quem pede menos movimento, fica parada.
+- **O apagado diz por quê** a quem usa leitor de tela: "Pronto. Falta o passe." Apagado é fundo claro com texto suave, que
+  ainda se lê, e não o texto claro do desenho.
+- **Treinar ensina em vez de contar**: no lugar do texto do passo, uma frase por tipo de resposta (`frases.ts`).
+- **Guardar e continuar** cria a tática onde a pessoa já cria as outras. Na equipe, a pergunta diz que é nela; quem não
+  cria táticas ali só vê "Ver as táticas".
+
+Diferenças do desenho: as três ferramentas ficam apagadas quando não são a da vez, também na tarefa do passe; a bola do
+chute entra 40 cm mais para dentro, porque no desenho cruzava a linha por fora da trave.
+
 ## Compartilhar por link
 
 | Tela                | Endereço                               | Desenho                                                                        |
@@ -347,5 +371,7 @@ O que já virou código, capturado da versão web, ao lado do desenho.
 ![Atividade, item e opções: desenho e app](design/app/comparacao-treinos-folhas.webp)
 ![Treino e cancelado: desenho e app](design/app/comparacao-treinos-treino.webp)
 ![Dia sem treino, dia, hora e copiar: desenho e app](design/app/comparacao-treinos-dia-e-hora.webp)
+![Como usar, da lista a Treinar: desenho e app](design/app/comparacao-como-usar.webp)
+![Como usar, criar um passo: desenho e app](design/app/comparacao-como-usar-criar.webp)
 
 As demais estão em [design/app](design/app/).

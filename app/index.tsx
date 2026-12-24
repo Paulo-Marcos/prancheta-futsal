@@ -1,6 +1,7 @@
 import Head from "expo-router/head";
 import { useEffect } from "react";
 import { ComAbas } from "@/compartilhado/controles/ComAbas";
+import { useSurdez } from "@/compartilhado/controles/useEcoDoToque";
 import { FaltouParteDoApp } from "@/compartilhado/lugar/FaltouParteDoApp";
 import { podeEditar } from "@/compartilhado/lugar/lugar";
 import { pacote } from "@/compartilhado/lugar/pacote";
@@ -11,6 +12,8 @@ import { useTaticasGuardadas } from "@/features/editor/useTaticasGuardadas";
 import { TATICAS_DE_EXEMPLO } from "@/features/exemplo/taticas";
 import { ConviteDeInstalar } from "@/features/instalar/ConviteDeInstalar";
 import { TelaDeTaticas } from "@/features/taticas/TelaDeTaticas";
+import { CartaoDoTutorial, LinkDoTutorial } from "@/features/tutorial/CartaoDoTutorial";
+import { useTutorial } from "@/features/tutorial/useTutorial";
 import { mostrarOsCartoes } from "@/infraestrutura/aparelho/arquivadasNaAbertura";
 
 export default function Inicio() {
@@ -19,14 +22,17 @@ export default function Inicio() {
     if (leitura !== "lendo") mostrarOsCartoes();
   }, [leitura]);
   const lida = typeof leitura === "string" ? null : leitura;
+  const tutorial = useTutorial();
+  const { surda, ensurdecer } = useSurdez();
   const equipe = useEquipeDaLista(leitura === "lendo", lugar);
   const naEquipe = equipe !== null;
   // A pessoa tem equipe e ela não abriu: mostrar a lista de quem não tem esconderia isso.
   const faltou = leitura === "faltou parte";
   const daEquipe =
     lugar && pacote().montarLista({ lugar, lista: "táticas", lida, reler: tentarDeNovo });
-  // Um aviso de cada vez: o que a lista da equipe diz vem antes deste.
-  const cabeConvite = leitura !== "lendo" && !faltou && !daEquipe?.avisa;
+  // Um aviso de cada vez: primeiro o que a lista da equipe diz, depois o tutorial, e por último instalar.
+  const semAviso = !faltou && !daEquipe?.avisa;
+  const cabeInstalar = semAviso && leitura !== "lendo" && tutorial === "fora";
   return (
     <>
       <Head>
@@ -56,9 +62,12 @@ export default function Inicio() {
                 {!faltou && (
                   <AvisoDeLeitura leitura={leitura} naEquipe={naEquipe} aoTentar={tentarDeNovo} />
                 )}
-                {cabeConvite && <ConviteDeInstalar />}
+                {semAviso && <CartaoDoTutorial tutorial={tutorial} aoDispensar={ensurdecer} />}
+                {cabeInstalar && <ConviteDeInstalar />}
               </>
             }
+            fim={<LinkDoTutorial />}
+            semToque={surda}
           />
         )}
       </ComAbas>
