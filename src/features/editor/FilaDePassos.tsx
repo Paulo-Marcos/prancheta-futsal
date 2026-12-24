@@ -49,13 +49,20 @@ export function FilaDePassos(props: Props) {
   );
 }
 
-type PassoProps = { nome: string; rotulo: string; aberto: boolean; ao: () => void };
+type PassoProps = {
+  nome: string;
+  rotulo: string;
+  aberto: boolean;
+  /** Sem isto só mostra: é o tutorial, em que há um passo só e nada para onde ir. */
+  ao?: () => void;
+};
 
-function Passo({ nome, rotulo, aberto, ao }: PassoProps) {
+export function Passo({ nome, rotulo, aberto, ao }: PassoProps) {
   return (
     <Pressable
       role="button"
       aria-label={aberto ? `${rotulo}, aberto` : rotulo}
+      disabled={!ao}
       onPress={ao}
       style={[estilos.passo, nome === "Início" && estilos.inicio, aberto && estilos.aberto]}
     >
