@@ -1,4 +1,5 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { NaoGuardou } from "@/compartilhado/controles/NaoGuardou";
 import { esperarOEco, useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
@@ -31,17 +32,32 @@ export function PassoMontado({ topo, desenho, voce, guardar, comFoco, aoSair }: 
   const { ehEco } = useEcoDoToque(true);
   const { ouvir } = usePeloTeclado(comFoco);
   const [falha, setFalha] = useState<string | null>(null);
-  const guardando = useRef(false);
+  const [guardando, setGuardando] = useState(false);
+  const ocupado = useRef(false);
+  /** Na equipe a resposta pode demorar, e a pessoa sai antes dela. */
+  const aqui = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      aqui.current = true;
+      return () => void (aqui.current = false);
+    }, []),
+  );
 
-  /** Uma vez só, e só sai depois que o segundo de um toque duplo já não cai no editor. */
+  /**
+   * Uma vez só, e só segue depois que o segundo de um toque duplo já não cai no editor. Quem saiu não é
+   * trazido de volta: o que a equipe não recebeu fica no aparelho, e a lista mostra.
+   */
   async function continuar({ guardar: gravar, aoGuardar }: Guardar) {
-    if (ehEco() || guardando.current) return;
-    guardando.current = true;
+    if (ehEco() || ocupado.current) return;
+    ocupado.current = true;
+    setGuardando(true);
     const recusa = await tentarGuardar(() => gravar(desenho));
+    if (recusa === null) await esperarOEco();
+    if (!aqui.current) return;
+    if (recusa === null) return aoGuardar();
+    ocupado.current = false;
+    setGuardando(false);
     setFalha(recusa);
-    if (recusa !== null) return void (guardando.current = false);
-    await esperarOEco();
-    aoGuardar();
   }
 
   return (
@@ -56,13 +72,18 @@ export function PassoMontado({ topo, desenho, voce, guardar, comFoco, aoSair }: 
       <NaoGuardou falha={falha} />
       {guardar && (
         <Botao comFoco={comFoco} aoTocar={() => void continuar(guardar)}>
-          Guardar e continuar
+          {/* No aparelho é na hora. */}
+          {guardando && guardar.naEquipe ? "Guardando…" : "Guardar e continuar"}
         </Botao>
       )}
       <Botao
         tipo={guardar && "secundario"}
         comFoco={comFoco && !guardar}
-        aoTocar={() => !ehEco() && !guardando.current && aoSair()}
+        aoTocar={() => {
+          if (ehEco()) return;
+          aqui.current = false;
+          aoSair();
+        }}
       >
         Ver as táticas
       </Botao>

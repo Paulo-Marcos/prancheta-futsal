@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { router } from "expo-router";
 import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
 import type { Papel } from "@/dominio/equipe/papeis";
 import type { Ponto } from "@/dominio/quadra/medidas";
@@ -310,14 +311,42 @@ describe("guardar o passo", () => {
     expect(await minhas()).toHaveLength(1);
   });
 
-  async function naEquipe(papel: Papel) {
+  async function naEquipe(papel: Papel, antesDeGravar = async () => {}) {
     const servidor = montarServidor(papel);
+    const { conteudoDe } = servidor.servidor;
+    servidor.servidor.conteudoDe = (pessoaId) => {
+      const conteudo = conteudoDe(pessoaId);
+      const gravarTatica: typeof conteudo.gravarTatica = async (...pedido) => {
+        await antesDeGravar();
+        return conteudo.gravarTatica(...pedido);
+      };
+      return { ...conteudo, gravarTatica };
+    };
     servidor.por(montarTatica("a1", "Saída nossa"));
     await servidor.entrar();
-    await abrir("/como-usar");
+    await abrir("/");
+    await act(async () => router.push("/como-usar"));
+    await passar();
     await criarUmPasso();
     return servidor.estado;
   }
+
+  /** A resposta de gravar só chega quando o teste solta. */
+  async function guardarComRedeRuim() {
+    let soltar = () => {};
+    const espera = new Promise<void>((pronto) => (soltar = pronto));
+    const estado = await naEquipe("editor", () => espera);
+    await tocar("Guardar e continuar");
+    return {
+      estado,
+      async soltar() {
+        await act(async () => soltar());
+        await passar();
+        await passar();
+      },
+    };
+  }
+  const PENDENTE = "Você criou Minha tática";
 
   it("na equipe, avisa que é nela, e só grava quando a pessoa pede", async () => {
     const estado = await naEquipe("editor");
@@ -326,6 +355,56 @@ describe("guardar o passo", () => {
     await tocar("Guardar e continuar");
     expect(estado.gravadas).toMatchObject([{ documento: { nome: "Minha tática" } }]);
     expect(await minhas()).toEqual([]);
+  });
+
+  it("com a rede ruim, diz que está guardando, e só então abre o editor", async () => {
+    const { estado, soltar } = await guardarComRedeRuim();
+    expect(ha("Guardando…")).toBe(true);
+    await tocar("Guardando…");
+    expect(endereco()).toBe("/como-usar");
+    await soltar();
+    expect(estado.gravadas).toHaveLength(1);
+    expect(endereco()).toMatch(/^\/tatica\/.+\/editar$/);
+  });
+
+  it.each([
+    ["por Ver as táticas", () => tocar("Ver as táticas")],
+    [
+      "pelo voltar do navegador",
+      async () => {
+        await act(async () => router.back());
+        await passar();
+      },
+    ],
+  ])("quem sai %s enquanto guarda não é levado ao editor depois", async (_, sair) => {
+    const { estado, soltar } = await guardarComRedeRuim();
+    await sair();
+    expect(endereco()).toBe("/");
+    // Até a equipe confirmar, está no aparelho, e a lista diz.
+    expect(ha(PENDENTE)).toBe(true);
+    await soltar();
+    expect(endereco()).toBe("/");
+    expect(estado.gravadas).toHaveLength(1);
+    // Quem tocar nela para enviar, já enviada, não faz outra.
+    await tocar(/^Você criou Minha tática/);
+    expect(estado.gravadas).toHaveLength(1);
+    expect(ha(PENDENTE)).toBe(false);
+    expect(ha("Minha tática")).toBe(true);
+  });
+
+  it("a recusa que chega depois da saída fica na lista, para enviar de novo", async () => {
+    const { estado, soltar } = await guardarComRedeRuim();
+    await tocar("Ver as táticas");
+    estado.recusa = "sem_internet";
+    await soltar();
+    expect(endereco()).toBe("/");
+    expect(estado.gravadas).toEqual([]);
+    expect(ha(PENDENTE)).toBe(true);
+    expect(ha("A equipe ainda não vê. Toque para enviar.")).toBe(true);
+    estado.recusa = null;
+    await tocar(/^Você criou Minha tática/);
+    expect(estado.gravadas).toHaveLength(1);
+    expect(ha(PENDENTE)).toBe(false);
   });
 
   it("na equipe, quem não cria táticas só volta para elas", async () => {
