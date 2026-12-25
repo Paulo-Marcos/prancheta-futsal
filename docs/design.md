@@ -214,20 +214,27 @@ tática, sem a aba de opções; **Criar um passo** é o editor, com uma tarefa d
   treino nem posição escolhida; o que é da equipe não conta. "Continue de onde parou" diz a parte. Quem termina de treinar
   já fez o tutorial, mesmo sem criar. "Como usar o app", no fim da lista, fica sempre e recomeça; na
   equipe ainda sem táticas não há lista, e ele não aparece.
-- **Um convite de cada vez**: o de instalar espera o tutorial ser feito ou dispensado.
+- **Recarregar** continua na mesma parte, e em "Você já sabe estudar uma tática" fica ali. O passo montado e não guardado
+  não volta: "Criar um passo" recomeça. Quem segue sem dizer a posição é a ala esquerda até o fim, mesmo que tenha outra
+  escolhida no app.
+- **Um convite de cada vez**: o de instalar espera o tutorial ser feito ou dispensado. Na equipe, o cartão dá a vez às
+  mudanças por enviar, mas fica embaixo da faixa "Sem internet": que não há sinal só se sabe com a lista já à vista.
 - **O cartão vem na página exportada**, para não empurrar a lista. Um script no `<head>` o tira de quem não é novo e, para
-  quem parou no meio, guarda o lugar, que é do mesmo tamanho.
+  quem parou no meio, guarda o lugar, que é do mesmo tamanho. Numa equipe, ele e "Como usar o app" esperam a lista.
 - **O anel azul claro** em volta de um botão (`DESTAQUE`) aponta o próximo toque: 5 px, azul a 24%, sem piscar.
 - **A mão** repete o arrasto até a peça sair do lugar. Para quem pede menos movimento, fica parada.
 - **O passe é o do editor**, com os mesmos toques: "Dar a bola", a pergunta "Quem recebe?" e a peça. Uma prova faz a mesma
-  sequência nos dois e compara o desenho. Só D vale; outra peça ou um ponto vazio dizem onde tocar.
+  sequência nos dois e compara o desenho. Só D vale, mesmo com outra peça em cima; tocar em outra ou num ponto vazio diz
+  onde tocar.
 - **O anel de quem recebe** só aparece com a pergunta aberta: branco, tracejado, 1,75 m de raio, por fora do anel amarelo
   de "você", que também pode ser D. Fica também pelo teclado, onde no editor só a mira aponta.
 - **O apagado diz por quê** a quem usa leitor de tela: "Pronto. Falta o passe." Apagado é fundo claro com texto suave, que
   ainda se lê, e não o texto claro do desenho.
 - **Treinar ensina em vez de contar**: no lugar do texto do passo, uma frase por tipo de resposta (`frases.ts`).
+  Ela aponta a seta amarela, e não o círculo tracejado: quando a peça para, o tracejado que se vê é o de onde ela saiu.
 - **Guardar e continuar** cria a tática onde a pessoa já cria as outras. Na equipe, a pergunta diz que é nela; quem não
-  cria táticas ali só vê "Ver as táticas".
+  cria táticas ali só vê "Ver as táticas". Enquanto a equipe não responde, o botão diz "Guardando…" e dá para sair: quem
+  sai não é trazido de volta, e a lista mostra o que a equipe ainda não recebeu.
 
 Diferenças do desenho: "Curvar" e "Bloquear" ficam apagados também na hora de tocar em "Dar a bola"; a bola do
 chute entra 40 cm mais para dentro, porque no desenho cruzava a linha por fora da trave.
@@ -310,7 +317,8 @@ o que muda é o lugar, escolhido no topo de Táticas e de Treinos. Sem equipe, o
 - **"Estudaram 3 de 5"** conta todas as pessoas da equipe, também técnico e editores. Sem leitura nesta abertura não há
   número, nem uma estimativa: a linha vira "Quem estudou".
 - **O painel do seletor** diz o que troca: "Ver táticas de" em Táticas, "Ver treinos de" em Treinos.
-- **Um aviso de cada vez:** com faixa, mudança por enviar ou equipe vazia, "Deixe na tela inicial" espera.
+- **Um aviso de cada vez:** com faixa, mudança por enviar ou equipe vazia, "Deixe na tela inicial" espera. O cartão do
+  tutorial só espera as duas últimas.
 - **Quem estudou** começa por quem falta.
 - **Em Levar**, vem marcado o que não pede escolha. Treino que já passou e tática que a equipe apagou vêm sem marca, com
   o motivo embaixo do nome.
