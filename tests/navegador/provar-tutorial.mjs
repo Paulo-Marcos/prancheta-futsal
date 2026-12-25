@@ -307,7 +307,7 @@ for (const tamanho of TAMANHOS) {
       assert.equal((await lerGuardado())["prancheta:posicao"], posicao);
       await assistir(aparelho, posicao);
       await treinar(aparelho, posicao);
-      assert.equal((await lerGuardado())["prancheta:tutorial"], "feito");
+      assert.equal((await lerGuardado())["prancheta:tutorial"], "estudou");
       await tocar("Aprender a criar");
       await criar(aparelho, posicao);
       assert.deepEqual(await minhas(), []);
