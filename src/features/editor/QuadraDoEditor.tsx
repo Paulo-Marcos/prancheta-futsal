@@ -1,4 +1,4 @@
-import { useReducer } from "react";
+import { useReducer, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSharedValue } from "react-native-reanimated";
 import { Circle, Path } from "react-native-svg";
@@ -19,6 +19,7 @@ import {
   type Bola,
   type Desenho,
   type Peca,
+  type Posicao,
 } from "@/dominio/jogada/jogada";
 import { pontoDaBola, quadroApos } from "@/dominio/jogada/quadro";
 import { descreverLugar } from "@/dominio/quadra/lugar";
@@ -51,6 +52,12 @@ type Props = {
   aoTerminarCurva: () => void;
   /** Quem vem pelo teclado segue para o que acabou de aparecer na quadra. */
   peloTeclado: boolean;
+  /** No tutorial, quem a pessoa é. No editor todas são da equipe, e nenhuma é "você". */
+  voce?: Posicao | null;
+  /** No tutorial, a única peça que responde, mesmo com outra por cima. Dar a bola a outra vale como ponto. */
+  so?: Peca | null;
+  /** Por cima das peças, sem segurar o toque. */
+  dica?: (pixelsPorMetro: number) => ReactNode;
 };
 
 type Lugar = [Peca, Ponto];
@@ -60,7 +67,7 @@ type Lugar = [Peca, Ponto];
  * leva uma peça, só o transform dela muda.
  */
 export function QuadraDoEditor(props: Props) {
-  const { desenho, passo, modo, escolhida, peloTeclado } = props;
+  const { desenho, passo, modo, escolhida, peloTeclado, voce = null, so, dica } = props;
   const { aoTocar, aoMover, aoCurvar, aoDarABola, aoTerminarCurva } = props;
   const parte = parteDe(desenho);
   const medida = useMedidaDaQuadra(parte);
@@ -73,6 +80,7 @@ export function QuadraDoEditor(props: Props) {
   const pecas = Object.entries(quadro.pecas) as Lugar[];
   const nossas = pecas.filter(([peca]) => !ehAdversario(peca));
   const adversarios = pecas.filter(([peca]) => ehAdversario(peca));
+  const responde = ([peca]: Lugar) => so === undefined || peca === so;
   const ehDestino = (peca: Peca) => podeReceber(desenho, quemPassa, peca);
   const recebem = [...nossas, ...adversarios].filter(([peca]) => ehDestino(peca));
   const alca = modo === "curvar" && escolhida ? alcaDaCurva(desenho, passo, escolhida) : null;
@@ -85,8 +93,10 @@ export function QuadraDoEditor(props: Props) {
   }
 
   function temAnel(peca: Peca): boolean {
-    // Pelo teclado quem aponta é a mira.
-    if (modo === "bola") return !peloTeclado && peca !== quemPassa && ehDestino(peca);
+    // Pelo teclado quem aponta é a mira. No tutorial, é a dica.
+    if (modo === "bola") {
+      return so === undefined && !peloTeclado && peca !== quemPassa && ehDestino(peca);
+    }
     return peca === escolhida;
   }
 
@@ -94,7 +104,7 @@ export function QuadraDoEditor(props: Props) {
     const comum = { arrasto, vez, pixelsPorMetro };
     const peca = ([id, ponto]: Lugar) => (
       <PecaSolta key={id} id={id} ponto={ponto} {...comum}>
-        <DesenhoDaPeca peca={id} voce={null} />
+        <DesenhoDaPeca peca={id} voce={voce} />
         {temAnel(id) && <Anel />}
       </PecaSolta>
     );
@@ -102,8 +112,8 @@ export function QuadraDoEditor(props: Props) {
       <>
         {adversarios.map(peca)}
         <Folha>
-          <Setas desenho={desenho} passo={passo} voce={null} />
-          <Bloqueio desenho={desenho} passo={passo} voce={null} />
+          <Setas desenho={desenho} passo={passo} voce={voce} />
+          <Bloqueio desenho={desenho} passo={passo} voce={voce} />
         </Folha>
         {nossas.map(peca)}
         <PecaSolta
@@ -119,22 +129,26 @@ export function QuadraDoEditor(props: Props) {
             <Alca />
           </PecaSolta>
         )}
+        {dica?.(pixelsPorMetro)}
       </>
     );
   };
 
   const alvosDoTeclado = (pixelsPorMetro: number) => (
     <View id="pecas-da-quadra" style={estilos.alvos}>
-      {(modo === "bola" ? recebem : [...nossas, ...adversarios]).map(([id, ponto]) => (
-        <AlvoDoTeclado
-          key={id}
-          nome={descrever(id, ponto)}
-          ponto={ponto}
-          pixelsPorMetro={pixelsPorMetro}
-          aoConfirmar={() => (modo === "bola" ? aoDarABola(id) : aoTocar(id))}
-          aoAndar={modo === "bola" ? undefined : (destino) => aoMover(id, destino, true)}
-        />
-      ))}
+      {(modo === "bola" ? recebem : [...nossas, ...adversarios])
+        .filter(responde)
+        .map(([id, ponto]) => (
+          <AlvoDoTeclado
+            key={id}
+            nome={descrever(id, ponto)}
+            ponto={ponto}
+            pixelsPorMetro={pixelsPorMetro}
+            aoConfirmar={() => (modo === "bola" ? aoDarABola(id) : aoTocar(id))}
+            aoAndar={modo === "bola" ? undefined : (destino) => aoMover(id, destino, true)}
+            comFoco={peloTeclado && id === so && id === voce}
+          />
+        ))}
       {alca && (
         <AlvoDoTeclado
           nome="Curva da corrida"
@@ -178,7 +192,9 @@ export function QuadraDoEditor(props: Props) {
             {modo === "bola" ? (
               <AreaDeToque
                 larguraEmPixels={largura}
-                aoTocar={(ponto) => aoDarABola(maisPerto(recebem, ponto, raio)?.[0] ?? ponto)}
+                aoTocar={(ponto) =>
+                  aoDarABola(maisPerto(recebem.filter(responde), ponto, raio)?.[0] ?? ponto)
+                }
                 inicioDaMira={dentroDaQuadra(pontoDaBola(quadro, parte), parte)}
                 comFoco={peloTeclado}
                 tom="linha"
@@ -192,7 +208,7 @@ export function QuadraDoEditor(props: Props) {
                 pixelsPorMetro={pixelsPorMetro}
                 acharAlvo={(ponto) => {
                   if (alca && distancia(alca, ponto) <= raio) return { alvo: "alca", ponto: alca };
-                  const achada = maisPerto(pecas, ponto, raio);
+                  const achada = maisPerto(pecas.filter(responde), ponto, raio);
                   return achada && { alvo: achada[0], ponto: achada[1] };
                 }}
                 aoSoltar={soltar}

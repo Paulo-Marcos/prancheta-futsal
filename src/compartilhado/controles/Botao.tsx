@@ -19,6 +19,8 @@ type Props = {
   comSeta?: boolean;
   /** Presente no botão que liga e desliga: o leitor de tela ouve se está ligado. */
   ligado?: boolean;
+  /** Presente quando ainda não dá para tocar: apaga o botão, e o leitor de tela ouve por quê. */
+  porQueNao?: string;
   /** Nasce em foco, para quem vem pelo teclado. */
   comFoco?: boolean;
   /** Para a tela levar o foco até aqui depois. */
@@ -43,6 +45,7 @@ export function Botao(props: Props) {
     icone,
     comSeta,
     ligado,
+    porQueNao,
     comFoco = false,
     ref,
     style,
@@ -50,10 +53,13 @@ export function Botao(props: Props) {
   const proprio = useRef<ComponentRef<typeof View>>(null);
   const botao = ref ?? proprio;
   useFocoAoAbrir(botao, comFoco);
+  const apagado = porQueNao !== undefined;
+  const cor = apagado ? cores.suave : COR_DO_TEXTO[tipo];
   return (
     <Pressable
       ref={botao}
       role="button"
+      {...(apagado && { disabled: true, "aria-label": `${children}. ${porQueNao}` })}
       {...(ligado !== undefined && dizerLigado(ligado))}
       onPress={aoTocar}
       style={({ pressed }) => [
@@ -61,20 +67,16 @@ export function Botao(props: Props) {
         tipo !== "principal" && estilos[tipo],
         pressed && estilos.pressionado,
         style,
+        apagado && estilos.apagado,
       ]}
     >
       {icone && (
-        <Icone
-          nome={icone}
-          cor={COR_DO_TEXTO[tipo]}
-          tamanho={20}
-          espessura={tipo === "feito" ? 3 : undefined}
-        />
+        <Icone nome={icone} cor={cor} tamanho={20} espessura={tipo === "feito" ? 3 : undefined} />
       )}
-      <Texto tamanho={16} peso={700} cor={COR_DO_TEXTO[tipo]} numberOfLines={1}>
+      <Texto tamanho={16} peso={700} cor={cor} numberOfLines={1}>
         {children}
       </Texto>
-      {comSeta && <Icone nome="avanca" cor={COR_DO_TEXTO[tipo]} />}
+      {comSeta && <Icone nome="avanca" cor={cor} />}
     </Pressable>
   );
 }
@@ -127,6 +129,7 @@ const estilos = StyleSheet.create({
   texto: { minHeight: alturas.toque, backgroundColor: "transparent" },
   feito: { backgroundColor: cores.okFundo },
   definitivo: { backgroundColor: cores.erro },
+  apagado: { backgroundColor: cores.azulApagado },
   quadrado: { width: alturas.botao, height: alturas.botao, paddingHorizontal: 0 },
   pressionado: { opacity: 0.8 },
 });

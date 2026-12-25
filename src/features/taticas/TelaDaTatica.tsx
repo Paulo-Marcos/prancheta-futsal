@@ -5,6 +5,7 @@ import { Coluna } from "@/compartilhado/controles/Coluna";
 import { Texto } from "@/compartilhado/controles/Texto";
 import { Topo, type Volta } from "@/compartilhado/controles/Topo";
 import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
+import type { Guia, Modo } from "@/compartilhado/guia";
 import { useMedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { alturas, cores } from "@/compartilhado/tema/tema";
 import { parteDe } from "@/dominio/jogada/jogada";
@@ -17,7 +18,6 @@ import { Treinar } from "./Treinar";
 import { usePainelDeOpcoes } from "./usePainelDeOpcoes";
 import { usePosicaoEscolhida } from "./usePosicaoEscolhida";
 
-type Modo = "aprender" | "treinar";
 /** Como se entra num modo: em que passo, e se o foco vai junto. */
 type Entrada = { modo: Modo; passo: number; comFoco: boolean };
 
@@ -43,6 +43,7 @@ type Props = {
   guardar?: PropsDasOpcoes["guardar"];
   /** Na equipe, enquanto o banco não guarda vídeo: não se oferece pôr um. */
   semVideo?: boolean;
+  guia?: Guia;
 };
 
 /**
@@ -62,15 +63,17 @@ export function TelaDaTatica(props: Props) {
     arquivo,
     guardar,
     semVideo = false,
+    guia,
   } = props;
   const margens = useSafeAreaInsets();
   const [entrada, setEntrada] = useState<Entrada>({
-    modo: "aprender",
+    modo: guia?.modo ?? "aprender",
     passo: 0,
-    comFoco: props.comFoco ?? false,
+    comFoco: guia?.comFoco ?? props.comFoco ?? false,
   });
   const [varianteId, setVarianteId] = useState(varianteInicial);
-  const [posicao, escolherPosicao] = usePosicaoEscolhida();
+  const [escolhida, escolherPosicao] = usePosicaoEscolhida();
+  const posicao = guia ? guia.posicao : escolhida;
   const painel = usePainelDeOpcoes();
   const quadra = useMedidaDaQuadra(parteDe(tatica.variantes[0].desenho));
   const variante = tatica.variantes.find(({ id }) => id === varianteId) ?? tatica.variantes[0];
@@ -84,7 +87,8 @@ export function TelaDaTatica(props: Props) {
   const { desenho } = variante;
   const cabecalhos = useMemo(() => cabecalhosDaVariante(desenho), [desenho]);
   const textos = desenho.passos.map(({ texto }) => texto);
-  if (textos.length > 0) textos.push(variante.quandoUsar || TEXTO_DO_INICIO);
+  if (guia) textos.push(guia.inicio.texto, ...guia.explicacoes);
+  else if (textos.length > 0) textos.push(variante.quandoUsar || TEXTO_DO_INICIO);
   const pedido = alturaDaEtapa(tituloMaisAlto, textoMaisAlto) - LUGAR_DO_TEXTO;
   const folga = Math.max(0, Math.min(quadra.sobra, pedido));
 
@@ -106,17 +110,22 @@ export function TelaDaTatica(props: Props) {
     guardar,
     medida: quadra,
     folga,
+    guia,
   };
 
   return (
     <View style={estilos.tela}>
       <Coluna style={{ backgroundColor: cores.cartao, paddingBottom: margens.bottom }}>
-        <Topo
-          titulo={tatica.nome}
-          volta={volta}
-          apoio={variante.nome}
-          acao={<TrocaDeModo modo={modo} aoTrocar={abrir} />}
-        />
+        {guia ? (
+          guia.topo(modo)
+        ) : (
+          <Topo
+            titulo={tatica.nome}
+            volta={volta}
+            apoio={variante.nome}
+            acao={<TrocaDeModo modo={modo} aoTrocar={abrir} />}
+          />
+        )}
         {/* Só rola numa tela baixa demais para a quadra, como a do celular deitado. */}
         <ScrollView contentContainerStyle={estilos.conteudo} bounces={false}>
           {modo === "treinar" && posicao !== null ? (
@@ -133,13 +142,17 @@ export function TelaDaTatica(props: Props) {
               passoInicial={passo}
               semVideo={semVideo}
               comFoco={comFoco}
-              aoTreinar={(peloTeclado) => abrir("treinar", 0, peloTeclado)}
+              aoTreinar={(peloTeclado) => {
+                guia?.aoTreinar();
+                abrir("treinar", 0, peloTeclado);
+              }}
             />
           )}
         </ScrollView>
         <MedidorDeTextos
           textos={textos}
           cabecalhos={cabecalhos}
+          semAba={guia !== undefined}
           aoMedirTexto={setTextoMaisAlto}
           aoMedirCabecalho={setTituloMaisAlto}
         />

@@ -30,6 +30,10 @@ type Props = {
   marcas?: Marcas;
   /** Abre a lista enquanto ninguém está procurando. */
   convite?: ReactNode;
+  /** Fecha a lista, seja qual for a procura. Sem tática nenhuma não há lista: a tela é a do aviso. */
+  fim?: ReactNode;
+  /** Algo de fora acabou de mudar a lista debaixo do dedo. */
+  semToque?: boolean;
   /** De que equipe são, ou "celular". O que se procurava num lugar não vale no outro. */
   onde?: string;
   /** Troca de equipe, para quem tem uma. */
@@ -47,6 +51,8 @@ export function TelaDeTaticas(props: Props) {
     taticas,
     marcas = SEM_MARCAS,
     convite,
+    fim,
+    semToque = false,
     onde,
     lugar,
     podeCriar = true,
@@ -134,7 +140,7 @@ export function TelaDeTaticas(props: Props) {
         )}
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          style={{ pointerEvents: surda ? "none" : "auto" }}
+          style={{ pointerEvents: surda || semToque ? "none" : "auto" }}
           contentContainerStyle={[estilos.lista, { paddingBottom: 16 + margens.bottom }]}
         >
           {!procurando && convite}
@@ -160,6 +166,7 @@ export function TelaDeTaticas(props: Props) {
               />
             )}
           </View>
+          {taticas.length > 0 && fim}
         </ScrollView>
       </Coluna>
     </View>

@@ -520,6 +520,8 @@ describe("um aviso de cada vez", () => {
   const CONVITE = "Deixe na tela inicial";
   it("sem internet ou com mudança por enviar, o convite de instalar espera", async () => {
     jest.mocked(cabeConvidarParaInstalar).mockResolvedValue(true);
+    // O do tutorial vem antes deste: ver comoUsar.test.
+    await AsyncStorage.setItem("prancheta:tutorial", "dispensado");
     const { estado } = await comEquipe("editor");
     await abrir("/");
     expect(screen.getByText(CONVITE)).toBeOnTheScreen();

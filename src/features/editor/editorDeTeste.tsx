@@ -104,6 +104,10 @@ export async function tocarNaPeca(ponto: Ponto) {
 /** Abre "Quem recebe?" e toca num ponto. */
 export async function darABola(ponto: Ponto) {
   await tocar("Dar a bola");
+  await tocarNaQuadra(ponto);
+}
+/** Com "Quem recebe?" aberto. */
+export async function tocarNaQuadra(ponto: Ponto) {
   const alvo = screen.getByTestId("area-de-toque");
   await fireEvent(alvo, "responderGrant", toque(ponto, ponto));
   await fireEvent(alvo, "responderRelease", toque(ponto, ponto));

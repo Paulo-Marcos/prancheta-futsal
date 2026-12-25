@@ -42,21 +42,23 @@ function Letras({ children }: { children: string }) {
 type PropsDoMedidor = {
   textos: string[];
   cabecalhos: Cabecalho[];
+  /** Sem a aba ao lado, o texto vai de ponta a ponta. */
+  semAba?: boolean;
   aoMedirTexto: (altura: number) => void;
   aoMedirCabecalho: (altura: number) => void;
 };
 
 /** Invisíveis e lado a lado, os textos e os títulos da variante dão a altura do mais alto de cada. */
 export function MedidorDeTextos(props: PropsDoMedidor) {
-  const { textos, cabecalhos, aoMedirTexto, aoMedirCabecalho } = props;
+  const { textos, cabecalhos, semAba, aoMedirTexto, aoMedirCabecalho } = props;
   return (
     <>
-      <LadoALado testID="medidor-de-textos" aoMedir={aoMedirTexto}>
+      <LadoALado testID="medidor-de-textos" semAba={semAba} aoMedir={aoMedirTexto}>
         {textos.map((texto, i) => (
           <Letras key={i}>{texto}</Letras>
         ))}
       </LadoALado>
-      <LadoALado testID="medidor-de-titulos" aoMedir={aoMedirCabecalho}>
+      <LadoALado testID="medidor-de-titulos" semAba={semAba} aoMedir={aoMedirCabecalho}>
         {cabecalhos.map((cabecalho, i) => (
           <TituloDaEtapa key={i} {...cabecalho} />
         ))}
@@ -67,16 +69,17 @@ export function MedidorDeTextos(props: PropsDoMedidor) {
 
 type PropsDeLadoALado = {
   testID: string;
+  semAba?: boolean;
   aoMedir: (altura: number) => void;
   children: ReactElement[];
 };
 
-function LadoALado({ testID, aoMedir, children }: PropsDeLadoALado) {
+function LadoALado({ testID, semAba = false, aoMedir, children }: PropsDeLadoALado) {
   return (
     <View
       aria-hidden
       testID={testID}
-      style={estilos.medidor}
+      style={[estilos.medidor, semAba && estilos.semAba]}
       onLayout={({ nativeEvent }) => aoMedir(nativeEvent.layout.height)}
     >
       {children.map((este) => (
@@ -187,6 +190,7 @@ const estilos = StyleSheet.create({
     opacity: 0,
     pointerEvents: "none",
   },
+  semAba: { right: 20 },
   medido: { width: "100%", flexShrink: 0 },
   temMais: {
     position: "absolute",

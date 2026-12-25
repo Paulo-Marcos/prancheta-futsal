@@ -11,6 +11,7 @@ export const PREFIXO_DE_ARQUIVADA = "prancheta:arquivada:";
  */
 const PREFIXOS = { estudo: "prancheta:estudo:", arquivo: PREFIXO_DE_ARQUIVADA } as const;
 export type Marca = keyof typeof PREFIXOS;
+export const PREFIXOS_DAS_MARCAS = Object.values(PREFIXOS);
 
 export const marcasNoAparelho = {
   /** Falha quando não dá para ler nada, para ninguém confundir com "nenhuma". */

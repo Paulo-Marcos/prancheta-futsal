@@ -7,8 +7,10 @@ import { Painel } from "@/compartilhado/controles/Painel";
 import { PUXAVEL } from "@/compartilhado/controles/PainelLateral";
 import { useEcoDoToque } from "@/compartilhado/controles/useEcoDoToque";
 import { usePeloTeclado } from "@/compartilhado/controles/usePeloTeclado";
+import type { Guia } from "@/compartilhado/guia";
 import type { MedidaDaQuadra } from "@/compartilhado/quadra/MolduraDaQuadra";
 import { Quadra } from "@/compartilhado/quadra/Quadra";
+import { DESTAQUE } from "@/compartilhado/tema/tema";
 import { descreverAcao } from "@/dominio/jogada/acaoDaPosicao";
 import { POSICOES, type Desenho, type Posicao } from "@/dominio/jogada/jogada";
 import { BotaoDeVerTudo } from "./BotaoDeVerTudo";
@@ -29,6 +31,7 @@ type Props = PropsDasOpcoes & {
   comFoco: boolean;
   /** Ver `TelaDaTatica`. */
   semVideo: boolean;
+  guia?: Guia;
   /** Leva a Treinar, com o foco junto se a pessoa usa o teclado. */
   aoTreinar: (peloTeclado: boolean) => void;
 };
@@ -61,7 +64,7 @@ export function cabecalhosDaVariante(desenho: Desenho): Cabecalho[] {
 
 /** Abre pausada, na posição inicial: quem estuda decide quando a jogada anda. */
 export function Aprender(props: Props) {
-  const { medida, folga, passoInicial, comFoco, semVideo, aoTreinar, ...opcoes } = props;
+  const { medida, folga, passoInicial, comFoco, semVideo, guia, aoTreinar, ...opcoes } = props;
   const { tatica, variante, posicao, editavel, origem, guardar } = opcoes;
   const principal = useRef<ComponentRef<typeof View>>(null);
   const { desenho } = variante;
@@ -70,8 +73,11 @@ export function Aprender(props: Props) {
     total,
     passoInicial,
   );
-  // Quem vem rever um passo, ou ver a que chegou por link, acabou de tocar onde agora está um botão.
-  const { marcarMudanca, ehEco } = useEcoDoToque(passoInicial > 0 || guardar !== undefined);
+  // Quem vem rever um passo, ver a que chegou por link ou do começo do tutorial acabou de tocar onde agora
+  // está um botão.
+  const { marcarMudanca, ehEco } = useEcoDoToque(
+    passoInicial > 0 || guardar !== undefined || guia !== undefined,
+  );
   const { peloTeclado, ouvir } = usePeloTeclado(comFoco);
 
   const noFim = passo === total;
@@ -98,6 +104,7 @@ export function Aprender(props: Props) {
     if (texto !== undefined) {
       return { titulo, texto, acao };
     }
+    if (guia) return guia.inicio;
     const { quandoUsar } = variante;
     if (quandoUsar) return { titulo: "Quando usar", texto: quandoUsar };
     return { titulo, texto: TEXTO_DO_INICIO };
@@ -142,7 +149,7 @@ export function Aprender(props: Props) {
       />
       <Painel
         testID="painel-branco"
-        {...opcoes.painel.arrastos.superficie}
+        {...(!guia && opcoes.painel.arrastos.superficie)}
         style={[PUXAVEL, { marginTop: -folga }]}
       >
         {total > 0 && <BarrasDePasso total={total} feitos={passo} aoIrPara={deslizarAte} />}
@@ -155,14 +162,16 @@ export function Aprender(props: Props) {
               texto={apoioSemPassos()}
             />
           )}
-          <Opcoes
-            {...opcoes}
-            aoEscolherVariante={(id) => {
-              irPara(0);
-              opcoes.aoEscolherVariante(id);
-            }}
-            aoSair={parar}
-          />
+          {!guia && (
+            <Opcoes
+              {...opcoes}
+              aoEscolherVariante={(id) => {
+                irPara(0);
+                opcoes.aoEscolherVariante(id);
+              }}
+              aoSair={parar}
+            />
+          )}
         </View>
         {total > 0 ? (
           <View
@@ -191,7 +200,7 @@ export function Aprender(props: Props) {
               comSeta={!noFim && larguraDaLinha >= CABE.comSeta}
               aoTocar={() => !ehEco() && andar()}
               comFoco={comFoco}
-              style={estilos.principal}
+              style={[estilos.principal, guia && (passo === 0 || noFim) && DESTAQUE]}
             >
               {noFim ? "Agora treine" : passo === 0 ? "Primeiro passo" : "Próximo passo"}
             </Botao>

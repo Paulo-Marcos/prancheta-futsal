@@ -1,16 +1,15 @@
 import type { Href } from "expo-router";
 import { useRef, useState, type ComponentRef } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Botao } from "@/compartilhado/controles/Botao";
 import { Coluna } from "@/compartilhado/controles/Coluna";
 import { Painel } from "@/compartilhado/controles/Painel";
-import { Texto } from "@/compartilhado/controles/Texto";
-import { Topo } from "@/compartilhado/controles/Topo";
+import { BotaoDoTopo, Topo } from "@/compartilhado/controles/Topo";
 import { usePeloTeclado } from "@/compartilhado/controles/usePeloTeclado";
 import { JanelasDaGravacao } from "@/compartilhado/gravacao/JanelasDaGravacao";
 import type { GuardaDoRascunho } from "@/compartilhado/lugar/useGuarda";
-import { alturas, cores } from "@/compartilhado/tema/tema";
+import { cores } from "@/compartilhado/tema/tema";
 import { parteDe } from "@/dominio/jogada/jogada";
 import { acharPassoPerdido, arrematar, semPassosEmBranco } from "@/dominio/tatica/criar";
 import { limparTatica } from "@/dominio/tatica/limparTatica";
@@ -139,11 +138,9 @@ export function TelaDoEditor(props: Props) {
               : undefined
           }
           acao={
-            <Pressable role="button" onPress={gravacao.concluir} style={estilos.concluir}>
-              <Texto peso={700} cor={cores.cartao}>
-                {gravacao.salvando ? "Salvando…" : "Concluir"}
-              </Texto>
-            </Pressable>
+            <BotaoDoTopo aoTocar={gravacao.concluir}>
+              {gravacao.salvando ? "Salvando…" : "Concluir"}
+            </BotaoDoTopo>
           }
         />
         <ScrollView
@@ -248,13 +245,6 @@ function feito(tatica: Tatica): string {
 
 const estilos = StyleSheet.create({
   tela: { flex: 1, backgroundColor: cores.fundo },
-  concluir: {
-    minHeight: alturas.toque,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.14)",
-  },
   conteudo: { flexGrow: 1 },
   painel: { minHeight: PAINEL_DO_EDITOR },
   baixo: { paddingTop: 10, paddingBottom: 16 },

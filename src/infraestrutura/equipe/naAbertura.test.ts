@@ -45,6 +45,18 @@ it("em Táticas da equipe esconde os exemplos, e do atleta também o de criar", 
   expect(doAtleta).toEqual([]);
 });
 
+it("o que é do tutorial também espera a lista da equipe: ela pode não ter lugar para ele", () => {
+  for (const papel of ["dono", "atleta"]) {
+    const estilos = abrirPagina(emEquipes(papel));
+    expect(estilos[1]!.textContent).toBe(
+      '#cartao-do-tutorial,a[href*="/como-usar"]{display:none!important}',
+    );
+    mostrarOLugar();
+    expect(estilos).toEqual([]);
+    expect(document.getElementById(estilos[1]?.id ?? "")).toBeNull();
+  }
+});
+
 it("vale o papel na equipe em que a pessoa está", () => {
   const guardado = { ...emEquipes("dono", "atleta"), "prancheta:equipe:escolhida": "atleta" };
   expect(abrirPagina(guardado)[0]!.textContent).toContain(CRIAR);

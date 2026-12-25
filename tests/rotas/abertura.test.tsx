@@ -5,6 +5,7 @@ import {
   ESCONDER_ARQUIVADAS,
   mostrarOsCartoes,
 } from "@/infraestrutura/aparelho/arquivadasNaAbertura";
+import { PREPARAR_O_TUTORIAL } from "@/infraestrutura/aparelho/tutorial";
 import Casca from "../../app/+html";
 
 /** A arquivada fica escondida desde o primeiro desenho da página até a lista ler o aparelho. */
@@ -23,13 +24,14 @@ beforeEach(async () => {
   await AsyncStorage.clear();
 });
 
-it("a página exportada esconde as arquivadas no head, antes de haver o que desenhar", () => {
+it("a página exportada esconde as arquivadas e acerta o cartão do tutorial no head, antes de haver o que desenhar", () => {
   const { renderToString } = jest.requireActual<{ renderToString: (tela: ReactElement) => string }>(
     "react-dom/server",
   );
   const pagina = renderToString(<Casca>cartões</Casca>);
   const cabeca = pagina.slice(0, pagina.indexOf("</head>"));
   expect(cabeca).toContain(`<script>${ESCONDER_ARQUIVADAS}</script>`);
+  expect(cabeca).toContain(`<script>${PREPARAR_O_TUTORIAL}</script>`);
 });
 
 it("a lista devolve os cartões depois de ler o aparelho, e não antes", async () => {

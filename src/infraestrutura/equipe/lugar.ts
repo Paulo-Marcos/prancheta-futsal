@@ -29,6 +29,7 @@ import { acharRascunhos, apagarRascunho, type Alvo, type DeQuem } from "./rascun
 import { apagarEstudos } from "./estudos";
 import { chaveDasLevadas } from "./levadas";
 import { listarPendentes, resgatar, type Resgate } from "./resgate";
+import { esquecerUltima } from "./ultimaEquipe";
 
 /** Nula quando ela está em "Só neste celular". */
 export async function lerEquipeAtiva(): Promise<Equipe | null> {
@@ -42,6 +43,7 @@ export async function lerEquipeAtiva(): Promise<Equipe | null> {
 
 /** Sem conseguir guardar, a pessoa escolhe de novo na próxima vez. */
 export async function mudarDeLugar(equipeId: string | null): Promise<void> {
+  esquecerUltima();
   if (equipeId === null) {
     await guardar(CHAVE_DO_CELULAR, SIM);
     return;

@@ -9,6 +9,8 @@ export const cores = {
   apagado: "#C3CFE2",
   azul: "#1656C4",
   azulClaro: "#E3ECFB",
+  /** Fundo do botão principal que ainda não dá para tocar. */
+  azulApagado: "#E6EBF4",
   marinho: "#0D2C63",
   suaveNoMarinho: "#D5E1F7",
   /** Só para "você": sua peça, sua corrida, seu toque. */
@@ -31,6 +33,9 @@ export type Peso = keyof typeof fontes;
 export const raios = { campo: 14, botao: 14, cartao: 18, chip: 22 } as const;
 
 export const alturas = { botao: 52, campo: 48, toque: 44 } as const;
+
+/** Em volta do botão que o tutorial pede para tocar. */
+export const DESTAQUE = { boxShadow: "0 0 0 5px rgba(22, 86, 196, 0.24)" } as const;
 
 /** O desenho é de celular: em tela larga o app fica numa coluna, sem esticar a quadra. */
 export const LARGURA_DA_COLUNA = 430;
